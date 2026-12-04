@@ -1,0 +1,627 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>Wayfare — Trip planner mock UI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #23372e;
+      --muted: #758078;
+      --muted-light: #9aa39b;
+      --paper: #f6f5ef;
+      --panel: #fffefa;
+      --line: #e7e9e1;
+      --line-strong: #d9ded5;
+      --green: #315d4b;
+      --green-deep: #254a3a;
+      --green-soft: #e8f0e8;
+      --clay: #b96f54;
+      --clay-soft: #f7eee9;
+      --sun: #f4e9ce;
+      --shadow: 0 12px 40px #20352a0b, 0 2px 8px #20352a08;
+      --radius: 13px;
+    }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; margin: 0; background: var(--paper); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #9bb89f; outline-offset: 2px; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 238px minmax(0, 1fr); }
+    .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 16px 18px; border-right: 1px solid var(--line); background: #faf9f4; }
+    .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 32px 7px; font: 700 21px Georgia, "Times New Roman", serif; letter-spacing: -.04em; }
+    .brand-home { display: flex; align-items: center; gap: 10px; margin: 0 0 32px 7px; padding: 0; border: 0; color: var(--ink); background: transparent; font: 700 21px Georgia, "Times New Roman", serif; letter-spacing: -.04em; cursor: pointer; }
+    .brand-mark { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px 9px 9px 3px; color: white; background: var(--green); font: 700 15px Georgia, serif; }
+    .nav-label { margin: 0 9px 9px; color: var(--muted-light); font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-item { display: flex; width: 100%; align-items: center; gap: 11px; padding: 10px 11px; border: 0; border-radius: 8px; color: #68756d; background: transparent; text-align: left; cursor: pointer; }
+    .nav-item:hover { background: #f0f1ea; }
+    .nav-item.active { color: var(--green-deep); background: var(--green-soft); font-weight: 700; }
+    .nav-icon { width: 18px; color: #7e8d82; text-align: center; }
+    .nav-item.active .nav-icon { color: var(--green); }
+    .nav-count { margin-left: auto; color: #929c94; font-size: 12px; }
+    .sidebar-rule { height: 1px; margin: 20px 6px; background: var(--line); }
+    .new-trip { display: flex; width: 100%; align-items: center; gap: 9px; padding: 11px; border: 1px dashed #d6ddd4; border-radius: 9px; color: var(--green); background: transparent; font-weight: 650; cursor: pointer; }
+    .new-trip:hover { border-color: #94ac98; background: #f4f7f1; }
+    .sidebar-bottom { position: absolute; right: 16px; bottom: 18px; left: 16px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #fffefa; }
+    .saved-label { display: flex; align-items: center; gap: 7px; color: #63756a; font-size: 12px; }
+    .saved-dot { width: 7px; height: 7px; border-radius: 50%; background: #64906e; }
+    .sidebar-note { margin: 6px 0 0 14px; color: #9aa39b; font-size: 11px; }
+    .main { min-width: 0; padding: 0 36px 42px; }
+    .topbar { height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .breadcrumb { color: var(--muted); font-size: 13px; }
+    .breadcrumb strong { color: #45594c; font-weight: 650; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .button { min-height: 37px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 8px; color: #59695e; background: var(--panel); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    .button:hover { border-color: #b7c6b9; background: #f8faf6; }
+    .button:active { transform: translateY(1px); }
+    .button-primary { border-color: var(--green); color: #fff; background: var(--green); }
+    .button-primary:hover { border-color: var(--green-deep); background: var(--green-deep); }
+    .button-quiet { border-color: transparent; background: transparent; }
+    .button-small { min-height: 31px; padding: 0 10px; font-size: 12px; }
+    .button-icon { width: 36px; padding: 0; font-size: 17px; }
+    .trip-header { display: flex; justify-content: space-between; gap: 22px; align-items: center; padding: 27px 0 21px; }
+    .eyebrow { margin-bottom: 7px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1, h2, h3 { margin: 0; }
+    h1 { font: 500 clamp(28px, 3vw, 39px)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
+    .trip-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 10px; color: #768178; font-size: 13px; }
+    .meta-dot { width: 3px; height: 3px; border-radius: 50%; background: #acb3ad; }
+    .edit-title { margin-left: 6px; border: 0; color: #929c94; background: transparent; cursor: pointer; }
+    .header-right { display: flex; flex: 0 0 auto; align-items: center; gap: 15px; }
+    .collab-label { margin-bottom: 5px; color: #8b968e; font-size: 10px; text-align: right; }
+    .avatars { display: flex; padding-left: 8px; }
+    .avatar { display: grid; width: 31px; height: 31px; place-items: center; margin-left: -8px; border: 2px solid var(--panel); border-radius: 50%; color: #75533d; background: #f0d9ba; font-size: 10px; font-weight: 800; }
+    .avatar:nth-child(2) { color: #315d4b; background: #d1e2d3; }
+    .avatar:nth-child(3) { color: #8a5845; background: #efd7ce; }
+    .avatar:nth-child(4) { color: #645c88; background: #ddd9ee; }
+    .avatar.more { color: #66756b; background: #eff0e9; }
+    .sections { display: flex; align-items: center; gap: 25px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+    .section-button { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 0 1px 13px; border: 0; color: #828e85; background: transparent; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .section-button:hover { color: var(--green); }
+    .section-button.active { color: var(--green); }
+    .section-button.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--green); content: ""; }
+    .section-count { color: #a1aaa2; font-size: 11px; font-weight: 500; }
+    .add-section { margin-left: auto; color: #738278; font-weight: 550; }
+    .work-area { margin-top: 19px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+    .work-heading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 17px; }
+    .work-title { font: 500 23px Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+    .work-subtitle { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .heading-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .table-tools { display: flex; justify-content: space-between; gap: 14px; align-items: center; margin-bottom: 10px; }
+    .table-tools-left { display: flex; align-items: center; gap: 10px; }
+    .day-range { color: #526358; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+    .schedule-toggle { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: #f8f8f3; }
+    .schedule-toggle button { min-height: 25px; padding: 0 9px; border: 0; border-radius: 5px; color: #7e8981; background: transparent; font-size: 11px; cursor: pointer; }
+    .schedule-toggle button.active { color: var(--green); background: white; box-shadow: 0 1px 3px #263b3014; font-weight: 700; }
+    .table-actions { display: flex; gap: 6px; }
+    .column-toolbar { display: flex; justify-content: flex-end; margin: -2px 0 10px; }
+    .column-head { display: flex; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; }
+    .remove-column { display: inline-grid; width: 21px; height: 21px; flex: 0 0 21px; place-items: center; border: 1px solid transparent; border-radius: 6px; color: #9a7669; background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
+    .remove-column:hover { border-color: #e8d4cb; color: #8b4d3d; background: #fbefeb; }
+    .custom-cell { color: #a0a9a1; font-size: 12px; }
+    .row-action-cell { width: 74px; padding-right: 8px; padding-left: 8px; text-align: center; }
+    .remove-row { display: inline-grid; width: 27px; height: 27px; place-items: center; border: 1px solid transparent; border-radius: 7px; color: #9a7669; background: transparent; font-size: 17px; line-height: 1; cursor: pointer; }
+    .remove-row:hover { border-color: #e8d4cb; color: #8b4d3d; background: #fbefeb; }
+    .empty-table-message { height: 58px; color: #8c988f; text-align: center; }
+    .table-scroll { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 9px; scrollbar-color: #cad4ca #f7f7f1; }
+    table { width: 100%; min-width: 1020px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
+    col.day-col { width: 116px; }
+    col.block-col { width: 130px; }
+    col.activity-col { width: 230px; }
+    col.location-col { width: 190px; }
+    col.time-col { width: 105px; }
+    col.notes-col { width: 200px; }
+    th { position: sticky; top: 0; z-index: 3; height: 40px; padding: 0 13px; border-bottom: 1px solid var(--line-strong); color: #89938c; background: #f8f8f3; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+    td { height: 60px; padding: 9px 13px; border-bottom: 1px solid #eff0ea; color: #4f5f54; background: var(--panel); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    th.sticky-day, td.day-cell { position: sticky; left: 0; z-index: 2; }
+    th.sticky-block, td.block-cell { position: sticky; left: 116px; z-index: 2; }
+    th.sticky-day, th.sticky-block { z-index: 4; background: #f8f8f3; }
+    td.day-cell, td.block-cell { background: #fcfbf7; }
+    td.day-cell { vertical-align: top; padding-top: 14px; border-right: 1px solid #f0f0e9; }
+    .day-number { display: block; color: var(--green-deep); font-weight: 750; }
+    .day-date { display: block; margin-top: 4px; color: #87938a; font-size: 11px; }
+    .day-place { display: block; margin-top: 7px; color: #a1aaa2; font-size: 10px; }
+    .period { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 5px; color: #587260; background: #edf3eb; font-size: 11px; font-weight: 650; }
+    .period.afternoon { color: #8b704f; background: #f7f0e1; }
+    .period.night { color: #8b6050; background: #f5ece8; }
+    .activity-name { display: block; color: #354c3e; font-weight: 700; }
+    .activity-note { display: block; margin-top: 5px; color: #9aa39b; font-size: 11px; }
+    .location-value { color: #566d5c; }
+    .map-link { display: inline-flex; align-items: center; gap: 4px; margin-left: 5px; color: var(--clay); font-size: 11px; text-decoration: none; }
+    .map-link:hover { text-decoration: underline; }
+    .time-value { color: #66746a; font-variant-numeric: tabular-nums; }
+    .notes-value { color: #818c84; }
+    .add-day-row { display: flex; align-items: center; gap: 9px; padding: 13px 3px 3px; color: #71897a; font-size: 12px; font-weight: 600; }
+    .add-day { display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid #dce5dc; border-radius: 6px; color: var(--green); background: #fbfdf9; font-size: 14px; cursor: pointer; }
+    .work-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f0e9; color: #9ba49d; font-size: 11px; }
+    .saved-status { display: inline-flex; align-items: center; gap: 6px; }
+    .blank-section { display: grid; min-height: 300px; place-items: center; padding: 36px; border: 1px dashed #dde3da; border-radius: 10px; background: #fcfcf8; text-align: center; }
+    .blank-icon { display: grid; width: 42px; height: 42px; place-items: center; margin: 0 auto 12px; border-radius: 12px; color: var(--green); background: var(--green-soft); font-size: 19px; }
+    .blank-section h3 { font: 500 21px Georgia, serif; }
+    .blank-section p { max-width: 390px; margin: 8px 0 17px; color: var(--muted); line-height: 1.55; }
+    .people-table, .expense-table { min-width: 720px; }
+    .people-table th:first-child, .people-table td:first-child { width: 28%; }
+    .expense-table { min-width: 860px; }
+    .expense-total { display: flex; justify-content: flex-end; gap: 9px; align-items: center; margin-top: 14px; color: #708077; font-size: 12px; }
+    .expense-total strong { color: var(--green-deep); font: 600 17px Georgia, serif; }
+    .currency-tag { display: inline-block; margin-left: 6px; padding: 3px 6px; border-radius: 5px; color: #816b47; background: #f7f0e1; font-size: 10px; }
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 20; max-width: min(380px, calc(100vw - 32px)); padding: 13px 16px; border: 1px solid #cbd8cc; border-radius: 10px; color: #35513f; background: #fbfff9; box-shadow: 0 8px 28px #24372f1c; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; padding: 18px; background: #20342b62; backdrop-filter: blur(3px); }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: min(460px, 100%); padding: 25px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); box-shadow: 0 24px 80px #1e302942; }
+    .modal-top { display: flex; justify-content: space-between; gap: 15px; align-items: flex-start; }
+    .modal h2 { font: 500 25px Georgia, serif; letter-spacing: -.02em; }
+    .modal-copy { margin: 8px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .icon-close { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: #77837a; background: white; cursor: pointer; }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field label { color: #647268; font-size: 12px; font-weight: 700; }
+    .field input, .field select { width: 100%; height: 41px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: #fff; }
+    .field-help { color: #8d9890; font-size: 11px; }
+    .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .choice { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; }
+    .choice.selected { border-color: #78977f; background: #f2f7f0; box-shadow: inset 0 0 0 1px #78977f; }
+    .choice strong { display: block; color: #45594c; font-size: 12px; }
+    .choice span { display: block; margin-top: 4px; color: #89948c; font-size: 11px; }
+    .share-url { display: flex; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #f8f8f3; }
+    .share-url code { flex: 1; overflow: hidden; color: #52665a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .notice { margin: 13px 0 18px; padding: 11px 12px; border: 1px solid #efdfc4; border-radius: 8px; color: #7f694a; background: #fcf7ec; font-size: 12px; line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .preset-list { display: grid; gap: 8px; }
+    .preset { display: flex; width: 100%; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; text-align: left; cursor: pointer; }
+    .preset:hover { border-color: #aabcae; background: #fbfdf9; }
+    .preset .nav-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; background: var(--green-soft); }
+    .preset strong { display: block; color: #45594c; font-size: 13px; }
+    .preset small { display: block; margin-top: 3px; color: #8b968e; font-size: 11px; }
+    .modal-footnote { margin: 14px 0 0; color: #929c94; font-size: 11px; line-height: 1.5; }
+    .home-screen { position: fixed; inset: 0; z-index: 25; display: none; overflow-y: auto; padding: 25px; background: var(--paper); }
+    .home-screen.open { display: grid; place-items: center; }
+    .home-inner { width: min(100%, 1020px); }
+    .home-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 68px; }
+    .home-nav .brand-home { margin: 0; }
+    .home-hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 45px; align-items: center; }
+    .home-copy h2 { max-width: 610px; font: 500 clamp(39px, 6vw, 66px)/1.03 Georgia, serif; letter-spacing: -.045em; }
+    .home-copy p { max-width: 470px; margin: 18px 0 25px; color: #68766e; font-size: 16px; line-height: 1.65; }
+    .home-card { padding: 25px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); box-shadow: var(--shadow); }
+    .home-card h3 { margin-bottom: 8px; font: 500 23px Georgia, serif; }
+    .home-card p { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .home-or { display: flex; align-items: center; gap: 10px; margin: 17px 0; color: #9ba49d; font-size: 11px; }
+    .home-or::before, .home-or::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+    .home-proof { display: flex; gap: 18px; margin-top: 24px; color: #718078; font-size: 12px; }
+    .home-proof span { display: inline-flex; align-items: center; gap: 6px; }
+    .home-art { display: grid; min-height: 300px; place-items: center; border: 1px solid #e4e8de; border-radius: 22px; background: linear-gradient(145deg,#eff3e9,#f4e9da); }
+    .paper-note { width: 78%; padding: 23px; border: 1px solid #e8e7dc; border-radius: 11px; background: #fffefa; box-shadow: 0 16px 35px #34463a16; transform: rotate(-2deg); }
+    .paper-note .eyebrow { margin-bottom: 15px; }
+    .paper-line { height: 1px; margin: 15px 0; background: #ebece5; }
+    .note-day { display: grid; grid-template-columns: 75px 1fr; gap: 10px; color: #55705d; font-size: 12px; }
+    .note-day strong { color: #405647; }
+    @media (max-width: 1050px) {
+      .app { grid-template-columns: 205px minmax(0, 1fr); }
+      .main { padding-right: 22px; padding-left: 22px; }
+      .sidebar { padding-right: 12px; padding-left: 12px; }
+      .header-right .collab { display: none; }
+    }
+    @media (max-width: 740px) {
+      .app { display: block; }
+      .sidebar { position: static; height: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { margin: 0; font-size: 19px; }
+      .sidebar .nav-label, .sidebar .nav-list, .sidebar .sidebar-rule, .sidebar-bottom { display: none; }
+      .new-trip { width: auto; padding: 8px 10px; font-size: 12px; }
+      .main { padding: 0 16px 28px; }
+      .topbar { height: 52px; }
+      .trip-header { padding: 22px 0 16px; }
+      .header-right { gap: 6px; }
+      .avatars { display: none; }
+      .sections { gap: 20px; }
+      .add-section { margin-left: 0; }
+      .work-area { margin-top: 14px; padding: 15px 12px; }
+      .work-heading { align-items: flex-start; }
+      .work-title { font-size: 21px; }
+      .work-subtitle { max-width: 450px; line-height: 1.4; }
+      .table-tools { align-items: flex-start; flex-direction: column; }
+      .table-actions { align-self: flex-end; margin-top: -37px; }
+      .table-actions .button { min-height: 30px; padding: 0 9px; font-size: 11px; }
+      .work-footer { font-size: 10px; }
+      .home-screen { padding: 18px; }
+      .home-nav { margin-bottom: 42px; }
+      .home-hero { grid-template-columns: 1fr; gap: 28px; }
+      .home-art { display: none; }
+      .home-copy h2 { font-size: clamp(38px, 11vw, 54px); }
+      .home-copy p { font-size: 14px; }
+    }
+    @media (max-width: 450px) {
+      .main { padding-right: 10px; padding-left: 10px; }
+      .top-actions .button:not(.button-primary) { display: none; }
+      h1 { font-size: 29px; }
+      .trip-meta { gap: 6px; font-size: 11px; }
+      .trip-header { gap: 8px; }
+      .header-right .button { min-height: 34px; padding: 0 9px; font-size: 11px; }
+      .sections { gap: 17px; }
+      .section-button { font-size: 12px; }
+      .work-area { padding: 13px 9px; }
+      .work-heading { flex-direction: column; }
+      .heading-actions { width: 100%; }
+      .heading-actions .button { min-height: 31px; flex: 1; font-size: 11px; }
+      .day-range { font-size: 10px; }
+      .schedule-toggle button { padding: 0 7px; font-size: 10px; }
+      .table-actions { margin-top: -37px; }
+      .table-actions .button { width: 31px; min-height: 31px; overflow: hidden; padding: 0; font-size: 0; }
+      .table-actions .button span { font-size: 15px; }
+      .work-footer span:first-child { max-width: 52%; }
+      .modal { padding: 20px 17px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Trip navigation">
+      <button class="brand-home" type="button" onclick="openHome()"><span class="brand-mark" aria-hidden="true">↗</span>wayfare</button>
+      <div class="nav-label">Your trips</div>
+      <nav class="nav-list" aria-label="Your trips">
+        <button class="nav-item active" type="button" onclick="showToast('You are viewing Tokyo & Kyoto.')"><span class="nav-icon">◫</span>Tokyo &amp; Kyoto</button>
+        <button class="nav-item" type="button" onclick="showToast('This trip is a visual example.')"><span class="nav-icon">◫</span>Portugal in May</button>
+      </nav>
+      <div class="sidebar-rule"></div>
+      <div class="nav-label">This trip</div>
+      <nav class="nav-list" aria-label="Trip sections">
+        <button class="nav-item active section-nav" data-section="itinerary" type="button"><span class="nav-icon">▦</span>Itinerary</button>
+        <button class="nav-item section-nav" data-section="people" type="button"><span class="nav-icon">♧</span>People<span class="nav-count">4</span></button>
+        <button class="nav-item section-nav" data-section="expenses" type="button"><span class="nav-icon">◉</span>Expenses</button>
+      </nav>
+      <div class="sidebar-rule"></div>
+      <button class="new-trip" type="button" onclick="openModal('create-modal')"><span>＋</span> Create a trip</button>
+      <div class="sidebar-bottom"><div class="saved-label"><span class="saved-dot"></span>All changes saved</div><div class="sidebar-note">Shared with your travel crew</div></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb">Your trips <span aria-hidden="true">/</span> <strong>Tokyo &amp; Kyoto</strong></div>
+        <div class="top-actions">
+          <button class="button button-small" type="button" onclick="openHome()">↗ Open another trip</button>
+          <button class="button button-primary button-small" type="button" onclick="openModal('share-modal')">↗ Share trip</button>
+        </div>
+      </header>
+
+      <section class="trip-header" aria-labelledby="trip-title">
+        <div>
+          <div class="eyebrow">A little time away · Summer trip</div>
+          <h1 id="trip-title">Tokyo &amp; Kyoto <button class="edit-title" type="button" aria-label="Edit trip title" onclick="showToast('Trip title is editable in the finished product.')">✎</button></h1>
+          <div class="trip-meta"><span>8 days</span><span class="meta-dot"></span><span>July 18–25, 2026</span><span class="meta-dot"></span><span>Day-parts schedule</span></div>
+        </div>
+        <div class="header-right">
+          <div class="collab"><div class="collab-label">Traveling together</div><div class="avatars" aria-label="Four collaborators"><span class="avatar" title="Lena">L</span><span class="avatar" title="Mina">M</span><span class="avatar" title="Jules">J</span><span class="avatar" title="Sam">S</span></div></div>
+          <button class="button button-small" type="button" onclick="openModal('share-modal')">Manage link</button>
+        </div>
+      </section>
+
+      <nav class="sections" aria-label="Trip sections">
+        <button class="section-button active section-nav" data-section="itinerary" type="button"><span aria-hidden="true">▦</span>Itinerary</button>
+        <button class="section-button section-nav" data-section="people" type="button"><span aria-hidden="true">♧</span>People <span class="section-count">4</span></button>
+        <button class="section-button section-nav" data-section="expenses" type="button"><span aria-hidden="true">◉</span>Expenses</button>
+        <button class="section-button add-section" type="button" onclick="openModal('section-modal')"><span aria-hidden="true">＋</span>Add section</button>
+      </nav>
+
+      <section id="section-content" class="work-area" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <section class="home-screen" id="home-screen" aria-label="Wayfare home">
+    <div class="home-inner">
+      <nav class="home-nav"><button class="brand-home" type="button" onclick="closeHome()"><span class="brand-mark" aria-hidden="true">↗</span>wayfare</button><button class="button button-small" type="button" onclick="closeHome()">Back to Tokyo &amp; Kyoto</button></nav>
+      <div class="home-hero">
+        <div class="home-copy"><div class="eyebrow">Make room for the good parts</div><h2>Good trips start with a shared plan.</h2><p>Keep the days, details, and little ideas in one place. Invite your people with a link and shape the trip together.</p><button class="button button-primary" type="button" onclick="openModal('create-modal')">Create a trip <span aria-hidden="true">→</span></button><div class="home-proof"><span>✓ No account needed</span><span>↗ Share with a link</span></div></div>
+        <div class="home-card"><h3>Already planning?</h3><p>Paste the trip link your group shared with you.</p><div class="field"><label for="existing-link">Trip link</label><input id="existing-link" type="url" placeholder="https://…"></div><button class="button button-primary" style="width:100%" type="button" onclick="openExistingTrip()">Open trip <span aria-hidden="true">→</span></button><div class="home-or">or start fresh</div><button class="button" style="width:100%" type="button" onclick="openModal('create-modal')">Create a new trip</button></div>
+        <div class="home-art" aria-hidden="true"><div class="paper-note"><div class="eyebrow">A few days in Kyoto</div><div class="note-day"><span>DAY 1 · AM</span><strong>Arrive, settle in</strong></div><div class="paper-line"></div><div class="note-day"><span>DAY 1 · PM</span><strong>Wander the old lanes</strong></div><div class="paper-line"></div><div class="note-day"><span>DAY 1 · NIGHT</span><strong>Find a little place to eat</strong></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title" onclick="backdropClose(event, 'create-modal')">
+    <div class="modal">
+      <div class="modal-top"><div><div class="eyebrow">Start somewhere lovely</div><h2 id="create-title">Create a trip</h2></div><button class="icon-close" type="button" aria-label="Close" onclick="closeModal('create-modal')">×</button></div>
+      <p class="modal-copy">Give your group a place to collect the plan. You can add details as they come together.</p>
+      <div class="field"><label for="new-title">Trip name</label><input id="new-title" placeholder="e.g. A week in Kyoto" value="A week in Kyoto"></div>
+      <div class="field"><label>How would you like to plan each day?</label><div class="choice-row"><button class="choice selected" type="button" onclick="selectChoice(this)"><strong>Morning · Afternoon · Night</strong><span>A gentle shape for each day</span></button><button class="choice" type="button" onclick="selectChoice(this)"><strong>By the hour</strong><span>Add time slots as you need them</span></button></div></div>
+      <div class="field"><label for="start-date">Start date <span style="font-weight:400;color:#929c94">· optional</span></label><input id="start-date" type="date"><span class="field-help">No date yet? You can add dates to each day later.</span></div>
+      <div class="modal-actions"><button class="button" type="button" onclick="closeModal('create-modal')">Cancel</button><button class="button button-primary" type="button" onclick="createTrip()">Create trip <span aria-hidden="true">→</span></button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onclick="backdropClose(event, 'share-modal')">
+    <div class="modal">
+      <div class="modal-top"><div><div class="eyebrow">Travel together</div><h2 id="share-title">Trip edit link</h2></div><button class="icon-close" type="button" aria-label="Close" onclick="closeModal('share-modal')">×</button></div>
+      <p class="modal-copy">Anyone with this link can read and edit every section of this trip. No account is needed.</p>
+      <div class="share-url"><code id="share-url">wayfare.example/trip/tokyo-kyoto-7f4c</code><button class="button button-small" type="button" onclick="copyLink()">Copy link</button></div>
+      <div class="notice"><strong>Keep this link with your group.</strong> Anyone you forward it to gets the same edit access. Rotating it will turn off the current link and create a new one.</div>
+      <button class="button button-small" type="button" onclick="rotateLink()">↻ Rotate link</button>
+      <div class="modal-actions"><button class="button button-primary" type="button" onclick="closeModal('share-modal')">Done</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="section-modal" role="dialog" aria-modal="true" aria-labelledby="section-title" onclick="backdropClose(event, 'section-modal')">
+    <div class="modal">
+      <div class="modal-top"><div><div class="eyebrow">Keep the trip together</div><h2 id="section-title">Add a section</h2></div><button class="icon-close" type="button" aria-label="Close" onclick="closeModal('section-modal')">×</button></div>
+      <p class="modal-copy">Start with a useful table, or make a blank section your own.</p>
+      <div class="preset-list">
+        <button class="preset" type="button" onclick="addSection('People')"><span class="nav-icon">♧</span><span><strong>People</strong><small>A simple trip roster with notes</small></span></button>
+        <button class="preset" type="button" onclick="addSection('Expenses')"><span class="nav-icon">◉</span><span><strong>Expenses</strong><small>Keep a record of what the group paid</small></span></button>
+        <button class="preset" type="button" onclick="addSection('Packing list')"><span class="nav-icon">▤</span><span><strong>Blank section</strong><small>Start with an empty, editable table</small></span></button>
+      </div>
+      <p class="modal-footnote">Sections stay inside this trip. People listed in the roster are not the same as people who have the edit link.</p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="column-modal" role="dialog" aria-modal="true" aria-labelledby="column-title" onclick="backdropClose(event, 'column-modal')">
+    <div class="modal">
+      <div class="modal-top"><div><div class="eyebrow">Shape your table</div><h2 id="column-title">Add a column</h2></div><button class="icon-close" type="button" aria-label="Close" onclick="closeModal('column-modal')">×</button></div>
+      <p class="modal-copy">Add a custom field to this section. You can remove it later from its column heading.</p>
+      <div class="field"><label for="column-name">Column name</label><input id="column-name" maxlength="40" placeholder="e.g. Reservation number"></div>
+      <div class="field"><label for="column-type">Field type</label><select id="column-type"><option value="text">Text</option><option value="time">Time</option><option value="selection">Selection</option><option value="location">Location</option></select><span class="field-help">Selection options can be configured in the finished product.</span></div>
+      <div class="modal-actions"><button class="button" type="button" onclick="closeModal('column-modal')">Cancel</button><button class="button button-primary" type="button" onclick="addCustomColumn()">Add column</button></div>
+    </div>
+  </div>
+
+  <script>
+    const content = document.getElementById('section-content');
+    let currentSection = 'itinerary';
+    let scheduleMode = 'parts';
+    let toastTimer;
+    let columnTarget = 'itinerary';
+    const addedColumns = { itinerary: [], people: [], expenses: [] };
+    const customAddedColumns = {};
+    const removedRowKeys = {};
+    const itineraryMarkup = () => `
+      <div class="work-heading">
+        <div><h2 class="work-title">The days ahead</h2><div class="work-subtitle">A shared plan, still open to change. Add the details when you have them.</div></div>
+        <div class="heading-actions"><button class="button button-small" type="button" onclick="showToast('Day settings are ready to explore in this mock.')">Day settings</button><button class="button button-primary button-small" type="button" onclick="addRow()"><span aria-hidden="true">＋</span>Add activity</button></div>
+      </div>
+      <div class="table-tools"><div class="table-tools-left"><span class="day-range">Tokyo · Days 1–2</span><div class="schedule-toggle" role="group" aria-label="Schedule style"><button id="parts-toggle" class="${scheduleMode === 'parts' ? 'active' : ''}" type="button" onclick="setSchedule('parts')">Day parts</button><button id="hourly-toggle" class="${scheduleMode === 'hourly' ? 'active' : ''}" type="button" onclick="setSchedule('hourly')">Hourly</button></div></div><div class="table-actions"><button class="button button-small" type="button" onclick="addRow()"><span aria-hidden="true">＋</span> Add row</button><button class="button button-small" type="button" onclick="showToast('Choose a field type: text, time, selection, or location.')"><span aria-hidden="true">＋</span> Add column</button></div></div>
+      <div class="table-scroll" tabindex="0" aria-label="Scrollable itinerary table"><table><colgroup><col class="day-col"><col class="block-col"><col class="activity-col"><col class="location-col"><col class="time-col"><col class="notes-col"></colgroup>
+        <thead><tr><th class="sticky-day">Day</th><th class="sticky-block">Schedule</th><th>Activity</th><th>Location</th><th>Start time</th><th>Notes</th></tr></thead>
+        <tbody id="itinerary-body">
+          ${scheduleMode === 'parts' ? `
+          <tr><td class="day-cell" rowspan="3"><span class="day-number">Day 1</span><span class="day-date">Sat, Jul 18</span><span class="day-place">Tokyo</span></td><td class="block-cell"><span class="period">Morning</span></td><td><span class="activity-name">Arrive &amp; check in</span><span class="activity-note">Drop bags, take a breath</span></td><td><span class="location-value">Shibuya</span><a class="map-link" href="https://maps.google.com/?q=Shibuya+Tokyo" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">10:30 AM</td><td class="notes-value">Hotel check-in</td></tr>
+          <tr><td class="block-cell"><span class="period afternoon">Afternoon</span></td><td><span class="activity-name">Meiji Shrine walk</span><span class="activity-note">Follow the forest path in</span></td><td><span class="location-value">Harajuku</span><a class="map-link" href="https://maps.google.com/?q=Meiji+Shrine" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">2:00 PM</td><td class="notes-value">Keep it unhurried</td></tr>
+          <tr><td class="block-cell"><span class="period night">Night</span></td><td><span class="activity-name">Dinner at Omoide</span><span class="activity-note">A few yakitori stalls</span></td><td><span class="location-value">Shinjuku</span><a class="map-link" href="https://maps.google.com/?q=Omoide+Yokocho" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">7:00 PM</td><td class="notes-value">Pick a place together</td></tr>
+          <tr><td class="day-cell" rowspan="3"><span class="day-number">Day 2</span><span class="day-date">Sun, Jul 19</span><span class="day-place">Tokyo</span></td><td class="block-cell"><span class="period">Morning</span></td><td><span class="activity-name">Tsukiji outer market</span><span class="activity-note">Breakfast as you wander</span></td><td><span class="location-value">Chuo City</span><a class="map-link" href="https://maps.google.com/?q=Tsukiji+Outer+Market" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">9:00 AM</td><td class="notes-value">—</td></tr>
+          <tr><td class="block-cell"><span class="period afternoon">Afternoon</span></td><td><span class="activity-name">Choose a museum…</span><span class="activity-note">Add an idea when ready</span></td><td><span class="location-value">＋ Add place</span></td><td class="time-value">—</td><td class="notes-value">Open plan</td></tr>
+          <tr><td class="block-cell"><span class="period night">Night</span></td><td><span class="activity-name">Free evening</span><span class="activity-note">Leave room for a surprise</span></td><td><span class="location-value">＋ Add place</span></td><td class="time-value">—</td><td class="notes-value">No rush</td></tr>` : `
+          <tr><td class="day-cell" rowspan="2"><span class="day-number">Day 1</span><span class="day-date">Sat, Jul 18</span><span class="day-place">Tokyo</span></td><td class="block-cell"><span class="time-value">10:30 AM</span></td><td><span class="activity-name">Arrive &amp; check in</span><span class="activity-note">Drop bags, take a breath</span></td><td><span class="location-value">Shibuya</span><a class="map-link" href="https://maps.google.com/?q=Shibuya+Tokyo" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">—</td><td class="notes-value">Hotel check-in</td></tr>
+          <tr><td class="block-cell"><span class="time-value">2:00 PM</span></td><td><span class="activity-name">Meiji Shrine walk</span><span class="activity-note">Follow the forest path in</span></td><td><span class="location-value">Harajuku</span><a class="map-link" href="https://maps.google.com/?q=Meiji+Shrine" target="_blank" rel="noreferrer">↗ Map</a></td><td class="time-value">—</td><td class="notes-value">Keep it unhurried</td></tr>
+          <tr><td class="day-cell" rowspan="1"><span class="day-number">Day 2</span><span class="day-date">Sun, Jul 19</span><span class="day-place">Tokyo</span></td><td class="block-cell"><span class="time-value">＋ Add time</span></td><td><span class="activity-name">Add an activity</span></td><td>＋ Add place</td><td>—</td><td>—</td></tr>`}
+        </tbody></table></div>
+      <div class="add-day-row"><button class="add-day" type="button" aria-label="Add another day" onclick="showToast('Day 3 added to this visual example.')">＋</button>Add another day <span style="color:#a0aaa1;font-weight:400">·</span> <span style="color:#8b968e;font-weight:400">Dates can be added or changed later</span></div>
+      <div class="work-footer"><span>Day and schedule stay visible as you scroll across fields</span><span class="saved-status"><span class="saved-dot"></span>All changes saved</span></div>`;
+
+    const peopleMarkup = () => `
+      <div class="work-heading"><div><h2 class="work-title">Your people</h2><div class="work-subtitle">A little roster for the trip. Anyone with the edit link can update this list.</div></div><div class="heading-actions"><button class="button button-primary button-small" type="button" onclick="showToast('A blank roster row was added.')"><span aria-hidden="true">＋</span>Add person</button></div></div>
+      <div class="table-scroll" tabindex="0" aria-label="Scrollable people roster"><table class="people-table"><thead><tr><th>Name</th><th>Notes</th><th>Travel details</th></tr></thead><tbody>
+        <tr><td><span class="activity-name">Lena Park</span></td><td>Always up for a morning walk</td><td class="notes-value">Arrives Jul 18</td></tr>
+        <tr><td><span class="activity-name">Mina Sato</span></td><td>Vegetarian</td><td class="notes-value">Arrives Jul 18</td></tr>
+        <tr><td><span class="activity-name">Jules Martin</span></td><td>Photographer of the group</td><td class="notes-value">Arrives Jul 19</td></tr>
+        <tr><td><span class="activity-name">Sam Rivera</span></td><td>Prefers a slow start</td><td class="notes-value">Arrives Jul 18</td></tr>
+      </tbody></table></div><div class="work-footer"><span>Roster names are trip details, not account identities</span><span>4 people</span></div>`;
+
+    const expensesMarkup = () => `
+      <div class="work-heading"><div><h2 class="work-title">Trip expenses</h2><div class="work-subtitle">Keep a simple record of what the group paid. Totals stay separate by currency.</div></div><div class="heading-actions"><button class="button button-primary button-small" type="button" onclick="showToast('A blank expense row was added.')"><span aria-hidden="true">＋</span>Add expense</button></div></div>
+      <div class="table-scroll" tabindex="0" aria-label="Scrollable expenses table"><table class="expense-table"><thead><tr><th>Description</th><th>Amount</th><th>Paid by</th><th>Date</th><th>Notes</th></tr></thead><tbody>
+        <tr><td><span class="activity-name">Hotel deposit</span></td><td>¥ 28,000 <span class="currency-tag">JPY</span></td><td>Lena</td><td>Jul 18</td><td class="notes-value">First night</td></tr>
+        <tr><td><span class="activity-name">Market breakfast</span></td><td>¥ 4,600 <span class="currency-tag">JPY</span></td><td>Mina</td><td>Jul 19</td><td class="notes-value">A few small stalls</td></tr>
+        <tr><td><span class="activity-name">Train tickets</span></td><td>$ 42.00 <span class="currency-tag">USD</span></td><td>Jules</td><td>Jul 20</td><td class="notes-value">Booked together</td></tr>
+      </tbody></table></div><div class="expense-total">Totals <strong>¥ 32,600</strong><span class="currency-tag">JPY</span><strong>$ 42.00</strong><span class="currency-tag">USD</span></div><div class="work-footer"><span>Totals are grouped by currency; no exchange conversion</span><span>Shared trip record</span></div>`;
+
+    function customSectionMarkup(section) {
+      return `<div class="work-heading"><div><h2 class="work-title">${escapeHtml(section)}</h2><div class="work-subtitle">A flexible table for the things your group wants to remember.</div></div><div class="heading-actions"><button class="button button-primary button-small" type="button" onclick="showToast('A blank row was added to this visual example.')">＋ Add row</button></div></div><div class="table-scroll" tabindex="0" aria-label="Scrollable ${escapeHtml(section)} table"><table class="custom-table"><thead><tr><th>Item</th></tr></thead><tbody><tr><td class="custom-cell">Add an item</td></tr><tr><td class="custom-cell">Add an item</td></tr></tbody></table></div><div class="work-footer"><span>Custom sections use the same editable table</span><span>All changes saved</span></div>`;
+    }
+
+    function columnsFor(section) {
+      if (Object.prototype.hasOwnProperty.call(addedColumns, section)) return addedColumns[section];
+      if (!customAddedColumns[section]) customAddedColumns[section] = [];
+      return customAddedColumns[section];
+    }
+
+    function ensureColumnToolbar(section) {
+      const tableScroll = content.querySelector('.table-scroll');
+      if (!tableScroll || content.querySelector('.table-tools')) return;
+      const toolbar = document.createElement('div');
+      toolbar.className = 'column-toolbar';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-small';
+      button.textContent = '＋ Add column';
+      button.addEventListener('click', openColumnModal);
+      toolbar.append(button);
+      tableScroll.parentElement.insertBefore(toolbar, tableScroll);
+    }
+
+    function applyAddedColumns(section) {
+      const table = content.querySelector('.table-scroll table');
+      if (!table) return;
+      const columns = columnsFor(section);
+      const header = table.tHead && table.tHead.rows[0];
+      if (!header) return;
+      const colgroup = table.querySelector('colgroup');
+      columns.forEach(column => {
+        if (colgroup) {
+          const col = document.createElement('col');
+          col.style.width = '190px';
+          colgroup.append(col);
+        }
+        const th = document.createElement('th');
+        th.className = 'user-column';
+        const title = document.createElement('span');
+        title.textContent = column.name;
+        title.title = `${column.name} · ${column.type}`;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-column';
+        remove.setAttribute('aria-label', `Remove ${column.name} column`);
+        remove.title = 'Remove custom column';
+        remove.textContent = '×';
+        remove.addEventListener('click', () => removeCustomColumn(section, column.id));
+        const heading = document.createElement('div');
+        heading.className = 'column-head';
+        heading.append(title, remove);
+        th.append(heading);
+        header.append(th);
+        Array.from(table.tBodies[0]?.rows || []).forEach(row => {
+          const cell = document.createElement('td');
+          cell.className = 'custom-cell';
+          cell.textContent = column.type === 'location' ? 'Add place' : 'Add value';
+          row.append(cell);
+        });
+      });
+    }
+
+    function applyRowActions() {
+      const table = content.querySelector('.table-scroll table');
+      if (!table || !table.tHead || !table.tBodies[0]) return;
+      const header = table.tHead.rows[0];
+      if (header.querySelector('.row-actions-heading')) return;
+      const colgroup = table.querySelector('colgroup');
+      if (colgroup) {
+        const col = document.createElement('col');
+        col.style.width = '74px';
+        colgroup.append(col);
+      }
+      const th = document.createElement('th');
+      th.className = 'row-actions-heading';
+      th.textContent = 'Actions';
+      header.append(th);
+      Array.from(table.tBodies[0].rows).forEach((row, index) => {
+        const td = document.createElement('td');
+        td.className = 'row-action-cell';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'remove-row';
+        button.textContent = '×';
+        button.title = 'Remove row';
+        button.setAttribute('aria-label', `Remove row ${index + 1}`);
+        button.addEventListener('click', () => removeRow(button));
+        td.append(button);
+        row.append(td);
+      });
+    }
+
+    function rowKey(section, row, index) {
+      const label = row.querySelector('.activity-name')?.textContent.trim();
+      return `${section}:${label || `row-${index}`}`;
+    }
+
+    function cacheAndPruneRows(section) {
+      const table = content.querySelector('.table-scroll table');
+      const body = table?.tBodies[0];
+      if (!body) return;
+      if (!removedRowKeys[section]) removedRowKeys[section] = new Set();
+      Array.from(body.rows).forEach((row, index) => {
+        row.dataset.rowKey = rowKey(section, row, index);
+        if (removedRowKeys[section].has(row.dataset.rowKey)) deleteTableRow(row);
+      });
+      addEmptyTableMessage(table);
+    }
+
+    function addEmptyTableMessage(table) {
+      const body = table.tBodies[0];
+      if (!body || body.rows.length) return;
+      const emptyRow = document.createElement('tr');
+      const message = document.createElement('td');
+      message.className = 'empty-table-message';
+      message.colSpan = table.tHead.rows[0].cells.length;
+      message.textContent = 'No rows yet. Add a row when you are ready.';
+      emptyRow.append(message);
+      body.append(emptyRow);
+    }
+
+    function deleteTableRow(row) {
+      const dayCell = row.querySelector(':scope > .day-cell');
+      if (dayCell && dayCell.rowSpan > 1) {
+        const next = row.nextElementSibling;
+        dayCell.rowSpan -= 1;
+        if (next) next.insertBefore(dayCell, next.firstElementChild);
+      } else if (!dayCell) {
+        let previous = row.previousElementSibling;
+        while (previous && !previous.querySelector(':scope > .day-cell')) previous = previous.previousElementSibling;
+        const spanningDay = previous && previous.querySelector(':scope > .day-cell');
+        if (spanningDay && spanningDay.rowSpan > 1) spanningDay.rowSpan -= 1;
+      }
+      row.remove();
+    }
+
+    function removeRow(button) {
+      const row = button.closest('tr');
+      if (!row) return;
+      if (!removedRowKeys[currentSection]) removedRowKeys[currentSection] = new Set();
+      removedRowKeys[currentSection].add(row.dataset.rowKey);
+      const table = row.closest('table');
+      deleteTableRow(row);
+      addEmptyTableMessage(table);
+      showToast('Row removed from this visual example.');
+    }
+
+    function openColumnModal() {
+      columnTarget = currentSection;
+      document.getElementById('column-name').value = '';
+      document.getElementById('column-type').value = 'text';
+      openModal('column-modal');
+      document.getElementById('column-name').focus();
+    }
+
+    function addCustomColumn() {
+      const input = document.getElementById('column-name');
+      const name = input.value.trim();
+      if (!name) { showToast('Enter a name for the new column.'); input.focus(); return; }
+      const type = document.getElementById('column-type').value;
+      columnsFor(columnTarget).push({ id: `column-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, type });
+      closeModal('column-modal');
+      renderSection(columnTarget);
+      showToast(`${name} column added to ${columnTarget === 'itinerary' ? 'Itinerary' : columnTarget}.`);
+    }
+
+    function removeCustomColumn(section, id) {
+      const columns = columnsFor(section);
+      const index = columns.findIndex(column => column.id === id);
+      if (index < 0) return;
+      const [removed] = columns.splice(index, 1);
+      renderSection(section);
+      showToast(`${removed.name} column removed.`);
+    }
+
+    function renderSection(section = currentSection) {
+      currentSection = section;
+      document.querySelectorAll('.section-nav').forEach(button => {
+        const active = button.dataset.section === section;
+        button.classList.toggle('active', active);
+        if (button.classList.contains('section-button')) button.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+      content.innerHTML = section === 'itinerary' ? itineraryMarkup() : section === 'people' ? peopleMarkup() : section === 'expenses' ? expensesMarkup() : customSectionMarkup(section);
+      cacheAndPruneRows(section);
+      ensureColumnToolbar(section);
+      applyAddedColumns(section);
+      applyRowActions();
+    }
+    document.querySelectorAll('.section-nav').forEach(button => button.addEventListener('click', () => renderSection(button.dataset.section)));
+    function setSchedule(mode) { scheduleMode = mode; renderSection('itinerary'); }
+    function addRow() { showToast(scheduleMode === 'hourly' ? 'A new row is ready for an editable time.' : 'A new itinerary row was added.'); }
+    function openModal(id) { document.getElementById(id).classList.add('open'); const first = document.getElementById(id).querySelector('button, input'); if (first) first.focus(); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openHome() { document.getElementById('home-screen').classList.add('open'); document.getElementById('existing-link').focus(); }
+    function closeHome() { document.getElementById('home-screen').classList.remove('open'); }
+    function showToast(message) { if (message === 'Choose a field type: text, time, selection, or location.') { openColumnModal(); return; } const toast = document.getElementById('toast'); toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 3000); }
+    function selectChoice(button) { button.parentElement.querySelectorAll('.choice').forEach(choice => choice.classList.remove('selected')); button.classList.add('selected'); }
+    function copyLink() { const value = document.getElementById('share-url').textContent; if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(value).then(() => showToast('Trip edit link copied. Anyone with it can edit this trip.')).catch(() => showToast('Select and copy the trip link above.')); else showToast('Select and copy the trip link above.'); }
+    function rotateLink() { document.getElementById('share-url').textContent = 'wayfare.example/trip/tokyo-kyoto-b91d'; showToast('A new link is ready. The previous link no longer works.'); }
+    function addSection(name) { closeModal('section-modal'); if (name === 'People') renderSection('people'); else if (name === 'Expenses') renderSection('expenses'); else renderSection(name); showToast(`${name} section added to this visual example.`); }
+    function createTrip() { const name = document.getElementById('new-title').value.trim(); if (!name) { showToast('Add a trip name to continue.'); document.getElementById('new-title').focus(); return; } closeModal('create-modal'); closeHome(); showToast(`“${name}” is ready to plan. This is a visual mock, so it is not saved.`); }
+    function openExistingTrip() { const value = document.getElementById('existing-link').value.trim(); if (!value) { showToast('Paste your trip link to continue.'); document.getElementById('existing-link').focus(); return; } closeHome(); showToast('Trip link accepted in this visual example.'); }
+    function escapeHtml(value) { return value.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(modal => closeModal(modal.id)); });
+    renderSection();
+  </script>
+</body>
+</html>
