@@ -1,19 +1,18 @@
-# P4-04 — Synchronize collaborators and protect secret data
+# P4-04 — Synchronize collaborators and protect data
 
 **Phase:** Backend Implementation  
-**Business outcome:** Collaborators see saved changes soon after they happen, with the product's stated conflict behavior.
+**Business outcome:** Authorized travelers see saved changes across sessions without silently overwriting concurrent edits.
 
 ## Requirements
 
-- Make shared trip changes discoverable by other open browsers within a few seconds using lightweight polling for the first version.
-- When two editors change the same cell before seeing each other's change, the latest saved value wins.
-- Require the current trip token for synchronization reads and writes.
-- Do not expose tokens in logs or analytics.
-- Do not provide offline editing or a version-history interface in the first version.
+- Support frontend polling so authorized viewers and members can discover committed changes within a few seconds under normal conditions.
+- Verify an owner/editor's authenticated identity and membership for writes; verify the current view token for a link-only read. Recheck authorization after taking the shared trip lock for mutations.
+- Require the current revision for destructive or content mutations. Reject stale requests so the frontend can refresh and ask the user to retry; do not promise last-write-wins for conflicting writes.
+- Preserve private data and tokens in errors, logs, analytics and responses. No offline editing or version-history interface is required for the first version.
 
 ## Acceptance criteria
 
-- A change saved in one browser is reflected in another open browser within a few seconds under normal service conditions.
-- Same-cell concurrent changes resolve to the latest saved value, and the refreshed view reflects that value.
-- A stale or invalid link cannot receive updates or submit changes.
-- The user receives an understandable failure state if synchronization is unavailable.
+- Saved changes appear to another authorized browser through polling after backend integration.
+- Stale writes are rejected without changing committed data. A revoked editor cannot continue editing; a rotated link cannot authorize new viewer reads.
+- Simultaneous membership changes, edits and link rotation honor a common locking and authorization order.
+- Failed synchronization provides an understandable error without exposing trip contents to unauthorized users.

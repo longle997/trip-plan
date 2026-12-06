@@ -1,21 +1,25 @@
 # P2-02 — Implement the itinerary grid
 
 **Phase:** Front-end Implementation  
-**Business outcome:** Travelers can organize trip activities in a flexible day-by-day table.
+**Business outcome:** Travelers can organize activities in a flexible day-by-day table.
 
 ## Requirements
 
-- Show day ordinal and calendar date when known; allow dates to be added later and reflect dates supplied by the shared trip.
-- Support day-part blocks (Morning, Afternoon, Night) or hourly schedule rows added by an editor, with an editable time per hourly row.
-- Include Activity (text), Location (location), Start time (time), and Notes (text) as suggested fields.
-- Support adding/removing rows and adding, renaming, reordering, and removing custom columns.
-- Support text, time, selection, and location column types; allow selection options to be edited.
-- Open a location's stored Google Maps URL in a new tab.
-- Keep leading day/schedule fields visible during horizontal scrolling and retain the table on small screens.
+- Provide single-day navigation and a **Tất cả ngày** view. In the all-days view, group activities under day ordinal/date headings; avoid repeating the date in each activity row. Provide **Thêm ngày** and day settings to add days, edit dates, or remove days and their activities.
+- Offer **Theo buổi** and **Theo giờ** in the itinerary toolbar. The day-part view uses **Sáng**, **Chiều**, and **Tối** with a separate start-time field. The hourly view uses start time as the schedule column and shows untimed activities with a clear missing-time label.
+- Show the same activities in both schedule views. Update the trip header and selected control when the view changes.
+- Provide Activity, Location, Start time, and Notes as default fields. Use **Thêm hoạt động** as the main row-creation action and provide row removal.
+- Support text, time, selection, and location custom column types. Provide **Thêm cột**, **Xóa cột**, and the custom column header shortcut. Ask which custom column to remove and explain that its row values will also be removed.
+- Open an activity's validated Google Maps link or generated location search in a new tab. Keep wide tables horizontally scrollable; day context comes from navigation and group headings.
 
 ## Acceptance criteria
 
-- Travelers can enter and edit itinerary values without leaving the trip view.
-- An hourly schedule does not prepopulate 24 rows; a new row is created only when an editor adds one.
-- Custom fields remain usable when the grid is wider than the viewport.
-- User feedback makes invalid values, loading, and failed saves apparent without silently losing the visible edit.
+- Switching schedule views preserves all activities, including untimed ones, and retains any custom columns and row removals. Hourly mode creates rows only when an editor adds them.
+- Travelers can edit itinerary values without leaving the trip view. A missing date or activity time can be added later.
+- Custom columns remain usable when the grid is wider than the viewport. Canceling removal preserves the column, and confirming removes it and its values from that section.
+- Validation, loading, and save failures remain visible without discarding the current edit.
+
+## Current controls
+
+- Editors can add, rename, reposition, and remove custom columns, and edit selection choices. Removal warns that column values will also be removed.
+- The selected-day control, morning/afternoon/evening group icons, and icon-based action buttons are part of the current implementation.

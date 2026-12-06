@@ -1,0 +1,172 @@
+import hashlib
+import unittest
+from unittest.mock import MagicMock
+from uuid import uuid4
+
+from backend.app.store import (
+    Forbidden, RevisionConflict, TripNotFound, TripStore, UnsupportedTripContent, _role,
+)
+
+
+class AccessTests(unittest.TestCase):
+    def test_roles_are_trip_specific_and_view_tokens_are_hash_checked(self):
+        owner, editor, other = uuid4(), uuid4(), uuid4()
+        digest = hashlib.sha256(b'secret-view-key').digest()
+        self.assertEqual(_role(owner, [editor], digest, owner, None), 'owner')
+        self.assertEqual(_role(owner, [editor], digest, editor, None), 'editor')
+        self.assertEqual(_role(owner, [editor], digest, other, 'secret-view-key'), 'viewer')
+        self.assertIsNone(_role(owner, [editor], digest, other, 'wrong'))
+        self.assertIsNone(_role(owner, [], digest, None, ''))
+        self.assertIsNone(_role(owner, [], digest, None, 'x' * 513))
+
+    def test_snapshot_refuses_to_leak_asset_without_proxy(self):
+        cursor = MagicMock()
+        image_id = uuid4()
+        cursor.fetchall.side_effect = [
+            [(image_id, 'receipt')], [], [], [], [], [], [],
+            [(uuid4(), 'Dinner', 5, 'A', None, '', image_id, {})],
+        ]
+        with self.assertRaises(UnsupportedTripContent):
+            TripStore(lambda: None)._snapshot(cursor, uuid4(), (uuid4(), 'Trip', 'parts', 1), 'viewer')
+
+    def test_get_trip_does_not_return_data_for_missing_or_invalid_token(self):
+        cursor = MagicMock()
+        cursor.fetchone.side_effect = [(uuid4(), 'Private', 'parts', 1), (hashlib.sha256(b'valid').digest(),)]
+        cursor.fetchall.return_value = []
+        with self.assertRaises(TripNotFound):
+            TripStore._locked_trip(cursor, uuid4(), None, 'bad')
+        self.assertIn('FOR SHARE', cursor.execute.call_args_list[0].args[0])
+        self.assertEqual(cursor.execute.call_count, 3)
+
+    def test_owner_action_locks_then_rejects_editor_and_stale_revision(self):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [(uuid4(), 'Trip', 'parts', 4), None]
+        editor = uuid4()
+        cur.fetchall.return_value = [(editor,)]
+        store = TripStore(lambda: conn)
+        with self.assertRaises(Forbidden):
+            store.delete_trip(uuid4(), editor, 4)
+        self.assertIn('FOR UPDATE', cur.execute.call_args_list[0].args[0])
+        self.assertFalse(any('DELETE FROM' in call.args[0] for call in cur.execute.call_args_list))
+
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        owner = uuid4()
+        cur.fetchone.side_effect = [(owner, 'Trip', 'parts', 4), None]
+        cur.fetchall.return_value = []
+        with self.assertRaises(RevisionConflict):
+            TripStore(lambda: conn).delete_trip(uuid4(), owner, 3)
+        self.assertFalse(any('DELETE FROM' in call.args[0] for call in cur.execute.call_args_list))
+
+
+# Supply a disposable PostgreSQL database containing the project's migrations.
+# This is never run against an implicitly selected or production database.
+import os
+from copy import deepcopy
+
+@unittest.skipUnless(os.environ.get('TRIPPLAN_TEST_DATABASE_URL'), 'Requires explicit disposable PostgreSQL URL')
+class PostgresRoundTripTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import psycopg
+        cls.psycopg = psycopg
+        cls.url = os.environ['TRIPPLAN_TEST_DATABASE_URL']
+
+    def setUp(self):
+        self.owner, self.other = uuid4(), uuid4()
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into auth.users(id,email) values (%s,%s),(%s,%s)', (self.owner, f'{self.owner}@example.test', self.other, f'{self.other}@example.test'))
+        self.store = TripStore(lambda: self.psycopg.connect(self.url), lambda trip, asset: f'/trips/{trip}/assets/{asset}')
+        self.created = self.store.create_trip(self.owner, 'Đà Lạt', 'parts', '2026-12-30')
+        self.trip_id = self.created['trip']['id']
+
+    def tearDown(self):
+        with self.psycopg.connect(self.url) as db:
+            db.execute('delete from trip_plan.hotel_photos where trip_id=%s', (self.trip_id,))
+            db.execute('delete from trip_plan.trip_covers where trip_id=%s', (self.trip_id,))
+            db.execute('delete from trip_plan.expenses where trip_id=%s', (self.trip_id,))
+            db.execute('delete from trip_plan.trips where id=%s', (self.trip_id,))
+            db.execute('delete from auth.users where id in (%s,%s)', (self.owner, self.other))
+            db.execute("delete from trip_plan.storage_cleanup_queue where object_key like 'test-%'")
+
+    def test_full_content_roundtrip_votes_funds_assets_and_rollback(self):
+        trip = self.created['trip']
+        key = trip.pop('shareKey')
+        trip.pop('members'); trip.pop('ownerId'); trip.pop('revision')
+        day = trip['days'][0]
+        activity_id, person_id, expense_id, hotel_id, transit_id, rental_id = (str(uuid4()) for _ in range(6))
+        column_id, custom_id, custom_col, custom_row = (str(uuid4()) for _ in range(4))
+        asset_id = str(uuid4())
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into trip_plan.assets(id,trip_id,object_key,original_name,mime_type,size_bytes) values (%s,%s,%s,%s,%s,%s)', (asset_id,self.trip_id,f'test-{asset_id}','image.png','image/png',10))
+        day['activities'] = [{'id':activity_id,'part':'Morning','name':'Breakfast','detail':'','location':'Park','map':'','time':'07:30','note':'','values':{column_id:'note'}}]
+        trip['columns']={'itinerary':[{'id':column_id,'name':'Note','type':'text','choices':[]}], custom_id:[{'id':custom_col,'name':'Type','type':'selection','choices':['A','B']}]}
+        trip['people']=[{'id':person_id,'name':'An','phone':'0123','values':{}}]
+        trip['expenses']=[{'id':expense_id,'name':'Lunch','amount':200,'payer':'An','date':'','notes':'','bill':{'id':asset_id,'url':'https://ignored.test'},'values':{}}]
+        trip['hotels']=[{'id':hotel_id,'name':'Inn','location':'Dalat','phone':'','photos':[{'id':asset_id}],'values':{}}]
+        trip['transit']=[{'id':transit_id,'mode':'Car','start':'07:00','arrival':'08:00','pickup':'Hotel','phone':'','date':'','values':{}}]
+        trip['rentalVehicles']=[{'id':rental_id,'name':'Shop','phone':'','location':'Center','pickupDate':'','returnDate':'','values':{}}]
+        trip['customSections']=[{'id':custom_id,'name':'Ideas','rows':[{'id':custom_row,'name':'Place','values':{custom_col:'A'}}]}]
+        trip['sectionOrder'] += [custom_id]
+        trip['fund']={'initial':100,'contributions':[{'id':str(uuid4()),'amount':50}]}
+        trip['coverImage']={'id':asset_id}
+        trip['votes']={str(self.owner):hotel_id}
+        saved=self.store.save_trip(self.trip_id,self.owner,1,trip)
+        self.assertEqual(saved['trip']['revision'],2)
+        self.assertEqual(saved['trip']['days'][0]['activities'][0]['time'],'07:30')
+        self.assertEqual(saved['trip']['expenses'][0]['bill']['url'],f'/trips/{self.trip_id}/assets/{asset_id}')
+        self.assertEqual(saved['trip']['customSections'][0]['rows'][0]['values'][custom_col],'A')
+        self.assertEqual(saved['trip']['fund']['initial'],100)
+        self.assertEqual(self.store.get_trip(self.trip_id,None,key)['role'],'viewer')
+        # Vote by another editor survives a whole-trip update from the owner.
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into trip_plan.hotel_votes(trip_id,voter_id,hotel_id) values (%s,%s,%s)', (self.trip_id,self.other,hotel_id))
+        updated=deepcopy(saved['trip']); updated.pop('ownerId'); updated.pop('members'); updated.pop('revision')
+        updated['votes']={str(self.owner):hotel_id, str(self.other):'not-a-valid-id'}
+        result=self.store.save_trip(self.trip_id,self.owner,2,updated)
+        self.assertEqual(result['trip']['votes'][str(self.other)],hotel_id)
+        bad=deepcopy(updated);bad['fund']['initial']=999
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id,self.owner,3,bad)
+        self.assertEqual(self.store.get_trip(self.trip_id,self.owner)['trip']['revision'],3)
+        with self.assertRaises(RevisionConflict): self.store.save_trip(self.trip_id,self.owner,2,updated)
+        invalid=deepcopy(updated); invalid['days'][0]['activities'][0]['map']='javascript:alert(1)'
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id,self.owner,3,invalid)
+        self.assertEqual(self.store.get_trip(self.trip_id,self.owner)['trip']['revision'],3)
+        # Excel-style replacement clears standard sections and votes while
+        # preserving the custom section, custom definitions, cover and fund.
+        replacement=deepcopy(updated)
+        replacement['days']=[{'id':str(uuid4()),'date':'','activities':[]}]
+        for key in ('people','expenses','hotels','transit','rentalVehicles'): replacement[key]=[]
+        replacement['votes']={}
+        replaced=self.store.save_trip(self.trip_id,self.owner,3,replacement)['trip']
+        self.assertEqual(replaced['customSections'][0]['id'],custom_id)
+        self.assertEqual(replaced['fund']['initial'],100)
+        self.assertEqual(replaced['votes'],{})
+        self.assertEqual(replaced['expenses'],[])
+        self.assertEqual(replaced['coverImage']['id'],asset_id)
+
+    def test_pending_editor_visible_only_to_authorized_members(self):
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into trip_plan.pending_editors(trip_id,email) values (%s,%s)', (self.trip_id,'pending@example.test'))
+        owner = self.store.get_trip(self.trip_id,self.owner)['trip']
+        viewer = self.store.get_trip(self.trip_id,None,self.created['trip']['shareKey'])['trip']
+        self.assertIn('pending@example.test',owner['members'])
+        self.assertNotIn('members',viewer)
+
+    def test_owner_can_delete_assets_and_cleanup_is_queued(self):
+        asset, hotel = str(uuid4()), str(uuid4())
+        key = f'test-{asset}'
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into trip_plan.assets(id,trip_id,object_key,original_name,mime_type,size_bytes) values (%s,%s,%s,%s,%s,%s)', (asset,self.trip_id,key,'image.png','image/png',10))
+            db.execute('insert into trip_plan.trip_covers(trip_id,asset_id) values (%s,%s)',(self.trip_id,asset))
+            db.execute('insert into trip_plan.hotels(id,trip_id,position,name,location) values (%s,%s,0,%s,%s)',(hotel,self.trip_id,'Inn','Dalat'))
+            db.execute('insert into trip_plan.hotel_photos(trip_id,hotel_id,asset_id,position) values (%s,%s,%s,0)',(self.trip_id,hotel,asset))
+            db.execute('insert into trip_plan.expenses(trip_id,position,name,payer,amount,receipt_asset_id) values (%s,0,%s,%s,1,%s)',(self.trip_id,'Cost','An',asset))
+        self.store.delete_trip(self.trip_id,self.owner,1)
+        with self.psycopg.connect(self.url) as db:
+            self.assertEqual(db.execute('select count(*) from trip_plan.storage_cleanup_queue where object_key=%s',(key,)).fetchone()[0],1)
+
+
+if __name__ == '__main__':
+    unittest.main()

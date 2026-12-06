@@ -1,0 +1,193 @@
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { mapUrl, newId } from './model.js'
+import Icon from './Icons.jsx'
+
+const DialogBusy = createContext(() => {})
+const columnTypes = { text: 'Văn bản', time: 'Thời gian', selection: 'Lựa chọn', location: 'Địa điểm' }
+
+export function Field({ label, children }) {
+  return <label className="field"><span>{label}</span>{children}</label>
+}
+
+export function EditorForm({ onSave, children, submitLabel = 'Lưu', close }) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const setDialogBusy = useContext(DialogBusy)
+  async function submit(event) {
+    event.preventDefault()
+    if (saving) return
+    const data = new FormData(event.currentTarget)
+    setError('')
+    setSaving(true)
+    setDialogBusy(true)
+    try {
+      await onSave(data)
+      close?.()
+    } catch (failure) {
+      setError(failure.message || 'Không thể lưu. Vui lòng thử lại.')
+    } finally {
+      setSaving(false)
+      setDialogBusy(false)
+    }
+  }
+  return <form onSubmit={submit}>
+    <fieldset disabled={saving} className="form-fields">{children}</fieldset>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="modal-actions">
+      {close && <button type="button" className="button" onClick={close} disabled={saving}>Hủy</button>}
+      <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Đang xử lý…' : submitLabel}</button>
+    </div>
+  </form>
+}
+
+export function Dialog({ title, description, children, onClose }) {
+  const element = useRef(null)
+  const titleId = useId()
+  const descId = useId()
+  const [busy, setBusy] = useState(false)
+  function keepFocusInside(event) {
+    if (event.key !== 'Tab') return
+    const controls = [...event.currentTarget.querySelectorAll('button, input, select, textarea, a[href]')]
+      .filter(control => !control.matches(':disabled, [tabindex="-1"]') && control.getClientRects().length)
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (!first) {
+      event.preventDefault()
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+  useEffect(() => {
+    const dialog = element.current
+    dialog.showModal()
+    const initial = dialog.querySelector('[autofocus], input:not([type=hidden]), select, textarea, .modal-actions button')
+    initial?.focus()
+    return () => { if (dialog.open) dialog.close() }
+  }, [])
+  return <dialog ref={element} className="app-dialog" aria-labelledby={titleId}
+    aria-describedby={description ? descId : undefined}
+    onKeyDown={keepFocusInside}
+    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}
+    onClick={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
+    <div className="modal">
+      <div className="modal-top">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="icon-close" aria-label="Đóng" onClick={onClose} disabled={busy}>×</button>
+      </div>
+      {description && <p className="modal-copy" id={descId}>{description}</p>}
+      <DialogBusy.Provider value={setBusy}>{children}</DialogBusy.Provider>
+    </div>
+  </dialog>
+}
+
+export function RemoveButton({ label, onClick, disabled }) {
+  return <button type="button" className="remove-row" aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon name="delete" /></button>
+}
+
+function ColumnForm({ columns, initialId, onChange, close }) {
+  const [selectedId, setSelectedId] = useState(initialId || '')
+  const column = columns.find(item => item.id === selectedId)
+  const [newType, setNewType] = useState('text')
+  const type = column?.type || newType
+  function process(data) {
+    const name = String(data.get('name')).trim()
+    if (!name) throw new Error('Nhập tên cột.')
+    const choices = type === 'selection'
+      ? [...new Set(String(data.get('choices')).split('\n').map(choice => choice.trim()).filter(Boolean))]
+      : []
+    if (type === 'selection' && !choices.length) throw new Error('Nhập ít nhất một lựa chọn.')
+    const next = { id: column?.id || newId(), type, name, choices }
+    const remaining = columns.filter(item => item.id !== next.id)
+    remaining.splice(column ? Number(data.get('position')) - 1 : columns.length, 0, next)
+    return onChange(remaining, row => {
+      if (type !== 'selection' || !row.values?.[next.id] || choices.includes(row.values[next.id])) return row
+      const { [next.id]: removed, ...values } = row.values
+      return { ...row, values }
+    })
+  }
+  return <EditorForm onSave={process} submitLabel={column ? 'Lưu cột' : 'Thêm cột'} close={close}>
+    {initialId && <Field label="Cột cần chỉnh sửa"><select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+      {columns.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></Field>}
+    <div key={selectedId}>
+      <Field label="Tên cột"><input name="name" required maxLength="40" defaultValue={column?.name} /></Field>
+      {column
+        ? <Field label="Vị trí"><select name="position" defaultValue={columns.indexOf(column) + 1}>{columns.map((item, index) =>
+          <option key={item.id} value={index + 1}>{index + 1}</option>)}</select></Field>
+        : <Field label="Kiểu dữ liệu"><select value={newType} onChange={event => setNewType(event.target.value)}>
+          {Object.entries(columnTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></Field>}
+      {type === 'selection' && <Field label="Lựa chọn (mỗi dòng một mục)"><textarea name="choices" required defaultValue={column?.choices?.join('\n')} /></Field>}
+    </div>
+  </EditorForm>
+}
+
+function removeColumnDialog({ columns, modal, onChange, initialId }) {
+  modal.open('Xóa cột', <EditorForm close={modal.close} submitLabel="Xóa cột" onSave={data => {
+    const id = data.get('column')
+    return onChange(columns.filter(column => column.id !== id), row => {
+      const { [id]: removed, ...values } = row.values || {}
+      return { ...row, values }
+    })
+  }}>
+    <Field label="Cột tùy chỉnh"><select name="column" defaultValue={initialId || ''} required>
+      <option value="" disabled>Chọn cột</option>
+      {columns.map(column => <option value={column.id} key={column.id}>{column.name}</option>)}
+    </select></Field>
+  </EditorForm>, 'Mọi giá trị trong cột đã chọn cũng sẽ bị xóa.')
+}
+
+export function ColumnControls({ columns, editable, busy, modal, onChange }) {
+  if (!editable) return null
+  const edit = initialId => modal.open(initialId ? 'Chỉnh sửa cột' : 'Thêm cột',
+    <ColumnForm columns={columns} initialId={initialId} onChange={onChange} close={modal.close} />)
+  return <div className="column-actions">
+    <button className="button button-small" type="button" disabled={busy} onClick={() => edit()}>＋ Thêm cột</button>
+    {columns.length > 0 && <button className="button button-small" type="button" disabled={busy} onClick={() => edit(columns[0].id)}>Sửa cột</button>}
+    <button className="button button-small" type="button" disabled={busy} onClick={() => {
+      if (columns.length) removeColumnDialog({ columns, modal, onChange })
+      else modal.open('Xóa cột', null, 'Mục này chưa có cột tùy chỉnh.')
+    }}>Xóa cột</button>
+  </div>
+}
+
+export function CustomHeaders({ columns, editable, busy, modal, onChange }) {
+  return columns.map(column => <th scope="col" className="user-column" key={column.id}>
+    <div className="column-head">
+      <span title={column.name}>{column.name}</span>
+      {editable && <RemoveButton label={`Xóa cột ${column.name}`} disabled={busy}
+        onClick={() => removeColumnDialog({ columns, modal, onChange, initialId: column.id })} />}
+    </div>
+  </th>)
+}
+
+export function CustomCells({ columns, row, editable, onEdit }) {
+  return columns.map(column => {
+    const value = row.values?.[column.id]
+    return <td className="custom-cell" key={column.id}>
+      {editable && onEdit
+        ? <button type="button" className="cell-edit" aria-label={`Sửa ${column.name}`} onClick={() => onEdit(column)}>{value || 'Thêm giá trị'}</button>
+        : value || '—'}
+      {column.type === 'location' && value && <a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer"><Icon name="pin" /> Bản đồ</a>}
+    </td>
+  })
+}
+
+export function CustomFields({ columns, values = {} }) {
+  return columns.map(column => <Field label={column.name} key={column.id}>
+    {column.type === 'selection'
+      ? <select name={`column-${column.id}`} defaultValue={values[column.id] || ''}>
+        <option value="">—</option>
+        {column.choices?.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+      </select>
+      : <input name={`column-${column.id}`} type={column.type === 'time' ? 'time' : 'text'} maxLength="160" defaultValue={values[column.id] || ''} />}
+  </Field>)
+}
+
+export function readCustomValues(data, columns) {
+  return Object.fromEntries(columns.map(({ id }) => [id, String(data.get(`column-${id}`) || '').trim()]))
+}

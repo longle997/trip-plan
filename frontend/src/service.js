@@ -1,0 +1,264 @@
+import { createClient } from '@supabase/supabase-js'
+import { newId, newTrip, roleFor } from './model.js'
+import { sampleTrip } from './sample.js'
+
+export const demo = !import.meta.env.VITE_API_BASE_URL
+const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const authUrl = import.meta.env.VITE_SUPABASE_URL
+const authKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const auth = !demo && authUrl && authKey ? createClient(authUrl, authKey) : null
+const sessionKey = 'tripplan:demo-user'
+const unavailable = 'Không tìm thấy chuyến đi hoặc bạn chưa được cấp quyền truy cập.'
+const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
+const revisionConflict = () => Object.assign(new Error('Chuyến đi vừa được cập nhật.'), { code: 'revision_conflict' })
+let database
+
+function openDatabase() {
+  database ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('tripplan-preview', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('trips', { keyPath: 'id' })
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(new Error('Không thể mở dữ liệu trên trình duyệt.'))
+  }).catch(error => {
+    database = undefined
+    throw error
+  })
+  return database
+}
+
+async function transaction(mode, work) {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('trips', mode)
+    let outcome
+    let failure
+    tx.oncomplete = () => resolve(outcome)
+    tx.onabort = () => reject(failure || new Error('Không thể lưu dữ liệu trên trình duyệt.'))
+    const get = (id, done) => {
+      const request = tx.objectStore('trips').get(id)
+      request.onsuccess = () => {
+        try {
+          outcome = done(request.result)
+        } catch (error) {
+          failure = error
+          tx.abort()
+        }
+      }
+    }
+    const put = trip => tx.objectStore('trips').put(trip)
+    const remove = id => tx.objectStore('trips').delete(id)
+    try {
+      const result = work({ get, put, remove })
+      if (result !== undefined) outcome = result
+    } catch (error) {
+      failure = error
+      tx.abort()
+    }
+  })
+}
+
+function access(trip, user, key) {
+  const role = trip && roleFor(trip, user?.id, key)
+  if (!role) throw new Error(unavailable)
+  return role
+}
+
+function response(trip, role) {
+  if (role !== 'viewer') return { trip, role }
+  const { members, ownerId, shareKey, votes, ...view } = trip
+  return { trip: { ...view, votes: Object.fromEntries(Object.values(votes).map((hotel, i) => [i, hotel])) }, role }
+}
+
+async function request(path, { method = 'GET', data, key, revision } = {}) {
+  try {
+    const { data: sessionData } = auth ? await auth.auth.getSession() : { data: null }
+    const headers = { Accept: 'application/json' }
+    if (data) headers['Content-Type'] = 'application/json'
+    if (sessionData?.session) headers.Authorization = `Bearer ${sessionData.session.access_token}`
+    if (key) headers['X-Trip-View-Key'] = key
+    if (revision !== undefined) headers['If-Match'] = `"${revision}"`
+    const result = await fetch(`${apiBase}${path}`, {
+      method, headers, cache: 'no-store', body: data ? JSON.stringify(data) : undefined,
+    })
+    if ([403, 404].includes(result.status)) throw new Error(method === 'GET' ? unavailable : forbidden)
+    if (result.status === 401) throw new Error('Vui lòng đăng nhập lại để tiếp tục.')
+    if ([409, 412].includes(result.status)) throw revisionConflict()
+    if (!result.ok) throw new Error('Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.')
+    return result.status === 204 ? null : await result.json()
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof SyntaxError) {
+      throw new Error('Không thể kết nối với dịch vụ chuyến đi. Vui lòng thử lại.')
+    }
+    throw error
+  }
+}
+
+const tripPath = id => `/trips/${encodeURIComponent(id)}`
+const demoUser = email => email ? { id: email, email } : null
+
+export function observeUser(onUser, onError) {
+  if (demo) {
+    try {
+      onUser(demoUser(sessionStorage.getItem(sessionKey)))
+    } catch {
+      onError('Trình duyệt không cho phép lưu phiên đăng nhập.')
+    }
+    return () => {}
+  }
+  if (!auth) {
+    onUser(null)
+    return () => {}
+  }
+  const { data: { subscription } } = auth.auth.onAuthStateChange((_event, session) => onUser(session?.user || null))
+  return () => subscription.unsubscribe()
+}
+
+export async function signIn(email) {
+  const address = email.trim().toLowerCase()
+  if (demo) {
+    sessionStorage.setItem(sessionKey, address)
+    return demoUser(address)
+  }
+  if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
+  const { error } = await auth.auth.signInWithOtp({
+    email: address,
+    options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+  })
+  if (error) throw new Error('Không gửi được liên kết đăng nhập. Hãy kiểm tra địa chỉ email và thử lại.')
+  return null
+}
+
+export async function signOut() {
+  if (demo) {
+    sessionStorage.removeItem(sessionKey)
+    return
+  }
+  if (auth) {
+    const { error } = await auth.auth.signOut()
+    if (error) throw new Error('Đăng xuất chưa thành công. Vui lòng thử lại.')
+  }
+}
+
+export async function openSample() {
+  return transaction('readwrite', ({ get, put }) => get('sample-trip', existing => {
+    const trip = existing || sampleTrip()
+    if (!existing) put(trip)
+    return { id: trip.id, key: trip.shareKey }
+  }))
+}
+
+export function getTrip(id, key, user) {
+  if (!demo) return request(tripPath(id), { key })
+  return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
+}
+
+export function createTrip(input, user) {
+  if (!user) throw new Error('Đăng nhập để tạo chuyến đi.')
+  if (!demo) return request('/trips', { method: 'POST', data: input })
+  const trip = newTrip({ ...input, userId: user.id })
+  return transaction('readwrite', ({ put }) => {
+    put(trip)
+    return response(trip, 'owner')
+  })
+}
+
+export function saveTrip(candidate, key, user) {
+  const { ownerId, members, shareKey, revision, ...content } = candidate
+  if (!demo) return request(tripPath(candidate.id), { method: 'PUT', data: content, key, revision })
+  return transaction('readwrite', ({ get, put }) => get(candidate.id, current => {
+    const role = access(current, user, key)
+    if (role === 'viewer') throw new Error(forbidden)
+    if (current.revision !== revision || current.shareKey !== shareKey) throw revisionConflict()
+    const validHotels = new Set(content.hotels.map(hotel => hotel.id))
+    const votes = Object.fromEntries(Object.entries(current.votes).filter(([, hotelId]) => validHotels.has(hotelId)))
+    const choice = content.votes[user.id]
+    if (validHotels.has(choice)) votes[user.id] = choice
+    else delete votes[user.id]
+    const trip = { ...current, ...content, votes, revision: revision + 1 }
+    put(trip)
+    return response(trip, role)
+  }))
+}
+
+export function deleteTrip(trip, user) {
+  if (!demo) return request(tripPath(trip.id), { method: 'DELETE', revision: trip.revision })
+  return transaction('readwrite', ({ get, remove }) => get(trip.id, current => {
+    if (access(current, user, '') !== 'owner') throw new Error(forbidden)
+    if (current.revision !== trip.revision || current.shareKey !== trip.shareKey) throw revisionConflict()
+    remove(trip.id)
+  }))
+}
+
+function ownerChange(trip, user, change) {
+  return transaction('readwrite', ({ get, put }) => get(trip.id, current => {
+    if (access(current, user, '') !== 'owner') throw new Error(forbidden)
+    if (current.revision !== trip.revision || current.shareKey !== trip.shareKey) throw revisionConflict()
+    const next = { ...current, ...change(current), revision: current.revision + 1 }
+    put(next)
+    return response(next, 'owner')
+  }))
+}
+
+export function rotateShare(trip, user) {
+  if (!demo) return request(`${tripPath(trip.id)}/share/rotate`, { method: 'POST', revision: trip.revision })
+  return ownerChange(trip, user, () => ({ shareKey: newId() }))
+}
+
+export function updateMembership(trip, user, email, remove = false) {
+  const data = { email: email.trim().toLowerCase(), remove }
+  if (!demo) return request(`${tripPath(trip.id)}/members`, { method: 'POST', data, revision: trip.revision })
+  return ownerChange(trip, user, current => {
+    if (data.email === current.ownerId) throw new Error('Chủ chuyến đi đã có quyền quản lý.')
+    const members = current.members.filter(member => member !== data.email)
+    if (!remove) members.push(data.email)
+    const votes = { ...current.votes }
+    if (remove) delete votes[data.email]
+    return { members, votes }
+  })
+}
+
+export async function uploadImage(file, trip) {
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    throw new Error('Chọn ảnh JPG, PNG, WebP hoặc GIF tối đa 8 MB.')
+  }
+  try {
+    const decoded = await createImageBitmap(file)
+    decoded.close()
+  } catch {
+    throw new Error('Không thể đọc ảnh đã chọn.')
+  }
+  if (demo) {
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => reject(new Error('Không thể đọc ảnh đã chọn.'))
+      reader.readAsDataURL(file)
+    })
+    return { id: newId(), name: file.name, url }
+  }
+  const path = `${tripPath(trip.id)}/uploads`
+  const { id, url, headers } = await request(path, {
+    method: 'POST', data: { name: file.name, type: file.type, size: file.size },
+  })
+  try {
+    const result = await fetch(url, { method: 'PUT', headers, body: file })
+    if (!result.ok) throw new Error()
+  } catch {
+    throw new Error('Tải ảnh lên chưa thành công. Vui lòng thử lại.')
+  }
+  return request(`${path}/${encodeURIComponent(id)}/complete`, { method: 'POST' })
+}
+
+// The integrated backend returns only same-trip asset paths. Resolve them with
+// current access credentials instead of exposing a durable public image URL.
+export async function fetchTripImage(path, signal) {
+  if (!/^\/trips\/[a-f\d-]{36}\/assets\/[a-f\d-]{36}$/i.test(path)) throw new Error('Đường dẫn ảnh không hợp lệ.')
+  const { data: sessionData } = auth ? await auth.auth.getSession() : { data: null }
+  const headers = {}
+  if (sessionData?.session?.access_token) headers.Authorization = `Bearer ${sessionData.session.access_token}`
+  const key = new URLSearchParams(window.location.hash.split('?')[1] || '').get('k')
+  if (key) headers['X-Trip-View-Key'] = key
+  const result = await fetch(`${apiBase}${path}`, { headers, cache: 'no-store', signal })
+  if (!result.ok) throw new Error('Không thể tải ảnh.')
+  return result.blob()
+}

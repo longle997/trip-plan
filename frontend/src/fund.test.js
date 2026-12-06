@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+
+test('expense section offers a trip fund to editors', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
+    const html = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [], columns: {} }, editable: true, busy: false, modal: {} }))
+    assert.match(html, /Quỹ chuyến đi/)
+    assert.match(html, /Tạo quỹ/)
+  } finally { await server.close() }
+})
+
+test('fund balance preserves initial amount and reflects top-ups, edits and negative balances', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { fundTotals } = await server.ssrLoadModule('/src/Fund.jsx')
+    const fund = { initial: 100000, contributions: [{ id: 'a', amount: 50000 }] }
+    assert.deepEqual(fundTotals(fund, [{ amount: 200000 }]), { initial: 100000n, contributions: 50000n, spending: 200000n, balance: -50000n })
+    assert.equal(fundTotals(fund, [{ amount: 20000 }]).balance, 130000n)
+    assert.equal(fundTotals(fund, []).balance, 150000n)
+    assert.equal(fund.initial, 100000)
+  } finally { await server.close() }
+})
+
+test('fund creation and top-ups validate amounts and persist without changing the original', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Fund } = await server.ssrLoadModule('/src/Fund.jsx')
+    let trip = { expenses: [{ amount: 200000 }], revision: 1 }
+    let dialog
+    const modal = { open: (_title, contents) => { dialog = contents }, close() {} }
+    const save = async next => { trip = next }
+    const open = () => {
+      const tree = Fund({ trip, editable: true, busy: false, save, modal })
+      const heading = React.Children.toArray(tree.props.children)[0]
+      React.Children.toArray(heading.props.children).find(child => child.type === 'button').props.onClick()
+    }
+    open()
+    assert.throws(() => dialog.props.onSave({ get: () => '-1' }), /số tiền/i)
+    await dialog.props.onSave({ get: () => '100,000' })
+    assert.equal(trip.fund.initial, 100000)
+    open()
+    assert.throws(() => dialog.props.onSave({ get: () => '0' }), /dương/i)
+    await dialog.props.onSave({ get: () => '75' })
+    assert.equal(trip.fund.initial, 100000)
+    assert.equal(trip.fund.contributions[0].amount, 75)
+    const html = renderToStaticMarkup(React.createElement(Fund, { trip, editable: false, busy: false, save, modal }))
+    assert.match(html, /Số dư hiện tại/)
+    assert.doesNotMatch(html, /Thêm tiền/)
+    assert.match(html, /fund-negative/)
+  } finally { await server.close() }
+})

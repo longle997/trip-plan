@@ -60,7 +60,7 @@ Invited travelers should be able to edit the same trip through a share link, wit
 
 - Each trip has a single section navigator and a main content area. Selecting a section opens its table.
 - Editors can add a blank section or start from a preset. Sections can be renamed, reordered, and removed.
-- **People** preset: name and notes. These rows are a trip roster, not authenticated editor identities.
+- **People** preset: name and phone number. These rows are a trip roster, not authenticated editor identities.
 - **Expenses** preset: description, amount, paid by, date, and notes, with a trip total. It records what the group paid but does not calculate shares or balances.
 - Additional sections use the same editable table model and supported column types.
 
