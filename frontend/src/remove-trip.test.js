@@ -28,7 +28,7 @@ function indexedDb() {
 
 test('only the owner can delete a current trip, which then becomes inaccessible', async () => {
   globalThis.indexedDB = indexedDb()
-  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('') } })
   try {
     const service = await server.ssrLoadModule('/src/service.js')
     const owner = { id: 'owner@example.com' }

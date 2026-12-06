@@ -15,6 +15,18 @@ test('transit exposes a rented-vehicle subtab', async () => {
   } finally { await server.close() }
 })
 
+test('transport table displays an optional name for existing and named rows', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
+    const element = Sections({ sectionId: 'transit', trip: { transit: [{ id: 'a', name: 'Airport shuttle', mode: 'Car', start: '07:00', pickup: 'Hotel', values: {} }, { id: 'b', mode: 'Car', start: '08:00', pickup: 'Station', values: {} }], columns: {} }, editable: false, busy: false, modal: {} })
+    const html = renderToStaticMarkup(element)
+    assert.match(html, /Tên/)
+    assert.match(html, /Airport shuttle/)
+    assert.match(html, /Station/)
+  } finally { await server.close() }
+})
+
 test('removing transit clears rented vehicles and rejects concurrent rental edits', () => {
   const trip = newTrip({ title: 'Trip', mode: 'parts', userId: 'u' })
   trip.rentalVehicles = [{ id: 'r', name: 'Car' }]

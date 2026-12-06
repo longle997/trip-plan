@@ -13,12 +13,9 @@ insert into trip_plan.funds(trip_id, initial_amount) values ('10000000-0000-0000
 insert into trip_plan.fund_additions(trip_id, position, amount) values ('10000000-0000-0000-0000-000000000001', 0, 50);
 do $$
 begin
-  begin
-    update trip_plan.funds set initial_amount = 999 where trip_id='10000000-0000-0000-0000-000000000001';
-    raise exception 'initial fund amount changed' using errcode='XX000';
-  exception when check_violation then null;
-  end;
-  if (select balance from trip_plan.fund_balances where trip_id='10000000-0000-0000-0000-000000000001') <> -50 then
+  update trip_plan.funds set initial_amount = 120 where trip_id='10000000-0000-0000-0000-000000000001';
+  update trip_plan.fund_additions set amount = 60 where trip_id='10000000-0000-0000-0000-000000000001';
+  if (select balance from trip_plan.fund_balances where trip_id='10000000-0000-0000-0000-000000000001') <> -20 then
     raise exception 'fund balance is incorrect';
   end if;
   if has_schema_privilege('anon', 'trip_plan', 'usage') or has_schema_privilege('authenticated', 'trip_plan', 'usage') then

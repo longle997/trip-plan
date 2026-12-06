@@ -9,6 +9,8 @@ from backend.app.store import (
 
 
 class AccessTests(unittest.TestCase):
+    def test_global_admin_gets_owner_access_to_another_trip(self):
+        self.assertEqual(_role(uuid4(), [], None, uuid4(), None, is_admin=True), 'owner')
     def test_roles_are_trip_specific_and_view_tokens_are_hash_checked(self):
         owner, editor, other = uuid4(), uuid4(), uuid4()
         digest = hashlib.sha256(b'secret-view-key').digest()
@@ -41,7 +43,7 @@ class AccessTests(unittest.TestCase):
     def test_owner_action_locks_then_rejects_editor_and_stale_revision(self):
         conn = MagicMock()
         cur = conn.cursor.return_value.__enter__.return_value
-        cur.fetchone.side_effect = [(uuid4(), 'Trip', 'parts', 4), None]
+        cur.fetchone.side_effect = [(uuid4(), 'Trip', 'parts', 4), None, (False,)]
         editor = uuid4()
         cur.fetchall.return_value = [(editor,)]
         store = TripStore(lambda: conn)
@@ -90,6 +92,46 @@ class PostgresRoundTripTests(unittest.TestCase):
             db.execute('delete from auth.users where id in (%s,%s)', (self.owner, self.other))
             db.execute("delete from trip_plan.storage_cleanup_queue where object_key like 'test-%'")
 
+    def test_correct_initial_and_one_top_up_preserves_other_entries(self):
+        trip = deepcopy(self.created['trip'])
+        for field in ('ownerId', 'members', 'revision', 'shareKey'): trip.pop(field, None)
+        first, second = str(uuid4()), str(uuid4())
+        trip['fund'] = {'initial': 100, 'contributions': [{'id': first, 'amount': 50, 'date': '2026-12-06'}, {'id': second, 'amount': 80}]}
+        self.store.save_trip(self.trip_id, self.owner, 1, trip)
+        trip['fund']['initial'] = 125
+        trip['fund']['contributions'][0]['amount'] = 70
+        trip['fund']['contributions'][0]['date'] = '2026-12-07'
+        corrected = self.store.save_trip(self.trip_id, self.owner, 2, trip)['trip']['fund']
+        self.assertEqual(corrected, {'initial': 125, 'contributions': [{'id': first, 'amount': 70, 'date': '2026-12-07'}, {'id': second, 'amount': 80, 'date': ''}]})
+        self.assertEqual(self.store.get_trip(self.trip_id, self.owner)['trip']['fund'], corrected)
+        with self.assertRaises(RevisionConflict): self.store.save_trip(self.trip_id, self.owner, 2, trip)
+        invalid = deepcopy(trip); invalid['fund']['contributions'][1]['amount'] = 0
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, invalid)
+        invalid = deepcopy(trip); invalid['fund']['initial'] = -1
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, invalid)
+        invalid = deepcopy(trip); invalid['fund']['contributions'][0]['date'] = '2026-02-30'
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, invalid)
+        removed = deepcopy(trip); removed['fund']['contributions'].pop()
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, removed)
+        reordered = deepcopy(trip); reordered['fund']['contributions'].reverse()
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, reordered)
+        with self.assertRaises(TripNotFound): self.store.save_trip(self.trip_id, self.other, 3, trip)
+        self.assertEqual(self.store.get_trip(self.trip_id, self.owner)['trip']['fund'], corrected)
+        legacy = deepcopy(trip); legacy['fund']['contributions'][0].pop('date')
+        self.assertEqual(self.store.save_trip(self.trip_id, self.owner, 3, legacy)['trip']['fund'], corrected)
+
+    def test_global_admin_has_owner_access_and_revocation_takes_effect(self):
+        with self.assertRaises(TripNotFound):
+            self.store.get_trip(self.trip_id, self.other)
+        with self.psycopg.connect(self.url) as db:
+            db.execute('insert into trip_plan.global_admins(user_id) values (%s)', (self.other,))
+        self.assertEqual(self.store.get_trip(self.trip_id, self.other)['role'], 'owner')
+        self.assertEqual(self.store.rotate_share(self.trip_id, self.other, 1)['role'], 'owner')
+        with self.psycopg.connect(self.url) as db:
+            db.execute('delete from trip_plan.global_admins where user_id=%s', (self.other,))
+        with self.assertRaises(TripNotFound):
+            self.store.get_trip(self.trip_id, self.other)
+
     def test_full_content_roundtrip_votes_funds_assets_and_rollback(self):
         trip = self.created['trip']
         key = trip.pop('shareKey')
@@ -105,7 +147,7 @@ class PostgresRoundTripTests(unittest.TestCase):
         trip['people']=[{'id':person_id,'name':'An','phone':'0123','values':{}}]
         trip['expenses']=[{'id':expense_id,'name':'Lunch','amount':200,'payer':'An','date':'','notes':'','bill':{'id':asset_id,'url':'https://ignored.test'},'values':{}}]
         trip['hotels']=[{'id':hotel_id,'name':'Inn','location':'Dalat','phone':'','photos':[{'id':asset_id}],'values':{}}]
-        trip['transit']=[{'id':transit_id,'mode':'Car','start':'07:00','arrival':'08:00','pickup':'Hotel','phone':'','date':'','values':{}}]
+        trip['transit']=[{'id':transit_id,'name':'Airport shuttle','mode':'Car','start':'07:00','arrival':'08:00','pickup':'Hotel','phone':'','date':'','values':{}}]
         trip['rentalVehicles']=[{'id':rental_id,'name':'Shop','phone':'','location':'Center','pickupDate':'','returnDate':'','values':{}}]
         trip['customSections']=[{'id':custom_id,'name':'Ideas','rows':[{'id':custom_row,'name':'Place','values':{custom_col:'A'}}]}]
         trip['sectionOrder'] += [custom_id]
@@ -118,15 +160,18 @@ class PostgresRoundTripTests(unittest.TestCase):
         self.assertEqual(saved['trip']['expenses'][0]['bill']['url'],f'/trips/{self.trip_id}/assets/{asset_id}')
         self.assertEqual(saved['trip']['customSections'][0]['rows'][0]['values'][custom_col],'A')
         self.assertEqual(saved['trip']['fund']['initial'],100)
+        self.assertEqual(saved['trip']['transit'][0]['name'], 'Airport shuttle')
         self.assertEqual(self.store.get_trip(self.trip_id,None,key)['role'],'viewer')
         # Vote by another editor survives a whole-trip update from the owner.
         with self.psycopg.connect(self.url) as db:
             db.execute('insert into trip_plan.hotel_votes(trip_id,voter_id,hotel_id) values (%s,%s,%s)', (self.trip_id,self.other,hotel_id))
         updated=deepcopy(saved['trip']); updated.pop('ownerId'); updated.pop('members'); updated.pop('revision')
+        updated['transit'][0].pop('name')  # Older clients must not erase saved names.
         updated['votes']={str(self.owner):hotel_id, str(self.other):'not-a-valid-id'}
         result=self.store.save_trip(self.trip_id,self.owner,2,updated)
+        self.assertEqual(result['trip']['transit'][0]['name'], 'Airport shuttle')
         self.assertEqual(result['trip']['votes'][str(self.other)],hotel_id)
-        bad=deepcopy(updated);bad['fund']['initial']=999
+        bad=deepcopy(updated);bad['fund']=None
         with self.assertRaises(ValueError): self.store.save_trip(self.trip_id,self.owner,3,bad)
         self.assertEqual(self.store.get_trip(self.trip_id,self.owner)['trip']['revision'],3)
         with self.assertRaises(RevisionConflict): self.store.save_trip(self.trip_id,self.owner,2,updated)

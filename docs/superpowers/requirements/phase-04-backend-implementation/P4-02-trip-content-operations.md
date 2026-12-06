@@ -7,7 +7,7 @@
 
 - Support the frontend's trip shape and preserve stable IDs and order for days, activities, sections, custom columns/choices and values, people, expenses, hotels, votes, transit, rental vehicles, cover and fund.
 - Persist VND expenses and receipts, hotel photos, authenticated per-user hotel votes, Maps locations, transit arrival times and rental details as described by Phase 2 and Phase 3.
-- Preserve the fund's original amount and additions; derive a possibly negative current balance using all current expenses. Safely represent aggregate numbers that exceed JavaScript's safe integer range.
+- Preserve the fund and additions while allowing authorized corrections to their amounts; derive a possibly negative current balance using all current expenses. Safely represent aggregate numbers that exceed JavaScript's safe integer range.
 - Apply confirmed Excel replacements and all other multi-record changes atomically. Preserve identity, access, custom sections, cover and fund as specified by Phase 3.
 - Authenticate and authorize every mutation, enforce same-trip relationships and validate input server-side. `If-Match`/revision checks must reject stale writes without partial updates or silent data loss.
 - Protect private image upload, retrieval, replacement and deletion. Coordinate database records and object storage through durable cleanup/retry; do not claim a database transaction covers external object deletion.

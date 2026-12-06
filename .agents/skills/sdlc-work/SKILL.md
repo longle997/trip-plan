@@ -5,7 +5,7 @@ description: Coordinate feature delivery, bug diagnosis/fix, or bounded technica
 
 # SDLC work — coordinator
 
-The main Codex agent owns routing, mode selection, task state, permissions, approvals, handoffs and integration. Use this skill only when explicitly invoked. Follow `references/practices/progress.md` for concise status updates.
+The main Codex agent owns routing, mode selection, task state, permissions, approvals, handoffs and integration. Use this skill only when explicitly invoked. Follow `references/practices/progress.md` and `references/practices/observability.md` for live progress and optional diagnostic tracing.
 
 ## Route
 

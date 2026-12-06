@@ -20,4 +20,6 @@ $sdlc-doctor codex /home/long/trip_plan/trip-plan
 
 The workflow is a skill, not a separately selectable agent. Customize its instructions and role references in `.agents/skills/sdlc-work/`; its model-routing policy is in `.agents/skills/sdlc-work/config/model-routing.json`. The local files are a snapshot and do not automatically update when the source checkout changes.
 
+For live SDLC progress and optional diagnostic tracing, see [observability](.agents/skills/sdlc-work/references/practices/observability.md). Request `debug` to include detailed observed events; request a `trace.jsonl` to persist them in an existing authorized task directory. Traces do not replace task state or runtime evidence.
+
 Older AI SDLC plugins may still be installed globally. The project configuration disables them, but their effective status has not been verified in a fresh session. If there is ambiguity, explicitly ask Codex to use `.agents/skills/sdlc-work/SKILL.md` from this project.

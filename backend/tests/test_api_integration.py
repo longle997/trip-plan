@@ -36,6 +36,15 @@ class IntegratedApiTests(unittest.IsolatedAsyncioTestCase):
         created = await self.client.post('/trips', json={'title': 'Test', 'mode': 'parts', 'date': '2026-12-30'})
         self.assertEqual(created.status_code, 201, created.text)
         trip = created.json()['trip']; self.trip_id = trip['id']; key = trip.pop('shareKey')
+        listed = await self.client.get('/trips')
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual(listed.json()['trips'], [{'id': self.trip_id, 'title': 'Test', 'date': '2026-12-30', 'role': 'owner'}])
+        with self.psycopg.connect(DSN) as conn:
+            conn.execute('insert into trip_plan.trip_editors(trip_id,user_id) values (%s,%s)', (self.trip_id, self.owner))
+        self.assertEqual(len((await self.client.get('/trips')).json()['trips']), 1)
+        self.actor = uuid4()
+        self.assertEqual((await self.client.get('/trips')).json()['trips'], [])
+        self.actor = self.owner
         for field in ('revision', 'ownerId', 'members'): trip.pop(field, None)
         trip['days'][0]['activities'].append({'id': str(uuid4()), 'name':'Walk', 'part':'Morning', 'detail':'', 'location':'', 'map':'', 'time':'09:00', 'note':'', 'values':{}})
         saved = await self.client.put(f'/trips/{self.trip_id}', json=trip, headers={'If-Match':'"1"'})
@@ -45,12 +54,16 @@ class IntegratedApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(self.email, invite.json()['trip']['members'])
         self.actor = self.invitee
         self.assertEqual((await self.client.get(f'/trips/{self.trip_id}')).status_code, 404)
+        self.assertEqual((await self.client.get('/trips')).json()['trips'], [])
         with self.psycopg.connect(DSN) as conn:
             conn.execute('update auth.users set email_confirmed_at=now() where id=%s', (self.invitee,))
+        editor_list = await self.client.get('/trips')
+        self.assertEqual(editor_list.json()['trips'][0]['role'], 'editor')
         editor = await self.client.get(f'/trips/{self.trip_id}')
         self.assertEqual(editor.status_code, 200, editor.text)
         self.assertEqual(editor.json()['role'], 'editor')
         self.actor = None
+        self.assertEqual((await self.client.get('/trips')).status_code, 401)
         viewer = await self.client.get(f'/trips/{self.trip_id}', headers={'X-Trip-View-Key':key})
         self.assertEqual(viewer.status_code, 200, viewer.text)
         self.assertEqual(viewer.json()['role'], 'viewer')
@@ -58,6 +71,11 @@ class IntegratedApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get(f'/trips/{self.trip_id}/share/validate', headers={'X-Trip-View-Key':'bad'})).status_code, 404)
         self.assertEqual(viewer.json()['trip']['days'][0]['activities'][0]['name'], 'Walk')
         self.assertEqual((await self.client.put(f'/trips/{self.trip_id}', json=trip, headers={'If-Match':'"3"', 'X-Trip-View-Key':key})).status_code, 401)
+        self.actor = self.owner
+        removed = await self.client.post(f'/trips/{self.trip_id}/members', json={'email':self.email, 'remove':True}, headers={'If-Match':'"4"'})
+        self.assertEqual(removed.status_code, 200, removed.text)
+        self.actor = self.invitee
+        self.assertEqual((await self.client.get('/trips')).json()['trips'], [])
 
     async def test_private_image_upload_and_revocation(self):
         import io

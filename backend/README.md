@@ -15,6 +15,10 @@ cp backend/.env.example backend/.env
 
 Apply **all** migrations in `supabase/migrations/` to an appropriate local database, including the new pending-editor migration. Do not reset a database containing data. See [`supabase/README.md`](../supabase/README.md). Configure a **private** Supabase Storage bucket and edit `backend/.env` with its name and the local database URL, Supabase URL, publishable key and server-only secret/service-role key shown by `npx supabase status`. The ticket secret must contain at least 32 unpredictable bytes; generate a value with `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'`. Set `API_PUBLIC_URL` to the backend URL reachable by the browser, and `CORS_ORIGINS` to the exact frontend origin(s), separated by commas.
 
+After exporting the server environment, `sh scripts/migrate-with-admin.sh --local` applies migrations to the standard local stack and provisions the initial global administrator using the Supabase Auth Admin API. It checks both URLs are local before running. It never changes an existing account or grants it access by email alone. If Auth user creation succeeds but database registration fails, reconcile the account manually; rerunning does not grant an existing account privileges. The requested initial password is publicly documented and gives full access to every trip: change it immediately, especially outside local development. A plain `supabase migration up` applies SQL only and does not run the Auth bootstrap. For a non-local environment, reconcile and apply the migration separately, then explicitly run `python -m backend.app.bootstrap_admin` with the matching database and Supabase URLs and server credentials.
+
+Enable email confirmations in the target Supabase Auth settings and configure its email provider and allowed frontend redirect URL. The checked-in local configuration enables confirmations after the Supabase services are restarted. The backend also rejects accounts whose email is unconfirmed.
+
 The app does not automatically load `.env`. From the project root:
 
 ```sh

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { EditorForm, Field } from './ui.jsx'
 import { newId, removeSection, restoreSection } from './model.js'
-import { demo } from './service.js'
+import { demo, signUp, resendVerification, requestPasswordReset } from './service.js'
 import Icon from './Icons.jsx'
 
 export const standardSections = [
@@ -39,12 +39,20 @@ export function CreateForm({ close, onCreate }) {
 }
 
 export function SignInForm({ close, onSignIn }) {
-  const [sent, setSent] = useState(false)
-  if (sent) return <p className="notice" role="status">Kiểm tra email và mở liên kết để đăng nhập vào TripPlan.</p>
-  return <EditorForm submitLabel={demo ? 'Đăng nhập bản thử' : 'Gửi liên kết đăng nhập'} onSave={async data => {
-    if (!await onSignIn(data.get('email'))) setSent(true)
+  const [mode, setMode] = useState('signin')
+  const [notice, setNotice] = useState('')
+  return <EditorForm submitLabel={demo ? 'Đăng nhập bản thử' : mode === 'signup' ? 'Đăng ký' : mode === 'resend' || mode === 'reset' ? 'Gửi email' : 'Đăng nhập'} onSave={async data => {
+    const email = data.get('email')
+    if (mode === 'signup') { await signUp(email, data.get('password')); setNotice('Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.') }
+    else if (mode === 'resend') { await resendVerification(email); setNotice('Nếu tài khoản cần xác nhận, email xác nhận đã được gửi.') }
+    else if (mode === 'reset') { await requestPasswordReset(email); setNotice('Nếu tài khoản tồn tại, hãy kiểm tra email để đặt mật khẩu.') }
+    else await onSignIn(email, data.get('password'))
   }}>
     <Field label="Email"><input name="email" type="email" autoComplete="email" required defaultValue={demo ? 'demo@tripplan.example' : ''} /></Field>
+    {!demo && !['resend', 'reset'].includes(mode) && <Field label="Mật khẩu"><input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} /></Field>}
+    {!demo && <div className="choice-row"><button type="button" className="button button-small" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setNotice('') }}>{mode === 'signup' ? 'Đã có tài khoản? Đăng nhập' : 'Tạo tài khoản'}</button><button type="button" className="button button-small" onClick={() => { setMode('resend'); setNotice('') }}>Gửi lại email xác nhận</button></div>}
+    {!demo && <button type="button" className="button button-small" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setNotice('') }}>{mode === 'reset' ? 'Quay lại đăng nhập' : 'Quên hoặc tạo mật khẩu'}</button>}
+    {notice && <p className="notice" role="status">{notice}</p>}
     {demo && <p className="field-help">Dùng demo@tripplan.example để mở chuyến đi mẫu với quyền chủ chuyến đi.</p>}
     <button type="button" className="button button-quiet button-small" onClick={close}>Hủy</button>
   </EditorForm>

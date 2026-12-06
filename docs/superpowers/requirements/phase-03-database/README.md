@@ -13,7 +13,7 @@ These are **database requirements**, not a claim that the shared database or its
 - Persist trip identity, owner, authenticated editor membership, view-link access state, revision, and ordered content without exposing one trip's data through another.
 - Preserve itinerary days and activities; built-in and custom sections, columns and values; roster entries; whole-VND expenses and receipts; hotels, photos and votes; transit plans and rented vehicles; the trip cover; and the shared fund.
 - Treat roster members and free-form expense payers separately from authenticated account identities. Persist hotel votes against authenticated users and enforce one current hotel vote per user per trip.
-- Preserve the fund's original amount and additions; calculate its current balance from all current expenses, allowing negative balances. Do not apply expenses twice.
+- Preserve the fund and its ordered additions while allowing authorized amount corrections; calculate its current balance from all current expenses, allowing negative balances. Do not apply expenses twice.
 - Support a confirmed Excel import as a revision-checked atomic replacement of the relevant standard-section data while retaining trip identity, access, custom sections, and fund.
 - Protect share credentials, ensure an owner can manage the active view link through a reconciled secure design, and support rotation without changing trip contents.
 - Keep recent links and display preferences as browser convenience data, not canonical trip storage. Store image content and metadata using an agreed secure storage design.

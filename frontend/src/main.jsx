@@ -6,6 +6,7 @@ import { AddSection, CreateForm, ManageSections, SharePanel, SignInForm, section
 import { Dialog, EditorForm, Field } from './ui.jsx'
 import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, tripRoute } from './model.js'
 import * as service from './service.js'
+import { loadTripList } from './tripListLoader.js'
 import TripCover from './TripCover.jsx'
 import ExcelImport from './ExcelImport.jsx'
 import Icon from './Icons.jsx'
@@ -17,8 +18,14 @@ function Brand({ onClick }) {
   </button>
 }
 
-function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, home, busy }) {
+function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, home, busy, navigate }) {
   const [link, setLink] = useState('')
+  const [list, setList] = useState({ userId: null, status: 'loading', trips: [] })
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!user) return undefined
+    return loadTripList(user, service.listTrips, setList)
+  }, [user?.id, retry])
   return <section className="home-screen react-home" aria-label="Trang chủ TripPlan">
     <div className="home-inner">
       <nav className="home-nav">
@@ -57,6 +64,12 @@ function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, 
           </div>
         </div>
       </div>
+      {user && <section className="home-card" aria-label="Chuyến đi của bạn">
+        <h2>Chuyến đi của bạn</h2>
+        {(list.userId !== user.id || list.status === 'loading') && <p>Đang tải chuyến đi…</p>}
+        {list.userId === user.id && list.status === 'error' && <p role="alert">Không thể tải chuyến đi. <button type="button" className="button button-small" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>}
+        {list.userId === user.id && list.status === 'ready' && (list.trips.length ? <ul>{list.trips.map(trip => <li key={trip.id}><button type="button" className="button button-quiet" onClick={() => navigate({ id: trip.id })}>{trip.title} {trip.date && `· ${formatDate(trip.date)}`} · {trip.role === 'owner' ? 'Chủ chuyến đi' : 'Thành viên'}</button></li>)}</ul> : <p>Bạn chưa có chuyến đi nào.</p>)}
+      </section>}
     </div>
   </section>
 }
@@ -191,7 +204,16 @@ function App() {
   const dialogCount = useRef(0)
   const toastTimer = useRef(null)
 
-  useEffect(() => service.observeUser(setUser, message => { setError(message); setUser(null) }), [])
+  useEffect(() => service.observeUser(setUser, message => { setError(message); setUser(null) }, () => {
+    open('Đặt mật khẩu', <EditorForm close={close} submitLabel="Lưu mật khẩu" onSave={async data => {
+      if (data.get('password') !== data.get('confirm')) throw new Error('Mật khẩu xác nhận không khớp.')
+      await service.updatePassword(data.get('password'))
+      toast('Đã cập nhật mật khẩu.')
+    }}>
+      <Field label="Mật khẩu mới"><input name="password" type="password" autoComplete="new-password" minLength={6} required /></Field>
+      <Field label="Xác nhận mật khẩu"><input name="confirm" type="password" autoComplete="new-password" minLength={6} required /></Field>
+    </EditorForm>)
+  }), [])
   useEffect(() => {
     const change = () => {
       setRoute(parseTripRoute(window.location.href))
@@ -316,8 +338,8 @@ function App() {
     }} />)
   }
   function openSignIn(createAfter = false) {
-    open('Đăng nhập', <SignInForm close={close} onSignIn={async email => {
-      const account = await service.signIn(email)
+    open('Đăng nhập', <SignInForm close={close} onSignIn={async (email, password) => {
+      const account = await service.signIn(email, password)
       if (account) {
         setUser(account)
         if (createAfter) openCreate(account)
@@ -415,7 +437,7 @@ function App() {
 
   return <>
     {!route
-      ? <Home user={user} busy={busy} error={error} home={home} openCreate={() => openCreate()} openTrip={openLink}
+      ? <Home key={user?.id || 'signed-out'} user={user} busy={busy} error={error} home={home} navigate={navigate} openCreate={() => openCreate()} openTrip={openLink}
         openSample={openSample} signIn={() => openSignIn()} signOut={signOut} />
       : current
         ? <Workspace record={current} user={user} section={section} setSection={setSection} modal={modal} update={update}

@@ -39,9 +39,9 @@ def _uuid(value):
         raise TripNotFound() from None
 
 
-def _role(owner_id, editor_ids, token_hash, user_id, view_key):
+def _role(owner_id, editor_ids, token_hash, user_id, view_key, *, is_admin=False):
     """Return the caller's most privileged role, or None when inaccessible."""
-    if user_id is not None and str(owner_id) == str(user_id):
+    if user_id is not None and (is_admin or str(owner_id) == str(user_id)):
         return "owner"
     if user_id is not None and any(str(editor) == str(user_id) for editor in editor_ids):
         return "editor"
@@ -56,6 +56,26 @@ class TripStore:
     def __init__(self, connect, asset_url=None):
         self._connect = connect
         self._asset_url = asset_url
+
+    def list_trips(self, user_id):
+        from .membership import activate_pending
+        user_id = _uuid(user_id)
+        with closing(self._connect()) as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute('''SELECT p.trip_id FROM trip_plan.pending_editors p
+                JOIN auth.users u ON lower(u.email)=p.email
+                WHERE u.id=%s AND u.email_confirmed_at IS NOT NULL
+                AND (SELECT count(*) FROM auth.users c WHERE lower(c.email)=p.email AND c.email_confirmed_at IS NOT NULL)=1
+                ORDER BY p.trip_id''', (user_id,))
+            pending = [row[0] for row in cur.fetchall()]
+        for trip_id in pending:
+            activate_pending(self._connect, trip_id, user_id)
+        with closing(self._connect()) as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute('''SELECT t.id, t.title, (SELECT d.day_date FROM trip_plan.days d WHERE d.trip_id=t.id ORDER BY d.position LIMIT 1),
+                CASE WHEN t.owner_id=%s THEN 'owner' ELSE 'editor' END
+                FROM trip_plan.trips t WHERE t.owner_id=%s OR EXISTS
+                (SELECT 1 FROM trip_plan.trip_editors e WHERE e.trip_id=t.id AND e.user_id=%s)
+                ORDER BY t.title, t.id''', (user_id, user_id, user_id))
+            return {'trips': [{'id': str(i), 'title': title, 'date': date.isoformat() if date else '', 'role': role} for i, title, date, role in cur.fetchall()]}
 
     @classmethod
     def from_dsn(cls, dsn, asset_url=None):
@@ -79,7 +99,11 @@ class TripStore:
         editors = [entry[0] for entry in cursor.fetchall()]
         cursor.execute("SELECT token_sha256 FROM trip_plan.view_links WHERE trip_id = %s", (trip_id,))
         token_row = cursor.fetchone()
-        role = _role(row[0], editors, token_row[0] if token_row else None, user_id, view_key)
+        is_admin = False
+        if user_id is not None and str(row[0]) != str(user_id):
+            cursor.execute("SELECT EXISTS (SELECT 1 FROM trip_plan.global_admins WHERE user_id = %s)", (user_id,))
+            is_admin = cursor.fetchone()[0]
+        role = _role(row[0], editors, token_row[0] if token_row else None, user_id, view_key, is_admin=is_admin)
         if role is None:
             raise TripNotFound()
         return row, role
@@ -135,7 +159,7 @@ class TripStore:
         hotels = [{'id': str(hid), 'name': name, 'location': location, 'phone': phone, 'photos': photos.get(str(hid), []), 'values': values} for hid, name, location, phone, values in query('SELECT id,name,location,phone,custom_values FROM trip_plan.hotels WHERE trip_id=%s ORDER BY position')]
         vote_rows = query('SELECT voter_id,hotel_id FROM trip_plan.hotel_votes WHERE trip_id=%s')
         votes = ({str(voter): str(hotel) for voter, hotel in vote_rows} if role != 'viewer' else {str(index): str(hotel) for index, (_voter, hotel) in enumerate(vote_rows)})
-        transit = [{'id': str(tid), 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, mode, start, arrival, pickup, phone, travel_date, values in query('SELECT id,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
+        transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
         rentals = [{'id': str(rid), 'name': name, 'phone': phone, 'location': location, 'pickupDate': text_date(pickup), 'returnDate': text_date(ret), 'values': values} for rid, name, phone, location, pickup, ret, values in query('SELECT id,name,phone,location,pickup_date,return_date,custom_values FROM trip_plan.rental_vehicles WHERE trip_id=%s ORDER BY position')]
         trip = {'id': str(trip_id), 'title': row[1], 'mode': row[2], 'revision': row[3], 'days': days, 'people': people, 'expenses': expenses, 'hotels': hotels, 'votes': votes, 'transit': transit, 'rentalVehicles': rentals, 'customSections': custom_sections, 'columns': columns, 'sectionOrder': [key for _sid, key, _name, _custom in sections if key != 'rentalVehicles']}
         cover = query('SELECT asset_id FROM trip_plan.trip_covers WHERE trip_id=%s')
@@ -143,7 +167,7 @@ class TripStore:
             trip['coverImage'] = asset(cover[0][0])
         fund = query('SELECT initial_amount FROM trip_plan.funds WHERE trip_id=%s')
         if fund:
-            additions = [{'id': str(aid), 'amount': amount} for aid, amount in query('SELECT id,amount FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position')]
+            additions = [{'id': str(aid), 'amount': amount, 'date': text_date(added_date)} for aid, amount, added_date in query('SELECT id,amount,contribution_date FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position')]
             trip['fund'] = {'initial': fund[0][0], 'contributions': additions}
         if role != 'viewer':
             trip['ownerId'] = str(row[0])
@@ -331,18 +355,19 @@ class TripStore:
                 existing_votes = {str(voter): str(hotel) for voter, hotel in cur.fetchall()}
                 cur.execute('SELECT initial_amount FROM trip_plan.funds WHERE trip_id=%s', (trip_id,))
                 current_fund = cur.fetchone()
-                cur.execute('SELECT id,amount FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position', (trip_id,))
-                old_additions = [(str(aid), amount) for aid, amount in cur.fetchall()]
+                cur.execute('SELECT id,amount,contribution_date FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position', (trip_id,))
+                old_additions = [(str(aid), amount, added_date) for aid, amount, added_date in cur.fetchall()]
                 fund = content.get('fund')
-                if current_fund and (not isinstance(fund, dict) or fund.get('initial') != current_fund[0]):
-                    raise ValueError('Original fund cannot be changed or removed')
+                if current_fund and not isinstance(fund, dict):
+                    raise ValueError('Existing fund cannot be removed')
                 if fund is not None:
                     if not isinstance(fund, dict) or not isinstance(fund.get('contributions'), list):
                         raise ValueError('Invalid fund')
                     initial = money(fund.get('initial'), True)
-                    additions = [(record_id(item.get('id')), money(item.get('amount'))) for item in fund['contributions'] if isinstance(item, dict)]
-                    if len(additions) != len(fund['contributions']) or additions[:len(old_additions)] != old_additions:
-                        raise ValueError('Existing fund additions cannot be changed')
+                    old_dates = {aid: added_date for aid, _, added_date in old_additions}
+                    additions = [(record_id(item.get('id')), money(item.get('amount')), optional_date(item['date']) if 'date' in item else old_dates.get(record_id(item.get('id')))) for item in fund['contributions'] if isinstance(item, dict)]
+                    if len(additions) != len(fund['contributions']) or [item[0] for item in additions[:len(old_additions)]] != [item[0] for item in old_additions]:
+                        raise ValueError('Existing fund additions cannot be removed or reordered')
                 else:
                     additions = []
                 referenced_assets = set()
@@ -361,6 +386,8 @@ class TripStore:
                 for hotel in content['hotels']:
                     if not isinstance(hotel, dict) or not isinstance(hotel.get('photos', []), list): raise ValueError('Invalid hotel')
                     for photo in hotel.get('photos', []): image(photo)
+                cur.execute('SELECT id,name FROM trip_plan.transit WHERE trip_id=%s', (trip_id,))
+                transit_names = {str(row_id): name for row_id, name in cur.fetchall()}
                 cur.execute('SELECT trip_plan.claim_trip_revision(%s,%s)', (trip_id, revision))
                 next_revision = cur.fetchone()[0]
                 cur.execute('UPDATE trip_plan.trips SET title=%s,schedule_mode=%s WHERE id=%s', (title.strip(), mode, trip_id))
@@ -425,14 +452,19 @@ class TripStore:
                 for pos,item in enumerate(content['transit']):
                     start=optional_time(item.get('start'))
                     if not start or item.get('mode') not in ('Plane','Car'): raise ValueError('Invalid transit')
-                    cur.execute('INSERT INTO trip_plan.transit(id,trip_id,position,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,item['mode'],start,optional_time(item.get('arrival')),string(item.get('pickup'),160,True),string(item.get('phone',''),40),optional_date(item.get('date')),values(item,'transit')))
+                    transit_id = record_id(item['id'])
+                    cur.execute('INSERT INTO trip_plan.transit(id,trip_id,position,name,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (transit_id,trip_id,pos,string(item.get('name', transit_names.get(transit_id, '')),120),item['mode'],start,optional_time(item.get('arrival')),string(item.get('pickup'),160,True),string(item.get('phone',''),40),optional_date(item.get('date')),values(item,'transit')))
                 for pos,item in enumerate(content['rentalVehicles']):
                     cur.execute('INSERT INTO trip_plan.rental_vehicles(id,trip_id,position,name,phone,location,pickup_date,return_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),string(item.get('phone',''),40),string(item.get('location',''),160),optional_date(item.get('pickupDate')),optional_date(item.get('returnDate')),values(item,'rentalVehicles')))
                 if cover: cur.execute('INSERT INTO trip_plan.trip_covers(trip_id,asset_id) VALUES (%s,%s)', (trip_id,cover))
                 if fund is not None and not current_fund:
                     cur.execute('INSERT INTO trip_plan.funds(trip_id,initial_amount) VALUES (%s,%s)', (trip_id,initial))
-                for pos,(aid,amount) in enumerate(additions[len(old_additions):],start=len(old_additions)):
-                    cur.execute('INSERT INTO trip_plan.fund_additions(id,trip_id,position,amount) VALUES (%s,%s,%s,%s)', (aid,trip_id,pos,amount))
+                elif fund is not None:
+                    cur.execute('UPDATE trip_plan.funds SET initial_amount=%s WHERE trip_id=%s', (initial, trip_id))
+                for aid, amount, added_date in additions[:len(old_additions)]:
+                    cur.execute('UPDATE trip_plan.fund_additions SET amount=%s,contribution_date=%s WHERE trip_id=%s AND id=%s', (amount, added_date, trip_id, aid))
+                for pos,(aid,amount,added_date) in enumerate(additions[len(old_additions):],start=len(old_additions)):
+                    cur.execute('INSERT INTO trip_plan.fund_additions(id,trip_id,position,amount,contribution_date) VALUES (%s,%s,%s,%s,%s)', (aid,trip_id,pos,amount,added_date))
                 for aid in old_assets - referenced_assets:
                     cur.execute('DELETE FROM trip_plan.assets WHERE trip_id=%s AND id=%s', (trip_id,aid))
                 return self._snapshot(cur, trip_id, (row[0],title.strip(),mode,next_revision),role,user_id)

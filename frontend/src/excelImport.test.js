@@ -55,3 +55,13 @@ test('Excel time cells and blank periods are interpreted correctly', async () =>
   assert.equal(parsed.activities[0].part, 'Night')
   assert.equal(parsed.transit[0].start, '06:00')
 })
+
+test('transport name imports from new and legacy templates', async () => {
+  const book = populated()
+  book[4].data[1].push({ value: 'Airport shuttle' })
+  const parsed = parseWorkbook(await readExcelFile(await writeExcelFile(book).toBuffer()))
+  assert.equal(parsed.transit[0].name, 'Airport shuttle')
+  const legacy = populated()
+  legacy[4].data[0].pop()
+  assert.equal(parseWorkbook(await readExcelFile(await writeExcelFile(legacy).toBuffer())).transit[0].name, '')
+})

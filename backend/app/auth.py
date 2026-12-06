@@ -47,6 +47,9 @@ async def authenticate(authorization: str | None, *, supabase_url: str, publisha
         raise _unavailable()
     try:
         user = response.json()
-        return UUID(user["id"])
+        identity = UUID(user["id"])
     except (ValueError, TypeError, KeyError):
         raise _unavailable() from None
+    if not user.get("email_confirmed_at"):
+        raise _unauthorized()
+    return identity

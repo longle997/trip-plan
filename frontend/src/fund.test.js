@@ -45,12 +45,39 @@ test('fund creation and top-ups validate amounts and persist without changing th
     assert.equal(trip.fund.initial, 100000)
     open()
     assert.throws(() => dialog.props.onSave({ get: () => '0' }), /dương/i)
-    await dialog.props.onSave({ get: () => '75' })
+    await dialog.props.onSave({ get: key => key === 'date' ? '2026-12-06' : '75' })
     assert.equal(trip.fund.initial, 100000)
     assert.equal(trip.fund.contributions[0].amount, 75)
+    assert.equal(trip.fund.contributions[0].date, '2026-12-06')
     const html = renderToStaticMarkup(React.createElement(Fund, { trip, editable: false, busy: false, save, modal }))
     assert.match(html, /Số dư hiện tại/)
     assert.doesNotMatch(html, /Thêm tiền/)
     assert.match(html, /fund-negative/)
+  } finally { await server.close() }
+})
+
+test('editors can correct the initial fund and an individual top-up', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Fund } = await server.ssrLoadModule('/src/Fund.jsx')
+    let trip = { revision: 2, expenses: [{ amount: 500 }], fund: { initial: 100, contributions: [{ id: 'a', amount: 50 }, { id: 'b', amount: 70 }] } }
+    let dialog, options
+    const modal = { open: (_title, contents) => { dialog = contents }, close() {} }
+    const save = async (next, _message, opts) => { trip = next; options = opts }
+    function buttons(node) {
+      if (!React.isValidElement(node)) return []
+      return [...(node.type === 'button' ? [node] : []), ...React.Children.toArray(node.props.children).flatMap(buttons)]
+    }
+    let controls = buttons(Fund({ trip, editable: true, busy: false, save, modal }))
+    controls.find(button => button.props['aria-label'] === 'Sửa quỹ ban đầu').props.onClick()
+    await dialog.props.onSave({ get: () => '200' })
+    assert.equal(trip.fund.initial, 200)
+    assert.equal(options.strictRevision, true)
+    controls = buttons(Fund({ trip, editable: true, busy: false, save, modal }))
+    controls.find(button => button.props['aria-label'] === 'Sửa khoản thêm 1').props.onClick()
+    assert.throws(() => dialog.props.onSave({ get: () => '0' }), /dương/i)
+    await dialog.props.onSave({ get: key => key === 'date' ? '2026-12-07' : '75' })
+    assert.deepEqual(trip.fund.contributions, [{ id: 'a', amount: 75, date: '2026-12-07' }, { id: 'b', amount: 70 }])
+    assert.equal(buttons(Fund({ trip, editable: false, busy: false, save, modal })).length, 0)
   } finally { await server.close() }
 })

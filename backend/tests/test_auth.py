@@ -13,12 +13,19 @@ class AuthenticationTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             return await authenticate(header, supabase_url=URL, publishable_key=KEY, client=client)
 
+    async def test_unverified_email_cannot_authenticate(self):
+        def handler(request):
+            return httpx.Response(200, json={'id': USER_ID, 'email': 'user@example.test', 'email_confirmed_at': None})
+        with self.assertRaises(HTTPException) as raised:
+            await self.run_auth('Bearer token-value', handler)
+        self.assertEqual(raised.exception.status_code, 401)
+
     async def test_verified_user_id_and_request_headers(self):
         def handler(request):
             self.assertEqual(str(request.url), URL + '/auth/v1/user')
             self.assertEqual(request.headers['Authorization'], 'Bearer token-value')
             self.assertEqual(request.headers['apikey'], KEY)
-            return httpx.Response(200, json={'id': USER_ID})
+            return httpx.Response(200, json={'id': USER_ID, 'email_confirmed_at': '2026-01-01T00:00:00Z'})
         self.assertEqual(await self.run_auth('Bearer token-value', handler), UUID(USER_ID))
 
     async def test_guest_and_invalid_credentials(self):
@@ -47,7 +54,7 @@ class AuthenticationTests(unittest.IsolatedAsyncioTestCase):
     async def test_shared_client_does_not_share_user_credentials(self):
         ids = {'token-one': USER_ID, 'token-two': 'a8e2f0d5-1b23-426c-988d-491bf6462116'}
         def handler(request):
-            return httpx.Response(200, json={'id': ids[request.headers['Authorization'].split()[1]]})
+            return httpx.Response(200, json={'id': ids[request.headers['Authorization'].split()[1]], 'email_confirmed_at': '2026-01-01T00:00:00Z'})
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             for token, identity in ids.items():
                 value = await authenticate(f'Bearer {token}', supabase_url=URL, publishable_key=KEY, client=client)

@@ -38,6 +38,7 @@ const sectionFields = {
     addLabel: 'Thêm phương tiện',
     editLabel: 'Sửa phương tiện',
     fields: [
+      { name: 'name', label: 'Tên', maxLength: 120 },
       { name: 'mode', label: 'Loại phương tiện', options: transitModes },
       { name: 'start', label: 'Giờ khởi hành', type: 'time', required: true },
       { name: 'arrival', label: 'Giờ đến', type: 'time' },

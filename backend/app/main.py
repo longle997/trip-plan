@@ -195,6 +195,12 @@ async def create_trip(body: TripCreate, user=Depends(current_user), db=Depends(s
     return await perform(db.create_trip, user, body.title, body.mode, body.date.isoformat() if body.date else None)
 
 
+@app.get('/trips')
+async def list_trips(user=Depends(current_user), db=Depends(store)):
+    require_user(user)
+    return await perform(db.list_trips, user)
+
+
 @app.get('/trips/{trip_id}')
 async def get_trip(trip_id: UUID, user=Depends(current_user), view_key: str | None = Header(default=None, alias='X-Trip-View-Key'), db=Depends(store)):
     if user is not None:

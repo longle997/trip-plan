@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { newId, newTrip, roleFor } from './model.js'
 import { sampleTrip } from './sample.js'
 import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
+import { createRecoveryWatcher } from './authRecovery.js'
 
 export const demo = !import.meta.env.VITE_API_BASE_URL
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
@@ -10,6 +11,7 @@ const authKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 // Capture before Supabase processes and potentially clears callback parameters.
 const authCallbackMarker = typeof window === 'undefined' ? null : new URL(window.location.href).searchParams.get('tripplan_auth_return')
 const auth = !demo && authUrl && authKey ? createClient(authUrl, authKey) : null
+const recoveryWatcher = createRecoveryWatcher(auth)
 const sessionKey = 'tripplan:demo-user'
 const unavailable = 'Không tìm thấy chuyến đi hoặc bạn chưa được cấp quyền truy cập.'
 const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
@@ -100,7 +102,7 @@ const tripPath = id => `/trips/${encodeURIComponent(id)}`
 const demoUser = email => email ? { id: email, email } : null
 const authReturnStorage = () => { try { return window.localStorage } catch { return null } }
 
-export function observeUser(onUser, onError) {
+export function observeUser(onUser, onError, onRecovery = () => {}) {
   if (demo) {
     try {
       onUser(demoUser(sessionStorage.getItem(sessionKey)))
@@ -113,33 +115,66 @@ export function observeUser(onUser, onError) {
     onUser(null)
     return () => {}
   }
+  const callback = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (callback.has('error')) onError('Liên kết xác nhận không hợp lệ hoặc đã hết hạn. Hãy yêu cầu gửi lại email xác nhận.')
+  const stopRecovery = recoveryWatcher.listen(onRecovery)
   const { data: { subscription } } = auth.auth.onAuthStateChange((event, session) => {
     if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) restoreAuthReturn(authReturnStorage(), window.location, authCallbackMarker)
     onUser(session?.user || null)
   })
-  return () => subscription.unsubscribe()
+  return () => { stopRecovery(); subscription.unsubscribe() }
 }
 
-export async function signIn(email) {
+function verificationRedirect() {
+  let marker = null
+  try { marker = rememberAuthReturn(authReturnStorage(), window.location, crypto.randomUUID()) } catch { /* Optional route restoration. */ }
+  const redirect = new URL(window.location.pathname, window.location.origin)
+  if (marker) redirect.searchParams.set('tripplan_auth_return', marker)
+  return redirect.href
+}
+
+export async function signIn(email, password) {
   const address = email.trim().toLowerCase()
   if (demo) {
     sessionStorage.setItem(sessionKey, address)
     return demoUser(address)
   }
   if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
-  let marker = null
-  try { marker = rememberAuthReturn(authReturnStorage(), window.location, crypto.randomUUID()) } catch { /* Sign-in still works without a saved route. */ }
-  const redirect = new URL(window.location.pathname, window.location.origin)
-  if (marker) redirect.searchParams.set('tripplan_auth_return', marker)
-  const { error } = await auth.auth.signInWithOtp({
-    email: address,
-    options: { emailRedirectTo: redirect.href },
-  })
-  if (error) {
-    clearAuthReturn(authReturnStorage())
-    throw new Error('Không gửi được liên kết đăng nhập. Hãy kiểm tra địa chỉ email và thử lại.')
+  const { data, error } = await auth.auth.signInWithPassword({ email: address, password })
+  if (error) throw new Error(error.code === 'email_not_confirmed' ? 'Vui lòng xác nhận email trước khi đăng nhập.' : 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.')
+  if (!data.user?.email_confirmed_at) {
+    await auth.auth.signOut()
+    throw new Error('Vui lòng xác nhận email trước khi đăng nhập.')
   }
-  return null
+  return data.user
+}
+
+export async function signUp(email, password) {
+  if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng ký.')
+  const { data, error } = await auth.auth.signUp({ email: email.trim().toLowerCase(), password, options: { emailRedirectTo: verificationRedirect() } })
+  if (error) throw new Error(error.code === 'weak_password' ? 'Mật khẩu quá yếu. Hãy chọn mật khẩu mạnh hơn.' : 'Không thể đăng ký. Kiểm tra thông tin và thử lại.')
+  if (data.session) {
+    await auth.auth.signOut()
+    throw new Error('Dịch vụ chưa bật xác nhận email. Vui lòng liên hệ quản trị viên.')
+  }
+}
+
+export async function resendVerification(email) {
+  if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng ký.')
+  const { error } = await auth.auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: verificationRedirect() } })
+  if (error) throw new Error('Không thể gửi lại email xác nhận. Vui lòng thử lại sau.')
+}
+
+export async function requestPasswordReset(email) {
+  if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
+  const { error } = await auth.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: verificationRedirect() })
+  if (error) throw new Error('Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại sau.')
+}
+
+export async function updatePassword(password) {
+  if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
+  const { error } = await auth.auth.updateUser({ password })
+  if (error) throw new Error('Không thể đổi mật khẩu. Liên kết có thể đã hết hạn hoặc mật khẩu quá yếu.')
 }
 
 export async function signOut() {
@@ -165,6 +200,18 @@ export async function openSample() {
 export function getTrip(id, key, user) {
   if (!demo) return request(tripPath(id), { key })
   return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
+}
+
+export async function listTrips(user) {
+  if (!user) throw new Error('Vui lòng đăng nhập để xem chuyến đi.')
+  if (!demo) return request('/trips')
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('trips', 'readonly')
+    const request = tx.objectStore('trips').getAll()
+    request.onsuccess = () => resolve({ trips: request.result.map(trip => ({ trip, role: roleFor(trip, user.id, '') })).filter(item => item.role === 'owner' || item.role === 'editor').map(({ trip, role }) => ({ id: trip.id, title: trip.title, date: trip.days?.[0]?.date || '', role })) })
+    request.onerror = () => reject(new Error('Không thể tải chuyến đi.'))
+  })
 }
 
 export async function verifyShareLink(id, key) {
