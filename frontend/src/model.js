@@ -109,8 +109,18 @@ const same = (first, second) => JSON.stringify(first) === JSON.stringify(second)
 const keyedRows = rows => Array.isArray(rows) && rows.every(row => row && typeof row.id === 'string')
 const fields = value => value && typeof value === 'object' && !Array.isArray(value)
 
+export function mergePolledTrip(previous, next, identity) {
+  const privilege = { viewer: 0, editor: 1, owner: 2 }
+  // Fail closed on an observed downgrade, even if that response is older.
+  if (previous?.identity === identity && previous.trip.revision > next.trip.revision
+      && (privilege[next.role] ?? -1) >= (privilege[previous.role] ?? -1)) return previous
+  const preserveShareKey = previous?.identity === identity && previous.role === 'owner' && next.role === 'owner'
+    && previous.trip.shareKey && !Object.hasOwn(next.trip, 'shareKey')
+  return { ...next, trip: preserveShareKey ? { ...next.trip, shareKey: previous.trip.shareKey } : next.trip, identity }
+}
+
 export function rebaseTrip(base, draft, latest) {
-  if (same(base, draft)) return latest
+  if (same(base, draft) || same(draft, latest)) return latest
   if (Array.isArray(base?.sectionOrder) && Array.isArray(draft?.sectionOrder) && Array.isArray(latest?.sectionOrder)) {
     const changedOrder = !same(base.sectionOrder, draft.sectionOrder)
     if (changedOrder && !same(base.sectionOrder, latest.sectionOrder)) {
@@ -164,6 +174,11 @@ export function rebaseTrip(base, draft, latest) {
         throw new Error('Mục bạn đang sửa đã bị xóa. Hãy đóng biểu mẫu để tiếp tục.')
       }
     }
+    for (const [id, oldRow] of before) {
+      if (!after.has(id) && current.has(id) && !same(oldRow, current.get(id))) {
+        throw new Error('Mục bạn định xóa đã thay đổi. Đóng biểu mẫu và kiểm tra lại.')
+      }
+    }
     const rows = latest
       .filter(row => !before.has(row.id) || after.has(row.id))
       .map(row => after.has(row.id) ? rebaseTrip(before.get(row.id), after.get(row.id), row) : row)
@@ -178,9 +193,17 @@ export function rebaseTrip(base, draft, latest) {
     const changes = Object.keys(draft).map(key => [key, rebaseTrip(base[key], draft[key], latest[key])])
     const result = { ...latest, ...Object.fromEntries(changes) }
     for (const key of Object.keys(base)) {
-      if (!Object.hasOwn(draft, key)) delete result[key]
+      if (!Object.hasOwn(draft, key)) {
+        if (Object.hasOwn(latest, key) && !same(base[key], latest[key])) {
+          throw new Error('Nội dung bạn định xóa đã thay đổi. Đóng biểu mẫu và kiểm tra lại.')
+        }
+        delete result[key]
+      }
     }
     return result
+  }
+  if (!same(base, latest)) {
+    throw new Error('Nội dung đã thay đổi bởi người khác. Đóng biểu mẫu và kiểm tra lại.')
   }
   return draft
 }

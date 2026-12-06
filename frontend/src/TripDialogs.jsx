@@ -50,6 +50,11 @@ export function SignInForm({ close, onSignIn }) {
   </EditorForm>
 }
 
+export function preserveIssuedShareKey(previous, next) {
+  if (previous.role !== 'owner' || next.role !== 'owner' || previous.trip.id !== next.trip.id) return next
+  return { ...next, trip: { ...next.trip, shareKey: next.trip.shareKey || previous.trip.shareKey } }
+}
+
 export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink, verifyLink }) {
   const [record, setRecord] = useState(initial)
   const [rotating, setRotating] = useState(false)
@@ -62,7 +67,7 @@ export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink,
     setError('')
     setNotice('')
     try {
-      verifyLink(trip.shareKey || keyFromLink)
+      await verifyLink(trip.shareKey || keyFromLink)
     } catch (failure) {
       setError(failure.message)
       return
@@ -77,7 +82,8 @@ export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink,
   async function changeMember(email, remove) {
     setError('')
     try {
-      setRecord(await onMember(trip, email, remove))
+      const next = await onMember(trip, email, remove)
+      setRecord(previous => preserveIssuedShareKey(previous, next))
     } catch (failure) {
       setError(failure.message)
       throw failure

@@ -1,11 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import { newId, newTrip, roleFor } from './model.js'
 import { sampleTrip } from './sample.js'
+import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
 
 export const demo = !import.meta.env.VITE_API_BASE_URL
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const authUrl = import.meta.env.VITE_SUPABASE_URL
 const authKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+// Capture before Supabase processes and potentially clears callback parameters.
+const authCallbackMarker = typeof window === 'undefined' ? null : new URL(window.location.href).searchParams.get('tripplan_auth_return')
 const auth = !demo && authUrl && authKey ? createClient(authUrl, authKey) : null
 const sessionKey = 'tripplan:demo-user'
 const unavailable = 'Không tìm thấy chuyến đi hoặc bạn chưa được cấp quyền truy cập.'
@@ -95,6 +98,7 @@ async function request(path, { method = 'GET', data, key, revision } = {}) {
 
 const tripPath = id => `/trips/${encodeURIComponent(id)}`
 const demoUser = email => email ? { id: email, email } : null
+const authReturnStorage = () => { try { return window.localStorage } catch { return null } }
 
 export function observeUser(onUser, onError) {
   if (demo) {
@@ -109,7 +113,10 @@ export function observeUser(onUser, onError) {
     onUser(null)
     return () => {}
   }
-  const { data: { subscription } } = auth.auth.onAuthStateChange((_event, session) => onUser(session?.user || null))
+  const { data: { subscription } } = auth.auth.onAuthStateChange((event, session) => {
+    if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) restoreAuthReturn(authReturnStorage(), window.location, authCallbackMarker)
+    onUser(session?.user || null)
+  })
   return () => subscription.unsubscribe()
 }
 
@@ -120,11 +127,18 @@ export async function signIn(email) {
     return demoUser(address)
   }
   if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
+  let marker = null
+  try { marker = rememberAuthReturn(authReturnStorage(), window.location, crypto.randomUUID()) } catch { /* Sign-in still works without a saved route. */ }
+  const redirect = new URL(window.location.pathname, window.location.origin)
+  if (marker) redirect.searchParams.set('tripplan_auth_return', marker)
   const { error } = await auth.auth.signInWithOtp({
     email: address,
-    options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+    options: { emailRedirectTo: redirect.href },
   })
-  if (error) throw new Error('Không gửi được liên kết đăng nhập. Hãy kiểm tra địa chỉ email và thử lại.')
+  if (error) {
+    clearAuthReturn(authReturnStorage())
+    throw new Error('Không gửi được liên kết đăng nhập. Hãy kiểm tra địa chỉ email và thử lại.')
+  }
   return null
 }
 
@@ -134,6 +148,7 @@ export async function signOut() {
     return
   }
   if (auth) {
+    clearAuthReturn(authReturnStorage())
     const { error } = await auth.auth.signOut()
     if (error) throw new Error('Đăng xuất chưa thành công. Vui lòng thử lại.')
   }
@@ -150,6 +165,14 @@ export async function openSample() {
 export function getTrip(id, key, user) {
   if (!demo) return request(tripPath(id), { key })
   return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
+}
+
+export async function verifyShareLink(id, key) {
+  if (!key) throw new Error('Liên kết không còn hợp lệ.')
+  if (!demo) return request(`${tripPath(id)}/share/validate`, { key })
+  return transaction('readonly', ({ get }) => get(id, trip => {
+    if (!trip || trip.shareKey !== key) throw new Error('Liên kết không còn hợp lệ.')
+  }))
 }
 
 export function createTrip(input, user) {
@@ -237,11 +260,13 @@ export async function uploadImage(file, trip) {
     return { id: newId(), name: file.name, url }
   }
   const path = `${tripPath(trip.id)}/uploads`
-  const { id, url, headers } = await request(path, {
+  const { id, headers } = await request(path, {
     method: 'POST', data: { name: file.name, type: file.type, size: file.size },
   })
   try {
-    const result = await fetch(url, { method: 'PUT', headers, body: file })
+    // Use the configured API origin (and its dev proxy), never a URL supplied
+    // by the response as a destination for the upload capability.
+    const result = await fetch(`${apiBase}${path}/${encodeURIComponent(id)}/data`, { method: 'PUT', headers, body: file })
     if (!result.ok) throw new Error()
   } catch {
     throw new Error('Tải ảnh lên chưa thành công. Vui lòng thử lại.')

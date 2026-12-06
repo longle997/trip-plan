@@ -4,7 +4,7 @@ import Itinerary from './Itinerary.jsx'
 import Sections from './Sections.jsx'
 import { AddSection, CreateForm, ManageSections, SharePanel, SignInForm, sectionList } from './TripDialogs.jsx'
 import { Dialog, EditorForm, Field } from './ui.jsx'
-import { formatDate, parseTripRoute, rebaseTrip, tripRoute } from './model.js'
+import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, tripRoute } from './model.js'
 import * as service from './service.js'
 import TripCover from './TripCover.jsx'
 import ExcelImport from './ExcelImport.jsx'
@@ -222,10 +222,7 @@ function App() {
         const next = await service.getTrip(route.id, route.key, user)
         if (!active || (!initial && pending.current)) return
         setError('')
-        setRecord(previous => {
-          if (previous?.identity === identity && previous.trip.shareKey === next.trip.shareKey && previous.trip.revision > next.trip.revision) return previous
-          return { ...next, identity }
-        })
+        setRecord(previous => mergePolledTrip(previous, next, identity))
       } catch (failure) {
         if (!active || (!initial && pending.current)) return
         setError(failure.message)
@@ -365,12 +362,15 @@ function App() {
       if (!latest || latest.identity !== identity || latest.role !== 'owner') {
         throw new Error('Bạn không có quyền quản lý chuyến đi.')
       }
-      function checkShareKey(trip) {
-        if (expectedShareKey && trip.shareKey !== expectedShareKey) {
+      async function checkShareKey(trip) {
+        if (!expectedShareKey) return
+        if (trip.shareKey && trip.shareKey !== expectedShareKey) {
           throw new Error('Liên kết đã thay đổi. Đóng và mở lại hộp thoại để kiểm tra liên kết mới.')
         }
+        await service.verifyShareLink(route.id, expectedShareKey, user)
+        if (accessRef.current !== identity) throw new Error('Phiên chuyến đi đã thay đổi.')
       }
-      checkShareKey(latest.trip)
+      await checkShareKey(latest.trip)
       let next
       try {
         next = await act(() => operation(latest.trip))
@@ -381,10 +381,10 @@ function App() {
           throw new Error('Bạn không có quyền quản lý chuyến đi.')
         }
         setRecord({ ...refreshed, identity })
-        if (refreshed.trip.shareKey !== latest.trip.shareKey) {
+        if (refreshed.trip.shareKey && latest.trip.shareKey && refreshed.trip.shareKey !== latest.trip.shareKey) {
           throw new Error('Chuyến đi hoặc liên kết đã thay đổi. Đóng và mở lại hộp thoại để kiểm tra.')
         }
-        checkShareKey(refreshed.trip)
+        await checkShareKey(refreshed.trip)
         next = await act(() => operation(refreshed.trip))
       }
       setRecord({ ...next, identity })
@@ -393,12 +393,14 @@ function App() {
     open('Liên kết chỉ xem', <SharePanel initial={current} keyFromLink={route.key}
       onRotate={shown => ownerOperation(trip => service.rotateShare(trip, user), shown.shareKey)}
       onMember={(_trip, email, remove) => ownerOperation(trip => service.updateMembership(trip, user, email, remove))}
-      verifyLink={shown => {
+      verifyLink={async shown => {
         const latest = latestRecord.current
         if (!latest || latest.identity !== identity
             || (latest.trip.shareKey && latest.trip.shareKey !== shown) || accessRef.current !== identity) {
           throw new Error('Liên kết đã thay đổi. Đóng và mở lại hộp thoại để kiểm tra liên kết mới.')
         }
+        await service.verifyShareLink(route.id, shown, user)
+        if (accessRef.current !== identity) throw new Error('Phiên chuyến đi đã thay đổi.')
       }}
       makeLink={makeLink} />)
   }

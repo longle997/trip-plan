@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDate, formatDate, formatMoney, hotelTally, mapUrl, newTrip, parseTripRoute, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
+import { addDate, formatDate, formatMoney, hotelTally, mapUrl, mergePolledTrip, newTrip, parseTripRoute, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
 
 test('view links are separate from owner and editor permissions', () => {
   const trip = newTrip({ title: 'Kyoto', userId: 'owner', mode: 'hourly', date: '2026-12-04' })
@@ -106,4 +106,49 @@ test('concurrent section edits cannot hide or recreate deleted section content',
   const deletedCustom = { ...custom, sectionOrder: ['itinerary'], customSections: [] }
   const changedCustom = { ...custom, customSections: [{ id: 'custom', rows: [{ id: 'a' }, { id: 'b' }] }] }
   assert.throws(() => rebaseTrip(custom, deletedCustom, changedCustom), /mục/i)
+})
+
+test('a stale draft cannot overwrite a different concurrent edit to the same field', () => {
+  const before = { revision: 1, title: 'Before', days: [{ id: 'day', activities: [{ id: 'activity', name: 'Before', note: '' }] }] }
+  const draft = { ...before, title: 'Mine', days: [{ id: 'day', activities: [{ id: 'activity', name: 'Mine', note: '' }] }] }
+  const changedTitle = { ...before, revision: 2, title: 'Theirs' }
+  const changedActivity = { ...before, revision: 2, days: [{ id: 'day', activities: [{ id: 'activity', name: 'Theirs', note: '' }] }] }
+  assert.throws(() => rebaseTrip(before, draft, changedTitle), /thay đổi/i)
+  assert.throws(() => rebaseTrip(before, draft, changedActivity), /thay đổi/i)
+  const sameEdit = { ...before, revision: 2, title: 'Mine' }
+  assert.equal(rebaseTrip(before, draft, sameEdit).title, 'Mine')
+})
+
+test('deleting a row or property rejects a concurrent edit instead of dropping it', () => {
+  const before = { people: [{ id: 'person', name: 'Before' }], note: 'Before' }
+  const deletingRow = { ...before, people: [] }
+  const updatedRow = { ...before, people: [{ id: 'person', name: 'Theirs' }] }
+  assert.throws(() => rebaseTrip(before, deletingRow, updatedRow), /thay đổi/i)
+  const deletingNote = { people: before.people }
+  assert.throws(() => rebaseTrip(before, deletingNote, { ...before, note: 'Theirs' }), /thay đổi/i)
+})
+
+
+test('an older poll cannot replace a newer rotation even when the share key is omitted', () => {
+  const current = { identity: 'trip-a', role: 'owner', trip: { revision: 4, shareKey: 'new-key' } }
+  const stale = { role: 'owner', trip: { revision: 3 } }
+  assert.equal(mergePolledTrip(current, stale, 'trip-a'), current)
+  const newer = { role: 'owner', trip: { revision: 5 } }
+  assert.deepEqual(mergePolledTrip(current, newer, 'trip-a'), { ...newer, trip: { ...newer.trip, shareKey: 'new-key' }, identity: 'trip-a' })
+  assert.deepEqual(mergePolledTrip(current, stale, 'trip-b'), { ...stale, identity: 'trip-b' })
+})
+
+test('owner polling preserves a one-time share key only for the same owner and identity', () => {
+  const previous = { identity: 'trip-a', role: 'owner', trip: { revision: 4, shareKey: 'one-time' } }
+  const equal = { role: 'owner', trip: { revision: 4, title: 'Same' } }
+  const newer = { role: 'owner', trip: { revision: 5, title: 'Updated' } }
+  assert.equal(mergePolledTrip(previous, equal, 'trip-a').trip.shareKey, 'one-time')
+  assert.equal(mergePolledTrip(previous, newer, 'trip-a').trip.shareKey, 'one-time')
+  assert.equal(mergePolledTrip(previous, { role: 'viewer', trip: { revision: 5 } }, 'trip-a').trip.shareKey, undefined)
+  const downgraded = mergePolledTrip(previous, { role: 'viewer', trip: { revision: 3 } }, 'trip-a')
+  assert.equal(downgraded.role, 'viewer')
+  assert.equal(downgraded.trip.shareKey, undefined)
+  assert.equal(mergePolledTrip(previous, newer, 'trip-b').trip.shareKey, undefined)
+  assert.equal(mergePolledTrip(previous, { role: 'owner', trip: { revision: 5, shareKey: null } }, 'trip-a').trip.shareKey, null)
+  assert.equal(mergePolledTrip(previous, { role: 'owner', trip: { revision: 5, shareKey: 'replacement' } }, 'trip-a').trip.shareKey, 'replacement')
 })

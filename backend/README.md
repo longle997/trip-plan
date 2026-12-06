@@ -32,9 +32,11 @@ python -m backend.app.cleanup
 
 It processes queued object deletions and periodically queues old, unattached assets. A process crash between object upload and recording metadata can still leave an orphan; production operations need reconciliation against Storage listings. A short-lived process or serverless deployment needs an independently scheduled cleanup worker.
 
-Configure the frontend's `VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as described in [`frontend/README.md`](../frontend/README.md). Never put database credentials, the Supabase secret/service-role key, or the upload ticket secret in frontend code. Existing IndexedDB demo trips are not migrated automatically.
+Copy `frontend/.env.example` to `frontend/.env.local` and configure the frontend's `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as described in [`frontend/README.md`](../frontend/README.md). Its `/api` development proxy forwards to this backend, including image uploads. Never put database credentials, the Supabase secret/service-role key, or the upload ticket secret in frontend code. Existing IndexedDB demo trips are not migrated automatically.
 
 ## API and security
+
+The email sign-in callback can include a `tripplan_auth_return` query parameter to bind a shared-trip return to the tab opened from the email. Configure the allowed Supabase Auth redirect URLs to accept the application callback with this parameter. The pending route is stored temporarily in the same browser; an email link opened on a different browser or device requires reopening the trip link.
 
 The frontend-facing routes are `POST /trips`, `GET/PUT/DELETE /trips/{id}`, `POST /trips/{id}/members`, `POST /trips/{id}/share/rotate`, upload initialization/data/completion, and private asset retrieval. `GET /health` only confirms the process is running. The client uses Supabase Auth for sign-in; the backend validates each user access token against Supabase Auth and checks current trip membership under a trip lock on writes. A separate hashed view token authorizes read-only access.
 

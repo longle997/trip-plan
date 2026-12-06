@@ -1,4 +1,4 @@
-"""Initial API surface. Unimplemented writes fail closed rather than lose data."""
+"""TripPlan API consumed by the browser adapter and backed by Supabase."""
 import os
 import re
 from contextlib import asynccontextmanager
@@ -217,6 +217,12 @@ async def save_trip(trip_id: UUID, body: dict, user=Depends(current_user), if_ma
 async def change_membership(trip_id: UUID, body: MembershipChange, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
     require_user(user)
     return await perform(update_membership, db, trip_id, user, revision(if_match), body.email, body.remove)
+
+
+@app.get('/trips/{trip_id}/share/validate', status_code=204)
+async def validate_share(trip_id: UUID, view_key: str | None = Header(default=None, alias='X-Trip-View-Key'), db=Depends(store)):
+    await perform(db.verify_view_key, trip_id, view_key)
+    return Response(status_code=204)
 
 
 @app.post('/trips/{trip_id}/share/rotate')

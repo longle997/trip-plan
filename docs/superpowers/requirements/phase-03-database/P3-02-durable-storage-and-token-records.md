@@ -17,7 +17,7 @@
 - Persist or integrate verified owner and editor identities separately from the trip's People roster. The owner manages editor membership; editor authorization and owner-only operations must be checked by trusted backend logic and/or enforceable storage policies. A valid share link permits viewing only.
 - Persist only a secure hash of the cryptographically random view token for token validation; do not write plaintext tokens to database records, logs, or analytics. Rotation must invalidate the previous token immediately while preserving trip data, memberships, votes, fund, and attachments.
 - Protect receipt, hotel-photo, and cover-image content and metadata with trip-scoped access. A valid viewer must be able to view permitted images, while unauthorized users cannot retrieve them. Define object storage ownership, access URLs, expiration/refresh, orphan cleanup, and removal/replacement behavior with the backend; do not assume a database transaction can delete remote objects atomically.
-- **Open design issue:** a one-way token hash cannot reconstruct the current view URL after an owner reloads, but the existing frontend expects to copy that URL later. Before implementation, agree on a secure owner-facing recovery or reissuance design and any required frontend/API changes. Do not promise recovery from the hash or store plaintext as an undocumented workaround.
+- **Accepted link-recovery decision:** a one-way hash cannot reconstruct a prior view URL. When the raw token is unavailable, the owner reissues a new link and the old link stops working. The frontend must explain this behavior; plaintext tokens are not stored in database records.
 
 ## Acceptance criteria
 

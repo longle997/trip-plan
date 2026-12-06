@@ -241,10 +241,29 @@ class StorageService:
         retry because removing a missing object is idempotent in batch deletion.
         """
         with closing(self._connect()) as conn, conn.transaction(), conn.cursor() as cur:
-            cur.execute('SELECT id, object_key FROM trip_plan.storage_cleanup_queue ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED')
-            row = cur.fetchone()
-            if not row: return False
-            queue_id, key = row
+            # Uploads and attachment writes take the trip lock before touching
+            # this queue. Follow the same order to avoid racing a retry or
+            # deadlocking an asset-delete trigger on the queue row.
+            cur.execute('SELECT id, object_key FROM trip_plan.storage_cleanup_queue ORDER BY id LIMIT 1')
+            candidate = cur.fetchone()
+            if not candidate: return False
+            queue_id, key = candidate
+            try:
+                trip_id = UUID(key.split('/', 1)[0])
+            except (ValueError, TypeError, AttributeError):
+                trip_id = None  # Legacy non-trip keys cannot be minted by upload().
+            if trip_id is not None:
+                cur.execute('SELECT id FROM trip_plan.trips WHERE id=%s FOR UPDATE', (trip_id,))
+            cur.execute('SELECT id, object_key FROM trip_plan.storage_cleanup_queue WHERE id=%s FOR UPDATE SKIP LOCKED', (queue_id,))
+            locked = cur.fetchone()
+            if not locked or locked[1] != key: return False
+            # A commit may have succeeded even if the client lost its reply.
+            # In that case the upload's compensating enqueue is stale; remove
+            # the queue item, never the object referenced by a live asset.
+            cur.execute('SELECT EXISTS (SELECT 1 FROM trip_plan.assets WHERE object_key=%s)', (key,))
+            if cur.fetchone()[0]:
+                cur.execute('DELETE FROM trip_plan.storage_cleanup_queue WHERE id=%s', (queue_id,))
+                return True
             try:
                 response = self._client.request('DELETE', f'{self._storage_url}/storage/v1/object/{quote(self._bucket, safe="")}', headers=self._headers(), json={'prefixes': [key]}, timeout=30, follow_redirects=False)
                 ok = 200 <= response.status_code < 300

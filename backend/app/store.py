@@ -187,6 +187,12 @@ class TripStore:
                 row, role = self._locked_trip(cur, trip_id, user_id, view_key)
                 return self._snapshot(cur, trip_id, row, role, user_id)
 
+    def verify_view_key(self, trip_id, view_key):
+        """Validate only the share key, even if the caller is an owner."""
+        trip_id = _uuid(trip_id)
+        with closing(self._connect()) as conn, conn.transaction(), conn.cursor() as cur:
+            self._locked_trip(cur, trip_id, None, view_key)
+
     def rotate_share(self, trip_id, user_id, revision):
         trip_id = _uuid(trip_id)
         key = secrets.token_urlsafe(32)

@@ -54,6 +54,8 @@ class IntegratedApiTests(unittest.IsolatedAsyncioTestCase):
         viewer = await self.client.get(f'/trips/{self.trip_id}', headers={'X-Trip-View-Key':key})
         self.assertEqual(viewer.status_code, 200, viewer.text)
         self.assertEqual(viewer.json()['role'], 'viewer')
+        self.assertEqual((await self.client.get(f'/trips/{self.trip_id}/share/validate', headers={'X-Trip-View-Key':key})).status_code, 204)
+        self.assertEqual((await self.client.get(f'/trips/{self.trip_id}/share/validate', headers={'X-Trip-View-Key':'bad'})).status_code, 404)
         self.assertEqual(viewer.json()['trip']['days'][0]['activities'][0]['name'], 'Walk')
         self.assertEqual((await self.client.put(f'/trips/{self.trip_id}', json=trip, headers={'If-Match':'"3"', 'X-Trip-View-Key':key})).status_code, 401)
 
@@ -97,6 +99,7 @@ class IntegratedApiTests(unittest.IsolatedAsyncioTestCase):
             self.actor = self.owner
             rotated = await self.client.post(f'/trips/{self.trip_id}/share/rotate', headers={'If-Match':'"2"'})
             self.assertEqual(rotated.status_code, 200, rotated.text)
+            self.assertEqual((await self.client.get(f'/trips/{self.trip_id}/share/validate', headers={'X-Trip-View-Key':key})).status_code, 404)
             self.actor = None
             self.assertEqual((await self.client.get(f'/trips/{self.trip_id}/assets/{asset_id}', headers={'X-Trip-View-Key':key})).status_code, 404)
         finally:

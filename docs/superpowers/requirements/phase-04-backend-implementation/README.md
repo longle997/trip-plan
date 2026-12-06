@@ -30,3 +30,5 @@ The frontend adapter in `frontend/src/service.js` proposes `POST /trips`, `GET/P
 - [P4-02 — Support trip and section editing](P4-02-trip-content-operations.md)
 - [P4-03 — Rotate view links and invalidate prior access](P4-03-link-rotation.md)
 - [P4-04 — Synchronize collaborators and protect data](P4-04-collaboration-sync.md)
+- [P4-05 — Email and password authentication](P4-05-password-authentication.md)
+- [P4-06 — List trips for the signed-in user](P4-06-list-user-trips.md)

@@ -29,6 +29,7 @@ Travelers can create, organize, and share a trip in TripPlan. The current React 
 - [P2-02 — Implement the itinerary grid](P2-02-itinerary-grid.md)
 - [P2-03 — Implement trip sections and presets](P2-03-sections-and-presets.md)
 - [P2-04 — Implement sharing, feedback, and responsive behavior](P2-04-sharing-feedback-responsive.md)
+- [P2-05 — Show my trips on the home page](P2-05-my-trips.md) (proposed)
 
 ## Verification and scope
 

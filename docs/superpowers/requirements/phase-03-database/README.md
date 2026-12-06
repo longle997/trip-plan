@@ -24,7 +24,7 @@ These are **database requirements**, not a claim that the shared database or its
 - Authorization boundaries, link rotation, object access, and owner-only deletion are enforceable and tested in the integrated system; schema constraints alone are not a substitute for authorization.
 - Revision-checked saves and replacement operations preserve concurrent changes or reject stale writes; failure does not leave partial trip state.
 - Migration and integration tests demonstrate persistence, isolation, data integrity, attachment lifecycle, and access behavior in a supported deployment environment.
-- The open link-recovery, storage-lifecycle, numeric-range, and API compatibility decisions in the tickets have been resolved before implementation is considered complete.
+- The remaining storage-lifecycle, numeric-range, and API compatibility decisions in the tickets have been resolved before implementation is considered complete.
 
 ## Tickets
 
