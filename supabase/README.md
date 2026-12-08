@@ -11,6 +11,7 @@ These migrations prepare a **backend-only PostgreSQL schema**. The FastAPI servi
 5. `migrations/20261206000002_edit_fund.sql` allows corrections to the initial fund amount.
 6. `migrations/20261206000003_fund_addition_date.sql` adds nullable dates to fund additions, leaving existing dates unknown.
 7. `migrations/20261206000004_transit_name.sql` adds an optional name for transport entries.
+8. `migrations/20261208000000_transit_arrival_date.sql` adds an optional arrival date to transport entries.
 8. `tests/schema_integrity.sql` is a rollback-only smoke test intended for an **isolated disposable database**; it inserts test `auth.users` rows. It is not a migration or production test.
 
 The migrations expect Supabase's `auth.users`, `anon`, `authenticated`, and `service_role`, and PostgreSQL's `gen_random_uuid()`. Tables use UUID identities and zero-based positions; `(trip_id, position)` and equivalent order constraints are deferrable, so the backend can reorder rows in a transaction using `SET CONSTRAINTS ... DEFERRED`. Nullable dates and times represent missing frontend values. `custom_values` holds a JSON object keyed by custom-column ID; the backend must validate keys, column types, options, and Maps URLs, and remove values when a column is removed.

@@ -65,3 +65,19 @@ test('transport name imports from new and legacy templates', async () => {
   legacy[4].data[0].pop()
   assert.equal(parseWorkbook(await readExcelFile(await writeExcelFile(legacy).toBuffer())).transit[0].name, '')
 })
+
+test('arrival date imports from the new template while both older templates remain supported', async () => {
+  const book = populated()
+  book[4].data[1][7] = { value: '2026-12-31' }
+  const read = async input => parseWorkbook(await readExcelFile(await writeExcelFile(input).toBuffer()))
+  const parsed = await read(book)
+  assert.equal(parsed.transit[0].arrivalDate, '2026-12-31')
+  assert.equal(replaceTripData({ sectionOrder: [] }, parsed, () => 'id').transit[0].arrivalDate, '2026-12-31')
+  for (const count of [6, 7]) {
+    const legacy = populated()
+    legacy[4].data[0] = legacy[4].data[0].slice(0, count)
+    assert.equal((await read(legacy)).transit[0].arrivalDate, '')
+  }
+  book[4].data[1][7] = { value: '2026-02-30' }
+  await assert.rejects(() => read(book), /Di chuyển, dòng 2/)
+})

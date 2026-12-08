@@ -48,3 +48,28 @@ test('all-days groups identify each day including empty and undated days', async
     assert.ok(html.indexOf('Activity') < html.indexOf('Ngày 2'))
   } finally { await server.close() }
 })
+
+test('mobile activity cards show custom fields without a notes disclosure', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const trip = { mode: 'parts', columns: { itinerary: [{ id: 'c', name: 'Ghi riêng' }] }, days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Ăn sáng', time: '06:00', location: 'Đà Lạt', note: 'Ghi chú riêng', values: { c: 'Mang nước' } }] }] }
+    const props = { trip, editable: true, busy: false, modal: {}, save() {} }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, props))
+    const summary = html.match(/<div class="itinerary-mobile-summary">[\s\S]*?<\/div><\/div>/)?.[0] || ''
+    assert.match(html, /class="itinerary-mobile-time">06:00<\/span>/)
+    assert.match(summary, /Đà Lạt/)
+    assert.match(summary, /Bản đồ/)
+    const fields = html.match(/<dl class="itinerary-mobile-fields">[\s\S]*?<\/dl>/)?.[0] || ''
+    assert.match(fields, /Mang nước/)
+    assert.doesNotMatch(fields, /Ghi chú riêng|Đà Lạt|06:00/)
+    assert.doesNotMatch(html, /<details class="mobile-card-details">/)
+    assert.match(html, /class="notes-value">Ghi chú riêng/)
+    const menu = html.match(/<details class="activity-actions-more">[\s\S]*?<\/details>/)?.[0] || ''
+    assert.match(menu, /Sửa hoạt động/)
+    assert.match(menu, /Xóa hoạt động/)
+    assert.match(html, /class="day-stepper"/)
+    const viewer = renderToStaticMarkup(React.createElement(Itinerary, { ...props, editable: false }))
+    assert.doesNotMatch(viewer, /activity-actions-more/)
+  } finally { await server.close() }
+})

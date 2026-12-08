@@ -58,9 +58,53 @@ test('rental table saves the requested fields and supports removal', async () =>
     const values = { name: 'Xe máy', phone: '123', location: 'Đà Lạt', pickupDate: '2026-12-01', returnDate: '2026-12-05' }
     await dialog.props.onSave({ get: key => values[key] ?? '', getAll: () => [] })
     assert.deepEqual(Object.fromEntries(Object.keys(values).map(key => [key, trip.rentalVehicles[0][key]])), values)
-    const remove = find(tree(), item => item.type?.name === 'RemoveButton')
-    remove.props.onClick()
+    const actions = find(tree(), item => item.type?.name === 'SectionRowActions')
+    const renderedActions = actions.type(actions.props)
+    const remove = find(renderedActions, item => item.type?.name === 'RemoveButton')
+    const mobileRemove = find(renderedActions, item => item.type === 'button' && item.props.children === 'Xóa')
+    assert.equal(mobileRemove.props.onClick, remove.props.onClick)
+    mobileRemove.props.onClick()
     await dialog.props.onSave()
     assert.deepEqual(trip.rentalVehicles, [])
+  } finally { await server.close() }
+})
+
+test('transport displays arrival date with arrival time and tolerates old entries', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
+    const trip = { columns: {}, transit: [{ id: 'a', name: 'Night bus', mode: 'Car', start: '22:00', arrival: '06:00', date: '2026-12-30', arrivalDate: '2026-12-31', pickup: 'Station' }, { id: 'b', name: 'Older', mode: 'Car', start: '08:00', arrival: '10:00', pickup: 'Stop' }] }
+    const html = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'transit', trip, editable: false, busy: false, modal: {} }))
+    assert.match(html, /06:00[\s\S]*?31\/12\/2026/)
+    assert.match(html, /Older/)
+  } finally { await server.close() }
+})
+
+test('transport form saves and clears the optional arrival date independently', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { TableSection } = await server.ssrLoadModule('/src/Sections.jsx')
+    let trip = { transit: [], columns: {} }
+    let dialog
+    const modal = { open: (_title, content) => { dialog = content }, close() {} }
+    const save = async next => { trip = next }
+    const tree = () => TableSection({ trip, sectionId: 'transit', editable: true, busy: false, modal, save })
+    const find = (node, predicate) => {
+      if (!node || typeof node !== 'object') return null
+      if (predicate(node)) return node
+      for (const child of React.Children.toArray(node.props?.children)) { const found = find(child, predicate); if (found) return found }
+      return null
+    }
+    find(tree(), item => item.type?.name === 'SectionHeading').props.onAdd()
+    assert.ok(find(dialog, item => item.props?.field?.name === 'arrivalDate'))
+    const values = { name: 'Night bus', mode: 'Car', start: '22:00', arrival: '06:00', date: '2026-12-30', arrivalDate: '2026-12-31', pickup: 'Station', phone: '' }
+    await dialog.props.onSave({ get: key => values[key] ?? '', getAll: () => [] })
+    assert.equal(trip.transit[0].arrivalDate, '2026-12-31')
+    find(tree(), item => item.type?.name === 'SectionRowActions').props.onEdit()
+    assert.equal(find(dialog, item => item.props?.field?.name === 'arrivalDate').props.value, '2026-12-31')
+    values.arrivalDate = ''
+    await dialog.props.onSave({ get: key => values[key] ?? '', getAll: () => [] })
+    assert.equal(trip.transit[0].arrivalDate, '')
+    assert.equal(trip.transit[0].date, '2026-12-30')
   } finally { await server.close() }
 })

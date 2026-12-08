@@ -56,7 +56,7 @@ The **`fund_balances` view** and **`storage_cleanup_queue` table** are not inclu
 | `hotels` | Ordered hotel options with name, location, phone and custom values. |
 | `hotel_photos` | Ordered associations between hotels and image assets. |
 | `hotel_votes` | A user's current hotel vote in a trip; `(trip_id, voter_id)` permits at most one. |
-| `transit` | Plane or car plans, including departure and optional arrival times, pickup, phone, date and custom values. |
+| `transit` | Plane or car plans, including departure date/time, optional arrival date/time, pickup, phone and custom values. |
 | `rental_vehicles` | Rental business name, phone, location, pickup/return dates and custom values. |
 | `funds` | At most one fund per trip and its original nonnegative VND amount. A trigger rejects changes to that amount. |
 | `fund_additions` | Ordered, positive contributions to a trip fund. |

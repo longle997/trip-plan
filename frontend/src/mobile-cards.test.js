@@ -27,11 +27,10 @@ test('itinerary and hotel details retain custom values and viewer restrictions',
     const itinerary = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
     const hotel = renderToStaticMarkup(React.createElement(Sections, { trip, sectionId: 'hotel', editable: false, busy: false, modal: {} }))
     for (const html of [itinerary, hotel]) {
-      assert.match(html, /class="mobile-card-details"/)
       assert.match(html, /Ghi riêng/)
       assert.doesNotMatch(html, /aria-label="Sửa/)
     }
-    assert.match(itinerary.match(/<details class="mobile-card-details">[\s\S]*?<\/details>/)[0], /Bring water/)
+    assert.match(itinerary.match(/<dl class="itinerary-mobile-fields">[\s\S]*?<\/dl>/)[0], /Bring water/)
     assert.match(hotel.match(/<div class="mobile-card-details">[\s\S]*?<\/dl><\/div>/)[0], /Quiet/)
     assert.doesNotMatch(hotel, /<summary>Xem chi tiết<\/summary>/)
   } finally { await server.close() }
@@ -49,7 +48,8 @@ test('expense cards show amount, details, receipt access and appropriate permiss
       const details = html.match(/<details class="mobile-card-details">[\s\S]*?<\/details>/)?.[0] || ''
       assert.match(details, /An/)
       assert.match(details, /Ăn trưa/)
-      assert.doesNotMatch(details, /Xem hóa đơn|<dt>Ngày<\/dt>/)
+      assert.doesNotMatch(details, /Xem hóa đơn|<dt>Ngày<\/dt>|<dt>Số tiền<\/dt>|90\.000/)
+      assert.match(html, /class="mobile-card-preview">90\.000/)
       assert.match(html, /class="mobile-card-receipt"[\s\S]*?Xem hóa đơn[\s\S]*?<\/button><\/div>\s*<details/)
       assert.match(html, /90\.000/)
       assert.match(html, /10\.000/)

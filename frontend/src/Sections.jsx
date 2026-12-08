@@ -41,10 +41,11 @@ const sectionFields = {
       { name: 'name', label: 'Tên', maxLength: 120 },
       { name: 'mode', label: 'Loại phương tiện', options: transitModes },
       { name: 'start', label: 'Giờ khởi hành', type: 'time', required: true },
+      { ...dateField, label: 'Ngày khởi hành' },
       { name: 'arrival', label: 'Giờ đến', type: 'time' },
+      { name: 'arrivalDate', label: 'Ngày đến', type: 'date' },
       { name: 'pickup', label: 'Điểm đón', required: true, maxLength: 160 },
       contactField,
-      dateField,
     ],
   },
   rentalVehicles: {
@@ -67,7 +68,7 @@ function TextField({ field, value }) {
     {options
       ? <select name={name} defaultValue={value}>{Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select>
       : type === 'number' ? <NumberInput name={name} defaultValue={value ?? ''} required={required} />
-      : <input name={name} type={type} defaultValue={value ?? ''} required={required} maxLength={maxLength}
+        : <input name={name} type={type} defaultValue={value ?? ''} required={required} maxLength={maxLength}
           max={type === 'date' ? '9999-12-31' : undefined} />}
   </Field>
 }
@@ -100,7 +101,7 @@ export function nextPhotoIndex(index, direction, count) {
   return Math.max(0, Math.min(count - 1, index + direction))
 }
 
-export function HotelPhotoViewer({ photos, initialIndex, hotelName }) {
+export function HotelPhotoViewer({ photos, initialIndex, hotelName, onDelete, busy }) {
   const [index, setIndex] = useState(initialIndex)
   const photo = photos[index]
   function move(direction) {
@@ -118,6 +119,7 @@ export function HotelPhotoViewer({ photos, initialIndex, hotelName }) {
       <span aria-live="polite">{index + 1} / {photos.length}</span>
       <button type="button" className="button button-small" aria-label="Ảnh tiếp theo" disabled={index === photos.length - 1} onClick={() => move(1)}>›</button>
     </div>}
+    {onDelete && <div className="photo-viewer-actions"><button type="button" className="button photo-viewer-delete" disabled={busy} onClick={() => onDelete(photo)}><Icon name="delete" /> Xóa ảnh</button></div>}
   </div>
 }
 
@@ -125,14 +127,40 @@ function AddAction({ label, onClick, busy }) {
   return <button type="button" className="button button-primary button-small" disabled={busy} onClick={onClick}><span aria-hidden="true">＋</span>{label}</button>
 }
 
-function SectionHeading({ title, description, editable, busy, addLabel, onAdd }) {
-  return <div className="work-heading">
+function SectionHeading({ title, description, editable, busy, addLabel, onAdd, expense }) {
+  return <div className={`work-heading${expense ? ' expense-heading' : ''}`}>
     <div><h2 className="work-title">{title}</h2><p className="work-subtitle">{description}</p></div>
     {editable && <div className="heading-actions"><AddAction label={addLabel} onClick={onAdd} busy={busy} /></div>}
   </div>
 }
 
-function TableSection({ trip, sectionId, editable, busy, save, modal }) {
+function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
+  return <>
+    <div className="section-row-actions section-desktop-actions">
+      <button className="button button-small" type="button" disabled={busy} aria-label={editLabel} onClick={onEdit}><Icon name="edit" /></button>
+      <RemoveButton label={`Xóa ${name}`} disabled={busy} onClick={onRemove} />
+    </div>
+    <details className="activity-actions-more" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+    }} onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }
+    }}>
+      <summary className="button more-button" aria-label={`Tùy chọn ${name}`} title={`Tùy chọn ${name}`}>⋯</summary>
+      <div className="activity-actions-menu" onClick={event => {
+        if (event.target.closest('button')) event.currentTarget.parentElement.open = false
+      }}>
+        <button className="button button-small" type="button" disabled={busy} onClick={onEdit}>Sửa</button>
+        <button className="button button-small" type="button" disabled={busy} onClick={onRemove}>Xóa</button>
+      </div>
+    </details>
+  </>
+}
+
+export function TableSection({ trip, sectionId, editable, busy, save, modal }) {
   const custom = trip.customSections?.find(section => section.id === sectionId)
   const definition = sectionFields[sectionId] ?? {
     title: custom?.name, description: 'Bảng tùy chỉnh để nhóm lưu những điều cần nhớ.',
@@ -144,7 +172,7 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
   const expenses = sectionId === 'expenses'
   const mobileCards = ['people', 'expenses', 'transit', 'rentalVehicles'].includes(sectionId)
   const MobileDetails = expenses ? 'details' : 'div'
-  const tableFields = sectionId === 'transit' ? fields.filter(field => field.name !== 'date') : fields
+  const tableFields = sectionId === 'transit' ? fields.filter(field => !['date', 'arrivalDate'].includes(field.name)) : fields
   const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table' }[sectionId] ?? 'custom-table'
   const baseWidth = { people: 480, expenses: 1050, transit: 900, rentalVehicles: 950 }[sectionId] ?? 480
   const columnCount = tableFields.length + columns.length + Number(expenses) + Number(editable)
@@ -230,6 +258,7 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
     }
     if (field.type === 'date') return value ? formatDate(value) : '—'
     if (field.name === 'start') return <><time>{value}</time>{row.date && <span className="activity-note">{formatDate(row.date)}</span>}</>
+    if (field.name === 'arrival') return <>{value || '—'}{row.arrivalDate && <span className="activity-note">{formatDate(row.arrivalDate)}</span>}</>
     if (field.name === 'mode') return <strong className="activity-name">{transitModes[value]}</strong>
     if (field.name === 'name') return <strong className="activity-name">{value}</strong>
     if (field.name === 'amount') return formatMoney(value)
@@ -237,10 +266,10 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
   }
 
   return <>
-    <SectionHeading title={title} description={description} editable={editable} busy={busy} addLabel={addLabel} onAdd={() => openRow()} />
+    <SectionHeading title={title} description={description} editable={editable} busy={busy} addLabel={addLabel} onAdd={() => openRow()} expense={expenses} />
     {expenses && <Fund trip={trip} editable={editable} busy={busy} save={save} modal={modal} />}
     {editable && <div className="column-toolbar">
-      <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal}
+      <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal} menuLabel={expenses ? 'Tùy chọn bảng chi phí' : undefined}
         onChange={updateColumns} />
     </div>}
     {!mobileCards && <p className="mobile-table-cue">Vuốt ngang để xem thêm cột và thao tác ↔</p>}
@@ -259,16 +288,13 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
               {index === 0 && expenses && <div className="mobile-card-preview">{renderValue(row, tableFields[1])}</div>}
               {index === 0 && expenses && (row.bill || editable) && <div className="mobile-card-receipt">{renderBill(row)}</div>}
               {index === 0 && mobileCards && <MobileDetails className="mobile-card-details">{expenses && <summary>Xem chi tiết</summary>}<dl>
-                {tableFields.slice(1).filter(item => !expenses || item.name !== 'date').map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                {tableFields.slice(1).filter(item => !expenses || !['date', 'amount'].includes(item.name)).map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 <MobileCustomDetails columns={columns} row={row} />
               </dl></MobileDetails>}
             </td>)}
             {expenses && <td>{renderBill(row)}</td>}
             <CustomCells columns={columns} row={row} editable={editable} onEdit={() => openRow(row)} />
-            {editable && <td className="row-action-cell"><div className="section-row-actions">
-              <button className="button button-small" type="button" disabled={busy} aria-label={`Sửa ${row.name || row.pickup}`} onClick={() => openRow(row)}><Icon name="edit" /></button>
-              <RemoveButton label={`Xóa ${row.name || row.pickup}`} disabled={busy} onClick={() => removeRow(row)} />
-            </div></td>}
+            {editable && <td className="row-action-cell"><SectionRowActions name={row.name || row.pickup || 'mục này'} editLabel={`Sửa ${row.name || row.pickup}`} busy={busy} onEdit={() => openRow(row)} onRemove={() => removeRow(row)} /></td>}
           </tr>)}
         </tbody>) : <tbody><tr><td colSpan={columnCount} className="empty-table-message">{editable ? 'Chưa có dữ liệu. Hãy thêm một dòng.' : 'Chưa có dữ liệu.'}</td></tr></tbody>}
       </table>
@@ -324,6 +350,13 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
     }} />, `“${hotel.name}” sẽ bị xóa cùng ảnh và phiếu bình chọn.`)
   }
 
+  function removePhoto(hotel, photo) {
+    modal.open('Xóa ảnh khách sạn?', <EditorForm close={modal.close} submitLabel="Xóa ảnh" onSave={() => {
+      const nextHotels = hotels.map(item => item.id === hotel.id ? { ...item, photos: (item.photos || []).filter(image => image.id !== photo.id) } : item)
+      return save({ ...trip, hotels: nextHotels }, 'Đã xóa ảnh khách sạn.', { strictRevision: true, conflictMessage: 'Chuyến đi đã thay đổi. Đóng hộp thoại và kiểm tra lại ảnh trước khi lưu.' })
+    }} />, `Bạn có muốn xóa ảnh của “${hotel.name}”?`)
+  }
+
   function voteFor(hotelId) {
     if (!editable || !user?.id || busy) return
     const alreadyVoted = votes[user.id] === hotelId
@@ -361,10 +394,10 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
             <td className="hotel-photo-cell">
               <span className="mobile-photo-label">Ảnh</span>
               {hotel.photos?.length ? <div className="hotel-gallery">
-                {hotel.photos.map((photo, index) => <button key={photo.id} type="button" className="hotel-photo"
-                  onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={index} hotelName={hotel.name} />)}>
+                {hotel.photos.map((photo, index) => <div key={photo.id} className="hotel-photo-item"><button type="button" className="hotel-photo"
+                  onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={index} hotelName={hotel.name} onDelete={editable ? selected => removePhoto(hotel, selected) : undefined} busy={busy} />)}>
                   <SecureImage src={photo.url} alt={`${hotel.name} · Ảnh ${index + 1}`} loading="lazy" />
-                </button>)}
+                </button></div>)}
               </div> : <span className="hotel-photos-empty">Chưa có ảnh</span>}
               {editable && <button className="button button-small add-hotel-photos" type="button" disabled={busy}
                 aria-label={`Thêm ảnh cho ${hotel.name}`} onClick={() => addPhotos(hotel)}>Thêm ảnh</button>}
@@ -377,10 +410,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
                 aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}
             </div></td>
             <CustomCells columns={columns} row={hotel} editable={editable && !busy} onEdit={() => editHotel(hotel)} />
-            {editable && <td className="row-action-cell"><div className="section-row-actions">
-              <button className="button button-small" type="button" disabled={busy} aria-label={`Sửa khách sạn ${hotel.name}`} onClick={() => editHotel(hotel)}><Icon name="edit" /></button>
-              <RemoveButton label={`Xóa ${hotel.name}`} disabled={busy} onClick={() => removeHotel(hotel)} />
-            </div></td>}
+            {editable && <td className="row-action-cell"><SectionRowActions name={hotel.name} editLabel={`Sửa khách sạn ${hotel.name}`} busy={busy} onEdit={() => editHotel(hotel)} onRemove={() => removeHotel(hotel)} /></td>}
           </tr>
         })}</tbody>
       </table>

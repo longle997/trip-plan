@@ -22,3 +22,23 @@ test('secondary controls are in the mobile more menu and primary itinerary actio
     assert.doesNotMatch(viewer, /Tùy chọn khác/)
   } finally { await server.close() }
 })
+
+test('other trip sections offer a mobile row action menu only to editors', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
+    const trip = { columns: {}, people: [{ id: 'p', name: 'An' }], expenses: [{ id: 'e', name: 'Ăn sáng', amount: 1 }], hotels: [{ id: 'h', name: 'Hotel', photos: [] }], votes: {}, transit: [{ id: 't', name: 'Bus', mode: 'Car' }], customSections: [{ id: 'custom', name: 'Khác', rows: [{ id: 'c', name: 'Mục' }] }] }
+    for (const [sectionId, name] of [['people', 'An'], ['expenses', 'Ăn sáng'], ['hotel', 'Hotel'], ['transit', 'Bus'], ['custom', 'Mục']]) {
+      const props = { trip, sectionId, busy: false, modal: {}, save() {}, user: { id: 'u' } }
+      const editor = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: true }))
+      const viewer = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: false }))
+      assert.match(editor, new RegExp(`aria-label="Tùy chọn ${name}"`))
+      assert.match(editor, /class="activity-actions-menu"/)
+      assert.doesNotMatch(viewer, /class="activity-actions-more"/)
+      const busy = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: true, busy: true }))
+      const menu = busy.match(/<div class="activity-actions-menu">[\s\S]*?<\/div>/)?.[0] || ''
+      assert.match(menu, /disabled=""[^>]*>Sửa/)
+      assert.match(menu, /disabled=""[^>]*>Xóa/)
+    }
+  } finally { await server.close() }
+})

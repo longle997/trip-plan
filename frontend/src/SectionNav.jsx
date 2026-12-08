@@ -50,7 +50,7 @@ export function SectionMore({ add, manage, mobileActions = [] }) {
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary className="button more-button" aria-label="Tùy chọn mục" title="Tùy chọn mục">⋯</summary>
+      <summary className="button more-button" aria-label="Tùy chọn chuyến đi" title="Tùy chọn chuyến đi">⋯</summary>
       <div className="section-more-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>

@@ -6,7 +6,7 @@ export const sheets = [
   { name: 'Thành viên', key: 'people', columns: ['Tên', 'Số điện thoại'] },
   { name: 'Chi phí', key: 'expenses', columns: ['Nội dung', 'Số tiền (VND)', 'Người thanh toán', 'Ngày (YYYY-MM-DD)', 'Ghi chú'] },
   { name: 'Khách sạn', key: 'hotels', columns: ['Tên', 'Địa điểm', 'Số điện thoại'] },
-  { name: 'Di chuyển', key: 'transit', columns: ['Loại (Máy bay/Ô tô)', 'Giờ khởi hành', 'Giờ đến', 'Điểm đón', 'Số điện thoại', 'Ngày (YYYY-MM-DD)', 'Tên'] },
+  { name: 'Di chuyển', key: 'transit', columns: ['Loại (Máy bay/Ô tô)', 'Giờ khởi hành', 'Giờ đến', 'Điểm đón', 'Số điện thoại', 'Ngày (YYYY-MM-DD)', 'Tên', 'Ngày đến (YYYY-MM-DD)'] },
   { name: 'Xe thuê', key: 'rentalVehicles', columns: ['Tên', 'Số điện thoại', 'Địa điểm', 'Ngày nhận (YYYY-MM-DD)', 'Ngày trả (YYYY-MM-DD)'] },
 ]
 export const templateSheets = () => sheets.map(sheet => ({ sheet: sheet.name, data: [sheet.columns.map(value => ({ value, fontWeight: 'bold' }))] }))
@@ -57,7 +57,7 @@ const parsers = {
   people: r => ({ name: required(r[0], 'Tên'), phone: phone(r[1]) }),
   expenses: r => { const amount = Number(r[1]); if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Số tiền phải là số nguyên dương.'); return { name: required(r[0], 'Nội dung'), amount, payer: required(r[2], 'Người thanh toán'), date: date(r[3]), notes: optional(r[4], 'Ghi chú', 500), images: [] } },
   hotels: r => ({ name: required(r[0], 'Tên'), location: required(r[1], 'Địa điểm', 160), phone: phone(r[2]), photos: [] }),
-  transit: r => { const mode = { 'Máy bay': 'Plane', 'Ô tô': 'Car' }[text(r[0])]; if (!mode) throw new Error('Loại phải là Máy bay hoặc Ô tô.'); const start = time(r[1]); if (!start) throw new Error('Giờ khởi hành là bắt buộc.'); return { mode, start, arrival: time(r[2]), pickup: required(r[3], 'Điểm đón', 160), phone: phone(r[4]), date: date(r[5]), name: optional(r[6], 'Tên', 120) } },
+  transit: r => { const mode = { 'Máy bay': 'Plane', 'Ô tô': 'Car' }[text(r[0])]; if (!mode) throw new Error('Loại phải là Máy bay hoặc Ô tô.'); const start = time(r[1]); if (!start) throw new Error('Giờ khởi hành là bắt buộc.'); return { mode, start, arrival: time(r[2]), pickup: required(r[3], 'Điểm đón', 160), phone: phone(r[4]), date: date(r[5]), name: optional(r[6], 'Tên', 120), arrivalDate: date(r[7]) } },
   rentalVehicles: r => ({ name: required(r[0], 'Tên'), phone: phone(r[1]), location: optional(r[2], 'Địa điểm', 160), pickupDate: date(r[3]), returnDate: date(r[4]) }),
 }
 export function parseWorkbook(workbook) {
@@ -68,7 +68,8 @@ export function parseWorkbook(workbook) {
     if (matches.length !== 1 || !Array.isArray(matches[0].data)) throw new Error(`Không tìm thấy trang tính ${spec.name}.`)
     const rows = matches[0].data
     if (rows.length > 1001) throw new Error(`${spec.name}: tối đa 1000 dòng dữ liệu.`)
-    const columns = spec.key === 'transit' && !text(rows[0]?.[6]) ? spec.columns.slice(0, 6) : spec.columns
+    const columns = spec.key === 'transit' && !text(rows[0]?.[6]) ? spec.columns.slice(0, 6)
+      : spec.key === 'transit' && !text(rows[0]?.[7]) ? spec.columns.slice(0, 7) : spec.columns
     if (columns.some((header, index) => text(rows[0]?.[index]) !== header) || (rows[0] || []).slice(columns.length).some(text)) throw new Error(`${spec.name}: tiêu đề cột không đúng mẫu.`)
     result[spec.key] = []
     for (let index = 1; index < rows.length; index++) {

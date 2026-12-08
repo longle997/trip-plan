@@ -159,7 +159,7 @@ class TripStore:
         hotels = [{'id': str(hid), 'name': name, 'location': location, 'phone': phone, 'photos': photos.get(str(hid), []), 'values': values} for hid, name, location, phone, values in query('SELECT id,name,location,phone,custom_values FROM trip_plan.hotels WHERE trip_id=%s ORDER BY position')]
         vote_rows = query('SELECT voter_id,hotel_id FROM trip_plan.hotel_votes WHERE trip_id=%s')
         votes = ({str(voter): str(hotel) for voter, hotel in vote_rows} if role != 'viewer' else {str(index): str(hotel) for index, (_voter, hotel) in enumerate(vote_rows)})
-        transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
+        transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'arrivalDate': text_date(arrival_date), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, arrival_date, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,arrival_date,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
         rentals = [{'id': str(rid), 'name': name, 'phone': phone, 'location': location, 'pickupDate': text_date(pickup), 'returnDate': text_date(ret), 'values': values} for rid, name, phone, location, pickup, ret, values in query('SELECT id,name,phone,location,pickup_date,return_date,custom_values FROM trip_plan.rental_vehicles WHERE trip_id=%s ORDER BY position')]
         trip = {'id': str(trip_id), 'title': row[1], 'mode': row[2], 'revision': row[3], 'days': days, 'people': people, 'expenses': expenses, 'hotels': hotels, 'votes': votes, 'transit': transit, 'rentalVehicles': rentals, 'customSections': custom_sections, 'columns': columns, 'sectionOrder': [key for _sid, key, _name, _custom in sections if key != 'rentalVehicles']}
         cover = query('SELECT asset_id FROM trip_plan.trip_covers WHERE trip_id=%s')
@@ -386,8 +386,8 @@ class TripStore:
                 for hotel in content['hotels']:
                     if not isinstance(hotel, dict) or not isinstance(hotel.get('photos', []), list): raise ValueError('Invalid hotel')
                     for photo in hotel.get('photos', []): image(photo)
-                cur.execute('SELECT id,name FROM trip_plan.transit WHERE trip_id=%s', (trip_id,))
-                transit_names = {str(row_id): name for row_id, name in cur.fetchall()}
+                cur.execute('SELECT id,name,arrival_date FROM trip_plan.transit WHERE trip_id=%s', (trip_id,))
+                transit_existing = {str(row_id): (name, arrival_date.isoformat() if arrival_date else '') for row_id, name, arrival_date in cur.fetchall()}
                 cur.execute('SELECT trip_plan.claim_trip_revision(%s,%s)', (trip_id, revision))
                 next_revision = cur.fetchone()[0]
                 cur.execute('UPDATE trip_plan.trips SET title=%s,schedule_mode=%s WHERE id=%s', (title.strip(), mode, trip_id))
@@ -453,7 +453,8 @@ class TripStore:
                     start=optional_time(item.get('start'))
                     if not start or item.get('mode') not in ('Plane','Car'): raise ValueError('Invalid transit')
                     transit_id = record_id(item['id'])
-                    cur.execute('INSERT INTO trip_plan.transit(id,trip_id,position,name,mode,start_time,arrival_time,pickup,phone,transit_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (transit_id,trip_id,pos,string(item.get('name', transit_names.get(transit_id, '')),120),item['mode'],start,optional_time(item.get('arrival')),string(item.get('pickup'),160,True),string(item.get('phone',''),40),optional_date(item.get('date')),values(item,'transit')))
+                    previous_name, previous_arrival_date = transit_existing.get(transit_id, ('', ''))
+                    cur.execute('INSERT INTO trip_plan.transit(id,trip_id,position,name,mode,start_time,arrival_time,arrival_date,pickup,phone,transit_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (transit_id,trip_id,pos,string(item.get('name', previous_name),120),item['mode'],start,optional_time(item.get('arrival')),optional_date(item.get('arrivalDate', previous_arrival_date)),string(item.get('pickup'),160,True),string(item.get('phone',''),40),optional_date(item.get('date')),values(item,'transit')))
                 for pos,item in enumerate(content['rentalVehicles']):
                     cur.execute('INSERT INTO trip_plan.rental_vehicles(id,trip_id,position,name,phone,location,pickup_date,return_date,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),string(item.get('phone',''),40),string(item.get('location',''),160),optional_date(item.get('pickupDate')),optional_date(item.get('returnDate')),values(item,'rentalVehicles')))
                 if cover: cur.execute('INSERT INTO trip_plan.trip_covers(trip_id,asset_id) VALUES (%s,%s)', (trip_id,cover))

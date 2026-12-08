@@ -141,7 +141,7 @@ function removeColumnDialog({ columns, modal, onChange, initialId }) {
   </EditorForm>, 'Mọi giá trị trong cột đã chọn cũng sẽ bị xóa.')
 }
 
-export function ColumnControls({ columns, editable, busy, modal, onChange, mobileExtra }) {
+export function ColumnControls({ columns, editable, busy, modal, onChange, mobileExtra, menuLabel = 'Tùy chọn khác' }) {
   if (!editable) return null
   const edit = initialId => modal.open(initialId ? 'Chỉnh sửa cột' : 'Thêm cột',
     <ColumnForm columns={columns} initialId={initialId} onChange={onChange} close={modal.close} />)
@@ -164,7 +164,7 @@ export function ColumnControls({ columns, editable, busy, modal, onChange, mobil
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary className="button button-small more-button" aria-label="Tùy chọn khác" title="Tùy chọn khác">⋯</summary>
+      <summary className="button button-small more-button" aria-label={menuLabel} title={menuLabel}>⋯</summary>
       <div className="column-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>

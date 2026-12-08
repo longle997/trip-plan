@@ -83,6 +83,23 @@ class PostgresRoundTripTests(unittest.TestCase):
         self.created = self.store.create_trip(self.owner, 'Đà Lạt', 'parts', '2026-12-30')
         self.trip_id = self.created['trip']['id']
 
+    def test_transit_arrival_date_round_trip_and_legacy_client(self):
+        trip = deepcopy(self.created['trip'])
+        trip['transit'] = [{'id': str(uuid4()), 'name': 'Night bus', 'mode': 'Car', 'start': '22:00', 'arrival': '06:00', 'date': '2026-12-30', 'arrivalDate': '2026-12-31', 'pickup': 'Station', 'phone': '', 'values': {}}]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual(saved['transit'][0]['arrivalDate'], '2026-12-31')
+        legacy = deepcopy(saved)
+        legacy['transit'][0].pop('arrivalDate')
+        preserved = self.store.save_trip(self.trip_id, self.owner, 2, legacy)['trip']
+        self.assertEqual(preserved['transit'][0]['arrivalDate'], '2026-12-31')
+        cleared = deepcopy(preserved)
+        cleared['transit'][0]['arrivalDate'] = ''
+        self.assertEqual(self.store.save_trip(self.trip_id, self.owner, 3, cleared)['trip']['transit'][0]['arrivalDate'], '')
+        invalid = deepcopy(cleared)
+        invalid['transit'][0]['arrivalDate'] = '2026-02-30'
+        with self.assertRaises(ValueError):
+            self.store.save_trip(self.trip_id, self.owner, 4, invalid)
+
     def tearDown(self):
         with self.psycopg.connect(self.url) as db:
             db.execute('delete from trip_plan.hotel_photos where trip_id=%s', (self.trip_id,))

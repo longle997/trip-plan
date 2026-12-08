@@ -14,7 +14,7 @@ test('mobile navigation exposes primary trip tabs and editor section actions in 
     assert.match(editor, /data-section="hotel" aria-current="page"/)
     const menu = renderToStaticMarkup(React.createElement(SectionMore, props))
     assert.doesNotMatch(editor, /class="section-more"/)
-    assert.match(menu, /aria-label="Tùy chọn mục"/)
+    assert.match(menu, /aria-label="Tùy chọn chuyến đi"/)
     assert.match(menu, /Thêm mục/)
     assert.match(menu, /Sắp xếp mục/)
     const viewer = renderToStaticMarkup(React.createElement(SectionNav, { ...props, add: undefined, manage: undefined }))

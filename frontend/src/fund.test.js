@@ -81,3 +81,18 @@ test('editors can correct the initial fund and an individual top-up', async () =
     assert.equal(buttons(Fund({ trip, editable: false, busy: false, save, modal })).length, 0)
   } finally { await server.close() }
 })
+
+test('expense actions have distinct menu labels and initial amount shares its edit row', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
+    const { SectionMore } = await server.ssrLoadModule('/src/SectionNav.jsx')
+    const trip = { expenses: [], columns: {}, fund: { initial: 100000, contributions: [{ id: 'a', amount: 20, date: '2026-12-08' }] } }
+    const html = renderToStaticMarkup(React.createElement(Sections, { trip, sectionId: 'expenses', editable: true, busy: false, modal: {}, save() {} }))
+    assert.match(html, /class="fund-initial-value"[\s\S]*?100\.000[\s\S]*?aria-label="Sửa quỹ ban đầu"/)
+    assert.match(html, /aria-label="Tùy chọn bảng chi phí"/)
+    assert.match(html, /Khoản 1:[\s\S]*08\/12\/2026/)
+    const tripMenu = renderToStaticMarkup(React.createElement(SectionMore, { add() {}, manage() {} }))
+    assert.match(tripMenu, /aria-label="Tùy chọn chuyến đi"/)
+  } finally { await server.close() }
+})
