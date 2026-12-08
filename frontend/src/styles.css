@@ -302,6 +302,15 @@
 .app-dialog .modal { width: 100%; max-height: none; }
 .app-dialog .modal-top + form { margin-top: 16px; }
 .form-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.auth-options { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.auth-option { width: fit-content; padding: 4px 0; border: 0; background: transparent; color: var(--green-deep); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: left; cursor: pointer; }
+.auth-option, .auth-form .modal-actions .button { display: inline-flex; align-items: center; gap: 7px; }
+.auth-option .app-icon, .auth-form .modal-actions .app-icon { width: 15px; height: 15px; flex: none; }
+.auth-option:hover { text-decoration: underline; }
+.auth-option:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; border-radius: 2px; }
+.auth-option-primary { font-size: 13px; }
+.auth-help-actions { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.auth-form .modal-actions { margin-top: 20px; }
 .field > span:first-child { color: #647268; font-size: 12px; font-weight: 700; }
 .field textarea { min-height: 70px; width: 100%; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); font: inherit; }
 .field textarea:focus-visible { outline: 3px solid #5c8367; outline-offset: 2px; }
@@ -401,6 +410,7 @@
   .map-caption { grid-column: 1; grid-row: 4; }
 }
 @media (max-width: 740px) {
+  .trip-header .trip-secondary-action { display: none; }
   .app { display: block; }
   .main { padding-right: 16px; padding-left: 16px; }
   .workspace-layout .work-area { padding: 15px 12px; }
@@ -462,6 +472,75 @@
 .photo-viewer-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 14px; color: var(--muted); font-size: 13px; font-weight: 650; }
 .photo-viewer-controls .button { min-width: 38px; min-height: 38px; font-size: 20px; }
 
+.mobile-card-details, .mobile-card-preview, .mobile-card-receipt, .mobile-table-cue, .mobile-photo-label { display: none; }
+.sections-bar { display: flex; align-items: stretch; min-width: 0; }
+.sections-bar .sections { flex: 1 1 auto; min-width: 0; }
+.trip-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trip-title-row h1 { min-width: 0; }
+.section-more { display: none; }
+.column-actions-wrap { margin-left: auto; }
+.column-actions-desktop { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+details.column-actions { display: none; }
+.expense-date-heading th { position: static; background: #e6eddf; color: var(--green-deep); }
+@media (max-width: 740px) {
+  .trip-header > div:first-child { flex: 1 1 auto; min-width: 0; }
+  .sections-bar .sections { flex: 0 0 100%; flex-wrap: nowrap; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .sections-bar .section-secondary { display: none; }
+  .section-more { display: block; position: relative; flex: 0 0 auto; z-index: 10; }
+  .section-more-menu { position: absolute; right: 0; top: 100%; display: grid; min-width: 170px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 22px #20342b24; }
+  .section-more-menu .button { min-height: 44px; justify-content: flex-start; border-color: transparent; text-align: left; }
+  .column-actions-desktop, .work-area .day-settings-button { display: none; }
+  .work-area { position: relative; }
+  .work-area .column-actions-wrap { position: absolute; top: 12px; right: 12px; z-index: 9; }
+  .work-area .work-heading, .work-area .transit-subtabs { padding-right: 54px; }
+  .work-area .column-toolbar { margin: 0; }
+  details.column-actions { display: block; position: relative; }
+  .more-button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; font-size: 22px; cursor: pointer; list-style: none; }
+  .more-button::-webkit-details-marker { display: none; }
+  .column-actions-menu { position: absolute; z-index: 8; right: 0; top: calc(100% + 4px); display: grid; min-width: 170px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 22px #20342b24; }
+  .column-actions-menu .button { justify-content: flex-start; border-color: transparent; text-align: left; }
+  .work-area .heading-actions { width: auto; }
+  .work-area .heading-actions .button { flex: 0 1 auto; padding-inline: 9px; }
+  .work-area .mobile-card-table .row-action-cell .button-small,
+  .work-area .mobile-card-table .remove-row { border-color: transparent; background: transparent; }
+  .work-area .mobile-card-table { overflow: visible; border: 0; }
+  .work-area .mobile-card-table table { display: block; width: 100%; min-width: 0 !important; }
+  .mobile-card-table thead, .mobile-card-table colgroup { display: none; }
+  .mobile-card-table tbody { display: block; }
+  .mobile-card-table .period-heading, .mobile-card-table .itinerary-day-heading, .mobile-card-table .expense-date-heading { display: block; }
+  .mobile-card-table .period-heading th, .mobile-card-table .itinerary-day-heading th, .mobile-card-table .expense-date-heading th { display: flex; align-items: center; width: 100%; }
+  .mobile-card-table .mobile-card-row { display: flex; align-items: flex-start; margin: 8px 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
+  .mobile-card-table .mobile-card-row > td { display: none; }
+  .mobile-card-table .mobile-card-row > .mobile-card-main { display: block; flex: 1; min-width: 0; height: auto; border: 0; background: transparent; overflow-wrap: anywhere; }
+  .work-area .mobile-card-table .mobile-card-row > .row-action-cell { display: block; flex: 0 0 auto; width: auto; height: auto; padding: 6px; border: 0; background: transparent; }
+  .mobile-card-table .hotel-table .mobile-card-row { flex-wrap: wrap; }
+  .mobile-card-table .hotel-table .mobile-card-row > .row-action-cell { order: 1; }
+  .mobile-card-table .hotel-table .mobile-card-row > .hotel-photo-cell { display: block; order: 2; flex: 1 0 100%; height: auto; border-top: 1px solid var(--line); background: transparent; }
+  .mobile-photo-label { display: block; margin-bottom: 6px; color: var(--muted); }
+  .mobile-card-table .hotel-table .hotel-photo { flex-basis: 88px; width: 88px; }
+  .mobile-card-table .hotel-table .hotel-photo img { width: 88px; height: 66px; }
+  .mobile-card-table .section-row-actions { display: flex; flex-wrap: wrap; }
+  .mobile-card-details, .mobile-card-preview { display: block; margin-top: 8px; }
+  .mobile-card-receipt { display: block; margin-top: 8px; }
+  .expense-table .mobile-card-row > .mobile-card-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+  .expense-table .mobile-card-main > .activity-name { grid-column: 1; grid-row: 1; }
+  .expense-table .mobile-card-main > .mobile-card-preview { grid-column: 1; grid-row: 2; }
+  .expense-table .mobile-card-main > .mobile-card-receipt { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
+  .expense-table .mobile-card-main > .mobile-card-details { grid-column: 1 / -1; }
+  .mobile-card-details summary { cursor: pointer; color: var(--green); min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+  .mobile-card-details summary::before { content: '›'; margin-right: 7px; }
+  .mobile-card-details[open] summary::before { content: '⌄'; }
+  .mobile-card-details dl { margin: 0; }
+  .mobile-detail { display: grid; grid-template-columns: minmax(90px, 35%) 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .mobile-detail dt { color: var(--muted); }
+  .mobile-detail dd { margin: 0; min-width: 0; }
+  div.mobile-card-details .mobile-detail { display: block; }
+  div.mobile-card-details .mobile-detail dd { margin-top: 3px; }
+  .mobile-table-cue { display: block; color: var(--muted); font-size: 12px; }
+  .mobile-scroll-table th:first-child, .mobile-scroll-table td:first-child { position: sticky; left: 0; z-index: 2; background: var(--panel); }
+  .mobile-scroll-table th:first-child { z-index: 4; background: #f8f8f3; }
+}
+
 .fund-card { margin: 20px 0; padding: 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: #f5f8f2; }
 .fund-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .fund-card-heading h3 { margin: 0; color: var(--green-deep); font-size: 16px; }
@@ -472,6 +551,32 @@
 .fund-values strong { color: var(--green-deep); font-size: 16px; }
 .fund-values .fund-negative { color: #b13d24; }
 .fund-edit { justify-self: start; flex: none; width: 31px; padding: 0; }
+@media (max-width: 740px) {
+  .fund-contributions ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .fund-contributions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .fund-contributions li span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .work-area .button-small { min-height: 44px; }
+  .work-area .section-row-actions .button-small,
+  .work-area .remove-row,
+  .work-area .fund-edit { min-width: 44px; min-height: 44px; }
+  .work-area .remove-row, .work-area .fund-edit { width: 44px; height: 44px; }
+  .work-area .row-actions-heading, .work-area .row-action-cell { width: 112px; }
+  .app-dialog .icon-close { width: 44px; height: 44px; }
+  .section-button { min-height: 44px; }
+  .day-navigation .day-arrow { width: 44px; min-height: 44px; }
+  .work-area .schedule-toggle button { min-width: 44px; min-height: 44px; }
+  .app-dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .app-dialog .field input, .app-dialog .field select, .app-dialog .field textarea { font-size: 16px; }
+  .app-dialog .modal-actions .button { min-height: 44px; }
+}
+@media (max-width: 450px) {
+  .trip-header { flex-wrap: wrap; align-items: flex-start; }
+  .trip-header > div:first-child { min-width: 0; flex: 1 1 100%; }
+  .header-right { flex: 1 1 100%; flex-wrap: wrap; }
+  .header-right .button { min-height: 44px; }
+  .topbar { flex-wrap: wrap; }
+  .breadcrumb { min-width: 0; overflow-wrap: anywhere; }
+}
 
 /* Mountain panorama behind the trip identity and navigation. */
 .trip-hero {

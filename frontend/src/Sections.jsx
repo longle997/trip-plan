@@ -3,7 +3,7 @@ import SecureImage from './SecureImage.jsx'
 import Fund from './Fund.jsx'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { useState } from 'react'
-import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, RemoveButton, readCustomValues } from './ui.jsx'
+import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, MobileCustomDetails, RemoveButton, readCustomValues } from './ui.jsx'
 import { formatDate, formatMoney, hotelTally, mapUrl, newId } from './model.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
@@ -142,10 +142,23 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
   const rows = custom ? custom.rows : (trip[sectionId] ?? [])
   const columns = trip.columns?.[sectionId] ?? []
   const expenses = sectionId === 'expenses'
+  const mobileCards = ['people', 'expenses', 'transit', 'rentalVehicles'].includes(sectionId)
+  const MobileDetails = expenses ? 'details' : 'div'
   const tableFields = sectionId === 'transit' ? fields.filter(field => field.name !== 'date') : fields
   const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table' }[sectionId] ?? 'custom-table'
   const baseWidth = { people: 480, expenses: 1050, transit: 900, rentalVehicles: 950 }[sectionId] ?? 480
   const columnCount = tableFields.length + columns.length + Number(expenses) + Number(editable)
+  const displayRows = expenses ? [...rows].sort((a, b) => {
+    if (!a.date) return b.date ? 1 : 0
+    if (!b.date) return -1
+    return a.date.localeCompare(b.date)
+  }) : rows
+  const rowGroups = expenses ? displayRows.reduce((groups, row) => {
+    const date = row.date || ''
+    if (!groups.length || groups[groups.length - 1].date !== date) groups.push({ date, rows: [] })
+    groups[groups.length - 1].rows.push(row)
+    return groups
+  }, []) : [{ rows: displayRows }]
 
   function persist(nextRows, nextColumns, message) {
     const sectionData = custom
@@ -202,6 +215,14 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
     } />, `Bạn có muốn xóa “${label}” khỏi mục này?`)
   }
 
+  function renderBill(row) {
+    return row.bill || editable
+      ? <button type="button" className="button button-small expense-bill" disabled={busy} onClick={() => inspectBill(row)} aria-label={`${row.bill ? 'Xem hóa đơn' : 'Tải hóa đơn'} cho ${row.name}`}>
+        {row.bill ? 'Xem hóa đơn' : 'Tải hóa đơn'}
+      </button>
+      : '—'
+  }
+
   function renderValue(row, field) {
     const value = row[field.name]
     if (((sectionId === 'transit' && field.name === 'pickup') || (sectionId === 'rentalVehicles' && field.name === 'location')) && value) {
@@ -222,7 +243,8 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
       <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal}
         onChange={updateColumns} />
     </div>}
-    <div className="table-scroll" tabIndex={0} aria-label={`Bảng ${title}`}>
+    {!mobileCards && <p className="mobile-table-cue">Vuốt ngang để xem thêm cột và thao tác ↔</p>}
+    <div className={`table-scroll${mobileCards ? ' mobile-card-table' : ' mobile-scroll-table'}`} tabIndex={0} aria-label={`Bảng ${title}`}>
       <table className={tableClass} style={{ minWidth: baseWidth + columns.length * 160 }}>
         <thead><tr>
           {tableFields.map(field => <th key={field.name} scope="col"><ColumnLabel icon={fieldIcons[field.name] || 'custom'}>{field.label}</ColumnLabel></th>)}
@@ -230,21 +252,25 @@ function TableSection({ trip, sectionId, editable, busy, save, modal }) {
           <CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
           {editable && <th className="row-actions-heading" scope="col"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}
         </tr></thead>
-        <tbody>
-          {rows.length ? rows.map(row => <tr key={row.id}>
-            {tableFields.map(field => <td key={field.name}>{renderValue(row, field)}</td>)}
-            {expenses && <td>{row.bill || editable
-              ? <button type="button" className="button button-small expense-bill" disabled={busy} onClick={() => inspectBill(row)} aria-label={`${row.bill ? 'Xem hóa đơn' : 'Tải hóa đơn'} cho ${row.name}`}>
-                {row.bill ? 'Xem hóa đơn' : 'Tải hóa đơn'}
-              </button>
-              : '—'}</td>}
+        {displayRows.length ? rowGroups.map((group, index) => <tbody key={expenses ? group.date : index}>
+          {expenses && <tr className="expense-date-heading"><th scope="rowgroup" colSpan={columnCount}>{group.date ? formatDate(group.date) : 'Chưa có ngày'}</th></tr>}
+          {group.rows.map(row => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
+            {tableFields.map((field, index) => <td key={field.name} className={index === 0 && mobileCards ? 'mobile-card-main' : undefined}>{renderValue(row, field)}
+              {index === 0 && expenses && <div className="mobile-card-preview">{renderValue(row, tableFields[1])}</div>}
+              {index === 0 && expenses && (row.bill || editable) && <div className="mobile-card-receipt">{renderBill(row)}</div>}
+              {index === 0 && mobileCards && <MobileDetails className="mobile-card-details">{expenses && <summary>Xem chi tiết</summary>}<dl>
+                {tableFields.slice(1).filter(item => !expenses || item.name !== 'date').map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                <MobileCustomDetails columns={columns} row={row} />
+              </dl></MobileDetails>}
+            </td>)}
+            {expenses && <td>{renderBill(row)}</td>}
             <CustomCells columns={columns} row={row} editable={editable} onEdit={() => openRow(row)} />
             {editable && <td className="row-action-cell"><div className="section-row-actions">
               <button className="button button-small" type="button" disabled={busy} aria-label={`Sửa ${row.name || row.pickup}`} onClick={() => openRow(row)}><Icon name="edit" /></button>
               <RemoveButton label={`Xóa ${row.name || row.pickup}`} disabled={busy} onClick={() => removeRow(row)} />
             </div></td>}
-          </tr>) : <tr><td colSpan={columnCount} className="empty-table-message">{editable ? 'Chưa có dữ liệu. Hãy thêm một dòng.' : 'Chưa có dữ liệu.'}</td></tr>}
-        </tbody>
+          </tr>)}
+        </tbody>) : <tbody><tr><td colSpan={columnCount} className="empty-table-message">{editable ? 'Chưa có dữ liệu. Hãy thêm một dòng.' : 'Chưa có dữ liệu.'}</td></tr></tbody>}
       </table>
     </div>
     {expenses && <div className="expense-total" aria-live="polite">Tổng cộng <strong>{formatMoney(rows.reduce((sum, row) => sum + BigInt(row.amount), 0n))}</strong></div>}
@@ -314,18 +340,26 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
     </div>}
-    {hotels.length ? <div className="table-scroll" tabIndex={0} aria-label="Bảng lựa chọn khách sạn">
+    {hotels.length ? <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lựa chọn khách sạn">
       <table className="hotel-table" style={{ minWidth: 1000 + columns.length * 160 }}>
         <thead><tr><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><th scope="col"><ColumnLabel icon="people">Bình chọn</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
         <tbody>{hotels.map(hotel => {
           const count = counts[hotel.id] ?? 0
           const leads = highest > 0 && count === highest
           const voted = user?.id && votes[user.id] === hotel.id
-          return <tr key={hotel.id} className={leads ? 'hotel-leading-row' : undefined}>
-            <td><strong className="activity-name">{hotel.name}</strong></td>
+          return <tr key={hotel.id} className={`mobile-card-row${leads ? ' hotel-leading-row' : ''}`}>
+            <td className="mobile-card-main"><strong className="activity-name">{hotel.name}</strong>
+              <div className="mobile-card-details"><dl>
+                <div className="mobile-detail"><dt>Địa điểm</dt><dd>{hotel.location || '—'}{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer">Bản đồ</a>}</dd></div>
+                <div className="mobile-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
+                <div className="mobile-detail"><dt>Bình chọn</dt><dd>{count} phiếu {leads && (tied ? 'Đồng hạng nhất' : 'Nhiều phiếu nhất')} {editable && user?.id && <button className={`button button-small hotel-vote${voted ? ' button-primary' : ''}`} type="button" disabled={busy} aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}</dd></div>
+                <MobileCustomDetails columns={columns} row={hotel} />
+              </dl></div>
+            </td>
             <td>{hotel.location || '—'}{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Bản đồ</a>}</td>
             <td>{hotel.phone || '—'}</td>
-            <td>
+            <td className="hotel-photo-cell">
+              <span className="mobile-photo-label">Ảnh</span>
               {hotel.photos?.length ? <div className="hotel-gallery">
                 {hotel.photos.map((photo, index) => <button key={photo.id} type="button" className="hotel-photo"
                   onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={index} hotelName={hotel.name} />)}>

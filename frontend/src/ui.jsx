@@ -9,7 +9,7 @@ export function Field({ label, children }) {
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
-export function EditorForm({ onSave, children, submitLabel = 'Lưu', close }) {
+export function EditorForm({ onSave, children, submitLabel = 'Lưu', close, onCancel, className, submitIcon, cancelIcon }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const setDialogBusy = useContext(DialogBusy)
@@ -30,12 +30,12 @@ export function EditorForm({ onSave, children, submitLabel = 'Lưu', close }) {
       setDialogBusy(false)
     }
   }
-  return <form onSubmit={submit}>
+  return <form onSubmit={submit} className={className}>
     <fieldset disabled={saving} className="form-fields">{children}</fieldset>
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="modal-actions">
-      {close && <button type="button" className="button" onClick={close} disabled={saving}>Hủy</button>}
-      <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Đang xử lý…' : submitLabel}</button>
+      {(close || onCancel) && <button type="button" className="button" onClick={onCancel || close} disabled={saving}>{cancelIcon && <Icon name={cancelIcon} />}Hủy</button>}
+      <button type="submit" className="button button-primary" disabled={saving}>{submitIcon && <Icon name={submitIcon} />}{saving ? 'Đang xử lý…' : submitLabel}</button>
     </div>
   </form>
 }
@@ -141,17 +141,37 @@ function removeColumnDialog({ columns, modal, onChange, initialId }) {
   </EditorForm>, 'Mọi giá trị trong cột đã chọn cũng sẽ bị xóa.')
 }
 
-export function ColumnControls({ columns, editable, busy, modal, onChange }) {
+export function ColumnControls({ columns, editable, busy, modal, onChange, mobileExtra }) {
   if (!editable) return null
   const edit = initialId => modal.open(initialId ? 'Chỉnh sửa cột' : 'Thêm cột',
     <ColumnForm columns={columns} initialId={initialId} onChange={onChange} close={modal.close} />)
-  return <div className="column-actions">
+  const buttons = <>
     <button className="button button-small" type="button" disabled={busy} onClick={() => edit()}>＋ Thêm cột</button>
     {columns.length > 0 && <button className="button button-small" type="button" disabled={busy} onClick={() => edit(columns[0].id)}>Sửa cột</button>}
     <button className="button button-small" type="button" disabled={busy} onClick={() => {
       if (columns.length) removeColumnDialog({ columns, modal, onChange })
       else modal.open('Xóa cột', null, 'Mục này chưa có cột tùy chỉnh.')
     }}>Xóa cột</button>
+  </>
+  return <div className="column-actions-wrap">
+    <div className="column-actions-desktop">{buttons}</div>
+    <details className="column-actions" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+    }} onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }
+    }}>
+      <summary className="button button-small more-button" aria-label="Tùy chọn khác" title="Tùy chọn khác">⋯</summary>
+      <div className="column-actions-menu" onClick={event => {
+        if (event.target.closest('button')) event.currentTarget.parentElement.open = false
+      }}>
+        {mobileExtra && <button className="button button-small" type="button" disabled={mobileExtra.disabled} onClick={mobileExtra.onClick}>{mobileExtra.label}</button>}
+        {buttons}
+      </div>
+    </details>
   </div>
 }
 
@@ -174,6 +194,15 @@ export function CustomCells({ columns, row, editable, onEdit }) {
         : value || '—'}
       {column.type === 'location' && value && <a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer"><Icon name="pin" /> Bản đồ</a>}
     </td>
+  })
+}
+
+export function MobileCustomDetails({ columns, row }) {
+  return columns.map(column => {
+    const value = row.values?.[column.id]
+    return <div className="mobile-detail" key={column.id}><dt>{column.name}</dt><dd>{value || '—'}
+      {column.type === 'location' && value && <a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer"><Icon name="pin" /> Bản đồ</a>}
+    </dd></div>
   })
 }
 

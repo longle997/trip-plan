@@ -8,6 +8,7 @@ import {
   CustomHeaders,
   EditorForm,
   Field,
+  MobileCustomDetails,
   RemoveButton,
   readCustomValues,
 } from './ui.jsx';
@@ -245,13 +246,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
           return (
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
-            <tr>
+            <tr className="mobile-card-row">
               {showBlock && <td className="block-cell">
                 {hourly
                   ? <span className="time-value">{activity.time || 'Chưa đặt giờ'}</span>
                   : <span className={`period ${part.toLowerCase()}`}>{periodNames[part]}</span>}
               </td>}
-              <td>
+              <td className="mobile-card-main">
                 {editable ? (
                   <button
                     className="activity-name cell-edit"
@@ -264,6 +265,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                   </button>
                 ) : <span className="activity-name">{activity.name}</span>}
                 {activity.detail && <span className="activity-note">{activity.detail}</span>}
+                <div className="mobile-card-preview">{activity.time || 'Chưa đặt giờ'}{activity.location && <> · {activity.location}</>}</div>
+                <details className="mobile-card-details"><summary>Xem chi tiết</summary><dl>
+                  <div className="mobile-detail"><dt>Địa điểm</dt><dd>{activity.location || '—'}{locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer">Bản đồ</a>}</dd></div>
+                  <div className="mobile-detail"><dt>Giờ bắt đầu</dt><dd>{activity.time || '—'}</dd></div>
+                  <div className="mobile-detail"><dt>Ghi chú</dt><dd>{activity.note || '—'}</dd></div>
+                  <MobileCustomDetails columns={columns} row={activity} />
+                </dl></details>
               </td>
               <td>
                 <span className="location-value">{activity.location || '—'}</span>
@@ -310,7 +318,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             <button className="button button-small" type="button" disabled={busy} onClick={addDay}>
               <span aria-hidden="true">＋</span> Thêm ngày
             </button>
-            <button className="button button-small" type="button" disabled={busy || !days.length} onClick={openDaySettings}>Cài đặt ngày</button>
+            <button className="button button-small day-settings-button" type="button" disabled={busy || !days.length} onClick={openDaySettings}>Cài đặt ngày</button>
             <button className="button button-primary button-small" type="button" disabled={busy} onClick={() => editActivity(days[effectiveIndex < 0 ? 0 : effectiveIndex])}>
               <span aria-hidden="true">＋</span>Thêm hoạt động
             </button>
@@ -342,10 +350,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             ))}
           </div>
         </div>
-        <ColumnControls {...columnProps} rows={activities} />
+        <ColumnControls {...columnProps} rows={activities} mobileExtra={{ label: 'Cài đặt ngày', disabled: busy || !days.length, onClick: openDaySettings }} />
       </div>
 
-      <div className="table-scroll" tabIndex={0} aria-label="Bảng lịch trình có thể cuộn ngang">
+      <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lịch trình có thể cuộn ngang">
         <table className={`itinerary-table single-day${hourly ? ' hourly' : ''}`}>
           <colgroup>
             {showBlock && <col className="block-col" />}

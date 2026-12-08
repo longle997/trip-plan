@@ -10,6 +10,7 @@ import { loadTripList } from './tripListLoader.js'
 import TripCover from './TripCover.jsx'
 import ExcelImport from './ExcelImport.jsx'
 import Icon from './Icons.jsx'
+import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
 import './styles.css'
 
 function Brand({ onClick }) {
@@ -74,19 +75,6 @@ function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, 
   </section>
 }
 
-function SectionNav({ sidebar, trip, selected, select, add, manage }) {
-  return <nav className={sidebar ? 'nav-list' : 'sections'} aria-label={sidebar ? 'Điều hướng các mục' : 'Các mục trong chuyến đi'}>
-    {sectionList(trip).map(([id, icon, name]) => <button key={id} type="button"
-      className={`${sidebar ? 'nav-item' : 'section-button'} section-nav${selected === id ? ' active' : ''}`}
-      data-section={id} aria-current={selected === id ? 'page' : undefined} onClick={() => select(id)}>
-      <Icon name={id} className={sidebar ? 'nav-icon' : ''} />{name}
-    </button>)}
-    {!sidebar && add && <>
-      <button className="section-button add-section" type="button" onClick={add}>＋ Thêm mục</button>
-      <button className="section-button" type="button" onClick={manage}>Sắp xếp mục</button>
-    </>}
-  </nav>
-}
 
 function Workspace({ record, user, section, setSection, modal, update, busy, error, recent, navigate, home, openCreate, share, removeTrip, authAction }) {
   const { trip, role } = record
@@ -98,6 +86,8 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
   const select = setSection
   const add = () => modal.open('Thêm mục', <AddSection trip={trip} save={update} close={modal.close} selectSection={select} />)
   const manage = () => modal.open('Sắp xếp mục', <ManageSections trip={trip} save={update} close={modal.close} selectSection={select} />)
+  const importExcel = () => modal.open('Nhập dữ liệu từ Excel', <ExcelImport trip={trip} save={update} close={modal.close} />)
+  const mobileActions = tripNavigationActions({ role, busy, onImport: importExcel, onManageLinks: share, onDelete: removeTrip })
   const editTitle = () => modal.open('Sửa tên chuyến đi', <EditorForm close={modal.close} onSave={data => {
     const title = data.get('title').trim()
     if (!title) throw new Error('Nhập tên chuyến đi.')
@@ -135,9 +125,9 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
       </header>
       <section className="trip-header" aria-labelledby="trip-title">
         <div>
-          <h1 id="trip-title">{trip.title}
+          <div className="trip-title-row"><h1 id="trip-title">{trip.title}
             {editable && <button type="button" className="edit-title" aria-label="Sửa tên chuyến đi" onClick={editTitle}><Icon name="edit" /></button>}
-          </h1>
+          </h1><SectionMore add={editable ? add : null} manage={manage} mobileActions={mobileActions} /></div>
           <div className="trip-meta">
             <span>{days.length} ngày</span>
             {!!dates.length && <><span className="meta-dot" /><span>{formatDate(dates[0])}{dates.at(-1) !== dates[0] ? ` – ${formatDate(dates.at(-1))}` : ''}</span></>}
@@ -152,9 +142,9 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
               {trip.people.slice(0, 4).map(person => <span key={person.id} className="avatar" title={person.name}>{Array.from(person.name)[0]}</span>)}
             </div>
           </div>}
-          {editable && <button type="button" className="button button-small" disabled={busy} onClick={() => modal.open('Nhập dữ liệu từ Excel', <ExcelImport trip={trip} save={update} close={modal.close} />)}>Nhập Excel</button>}
-          {role === 'owner' && <button type="button" className="button button-small" onClick={share}>Quản lý liên kết</button>}
-          {role === 'owner' && <button type="button" className="button button-small" disabled={busy} onClick={removeTrip}>Xóa chuyến đi</button>}
+          {editable && <button type="button" className="button button-small trip-secondary-action" disabled={busy} onClick={importExcel}>Nhập Excel</button>}
+          {role === 'owner' && <button type="button" className="button button-small trip-secondary-action" onClick={share}>Quản lý liên kết</button>}
+          {role === 'owner' && <button type="button" className="button button-small trip-secondary-action" disabled={busy} onClick={removeTrip}>Xóa chuyến đi</button>}
         </div>
       </section>
       <SectionNav trip={trip} selected={visibleSection} select={select} add={editable ? add : null} manage={manage} />

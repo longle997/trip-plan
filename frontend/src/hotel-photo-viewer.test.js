@@ -33,6 +33,12 @@ test('each hotel thumbnail opens its own photo in that hotel gallery for viewers
       let opened
       const element = Sections({ trip, sectionId: 'hotel', editable, busy: false, modal: { open: (_title, content) => { opened = content } }, save() {} })
       const tree = element.type(element.props)
+      const findPhotoCell = node => {
+        if (!node || typeof node !== 'object') return null
+        if (node.type === 'td' && node.props.className === 'hotel-photo-cell') return node
+        return React.Children.toArray(node.props?.children).map(findPhotoCell).find(Boolean) || null
+      }
+      assert.ok(findPhotoCell(tree), 'hotel thumbnails should share one photo cell for mobile and desktop')
       const find = node => {
         if (!node || typeof node !== 'object') return []
         const self = node.type === 'button' && node.props.className === 'hotel-photo' ? [node] : []
@@ -40,10 +46,12 @@ test('each hotel thumbnail opens its own photo in that hotel gallery for viewers
       }
       const thumbnails = find(tree)
       assert.equal(thumbnails.length, 2)
-      thumbnails[1].props.onClick()
-      assert.equal(opened.type, HotelPhotoViewer)
-      assert.equal(opened.props.initialIndex, 1)
-      assert.equal(opened.props.photos, photos)
+      for (const [index, thumbnail] of thumbnails.entries()) {
+        thumbnail.props.onClick()
+        assert.equal(opened.type, HotelPhotoViewer)
+        assert.equal(opened.props.initialIndex, index % photos.length)
+        assert.equal(opened.props.photos, photos)
+      }
     }
   } finally { await server.close() }
 })
