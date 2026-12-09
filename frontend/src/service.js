@@ -3,6 +3,7 @@ import { newId, newTrip, roleFor } from './model.js'
 import { sampleTrip } from './sample.js'
 import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
 import { createRecoveryWatcher } from './authRecovery.js'
+import { validateSettlementTransition } from './settlement.js'
 
 export const demo = !import.meta.env.VITE_API_BASE_URL
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
@@ -239,6 +240,7 @@ export function saveTrip(candidate, key, user) {
     const role = access(current, user, key)
     if (role === 'viewer') throw new Error(forbidden)
     if (current.revision !== revision || current.shareKey !== shareKey) throw revisionConflict()
+    validateSettlementTransition(current, content)
     const validHotels = new Set(content.hotels.map(hotel => hotel.id))
     const votes = Object.fromEntries(Object.entries(current.votes).filter(([, hotelId]) => validHotels.has(hotelId)))
     const choice = content.votes[user.id]
@@ -288,8 +290,8 @@ export function updateMembership(trip, user, email, remove = false) {
 }
 
 export async function uploadImage(file, trip) {
-  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024) {
-    throw new Error('Chọn ảnh JPG, PNG, WebP hoặc GIF tối đa 8 MB.')
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 4_500_000) {
+    throw new Error('Chọn ảnh JPG, PNG, WebP hoặc GIF tối đa 4,5 MB.')
   }
   try {
     const decoded = await createImageBitmap(file)

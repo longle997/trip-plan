@@ -91,7 +91,8 @@ test('expense actions have distinct menu labels and initial amount shares its ed
     const html = renderToStaticMarkup(React.createElement(Sections, { trip, sectionId: 'expenses', editable: true, busy: false, modal: {}, save() {} }))
     assert.match(html, /class="fund-initial-value"[\s\S]*?100\.000[\s\S]*?aria-label="Sửa quỹ ban đầu"/)
     assert.match(html, /aria-label="Tùy chọn bảng chi phí"/)
-    assert.match(html, /Khoản 1:[\s\S]*08\/12\/2026/)
+    assert.doesNotMatch(html, /Khoản 1:/)
+    assert.match(html, /08\/12\/2026/)
     const tripMenu = renderToStaticMarkup(React.createElement(SectionMore, { add() {}, manage() {} }))
     assert.match(tripMenu, /aria-label="Tùy chọn chuyến đi"/)
   } finally { await server.close() }

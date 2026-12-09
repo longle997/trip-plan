@@ -268,6 +268,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                 {activity.detail && <span className="activity-note">{activity.detail}</span>}
                 <div className="itinerary-mobile-summary">
                   <div className="itinerary-mobile-location">{activity.location || 'Chưa có địa điểm'}{locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Bản đồ</a>}</div>
+                  {activity.note && <div className="itinerary-mobile-note">{activity.note}</div>}
                 </div>
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
@@ -367,7 +368,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             ))}
           </div>
         </div>
-        <ColumnControls {...columnProps} rows={activities} mobileExtra={{ label: 'Cài đặt ngày', disabled: busy || !days.length, onClick: openDaySettings }} />
+        <ColumnControls {...columnProps} rows={activities} menuOnly mobileExtra={{ label: 'Cài đặt ngày', disabled: busy || !days.length, onClick: openDaySettings }} />
       </div>
 
       <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lịch trình có thể cuộn ngang">

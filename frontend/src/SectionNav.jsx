@@ -2,9 +2,8 @@ import Icon from './Icons.jsx'
 import { sectionList } from './TripDialogs.jsx'
 import { useEffect, useRef } from 'react'
 
-export function tripNavigationActions({ role, busy, onImport, onManageLinks, onDelete }) {
+export function tripNavigationActions({ role, busy, onManageLinks, onDelete }) {
   const actions = []
-  if (role === 'owner' || role === 'editor') actions.push({ label: 'Nhập Excel', disabled: busy, onClick: onImport })
   if (role === 'owner') {
     actions.push({ label: 'Quản lý liên kết', disabled: false, onClick: onManageLinks })
     actions.push({ label: 'Xóa chuyến đi', disabled: busy, onClick: onDelete })
@@ -19,10 +18,15 @@ export default function SectionNav({ sidebar, trip, selected, select, add, manag
     const nav = navRef.current
     const active = nav?.querySelector('[aria-current="page"]')
     if (!nav || !active) return
-    const viewport = nav.getBoundingClientRect()
-    const tab = active.getBoundingClientRect()
-    if (tab.left < viewport.left) nav.scrollLeft -= viewport.left - tab.left
-    else if (tab.right > viewport.right) nav.scrollLeft += tab.right - viewport.right
+    const revealActive = () => {
+      const viewport = nav.getBoundingClientRect()
+      const tab = active.getBoundingClientRect()
+      if (tab.left < viewport.left) nav.scrollLeft -= viewport.left - tab.left
+      else if (tab.right > viewport.right) nav.scrollLeft += tab.right - viewport.right
+    }
+    revealActive()
+    window.addEventListener('resize', revealActive)
+    return () => window.removeEventListener('resize', revealActive)
   }, [sidebar, selected, trip.sectionOrder, trip.customSections])
   const nav = <nav ref={navRef} className={sidebar ? 'nav-list' : 'sections'} aria-label={sidebar ? 'Điều hướng các mục' : 'Các mục trong chuyến đi'} tabIndex={sidebar ? undefined : 0}>
     {sectionList(trip).map(([id, icon, name]) => <button key={id} type="button"

@@ -90,6 +90,7 @@ export function parseWorkbook(workbook) {
   return result
 }
 export function replaceTripData(trip, imported, id = newId) {
+  if (trip.settlement) throw new Error('Không thể thay thế dữ liệu Excel khi chuyến đi đã có thông tin quyết toán; dữ liệu thành viên và đóng góp cần được giữ lại.')
   const count = Math.max(1, ...imported.activities.map(row => row.day))
   const days = Array.from({ length: count }, () => ({ id: id(), date: '', activities: [] }))
   for (const { day, date, ...activity } of imported.activities) {

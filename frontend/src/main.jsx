@@ -8,7 +8,6 @@ import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, tripRoute } fr
 import * as service from './service.js'
 import { loadTripList } from './tripListLoader.js'
 import TripCover from './TripCover.jsx'
-import ExcelImport from './ExcelImport.jsx'
 import Icon from './Icons.jsx'
 import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
 import './styles.css'
@@ -86,8 +85,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
   const select = setSection
   const add = () => modal.open('Thêm mục', <AddSection trip={trip} save={update} close={modal.close} selectSection={select} />)
   const manage = () => modal.open('Sắp xếp mục', <ManageSections trip={trip} save={update} close={modal.close} selectSection={select} />)
-  const importExcel = () => modal.open('Nhập dữ liệu từ Excel', <ExcelImport trip={trip} save={update} close={modal.close} />)
-  const mobileActions = tripNavigationActions({ role, busy, onImport: importExcel, onManageLinks: share, onDelete: removeTrip })
+  const mobileActions = tripNavigationActions({ role, busy, onManageLinks: share, onDelete: removeTrip })
   const editTitle = () => modal.open('Sửa tên chuyến đi', <EditorForm close={modal.close} onSave={data => {
     const title = data.get('title').trim()
     if (!title) throw new Error('Nhập tên chuyến đi.')
@@ -98,6 +96,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
   return <div className="app">
     <aside className="sidebar" aria-label="Điều hướng chuyến đi">
       <Brand onClick={home} />
+      <button type="button" className="button button-small sidebar-auth" onClick={authAction}>{user ? 'Đăng xuất' : 'Đăng nhập'}</button>
       <div className="nav-label">Chuyến đi của bạn</div>
       <nav className="nav-list" aria-label="Chuyến đi gần đây">
         <button className="nav-item active" type="button" onClick={() => select('itinerary')}><Icon name="pin" />{trip.title}</button>
@@ -119,7 +118,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
         <div className="breadcrumb">Chuyến đi của bạn / <strong>{trip.title}</strong></div>
         <div className="top-actions">
           <button type="button" className="button button-small open-other" onClick={home}>↗ Mở chuyến đi khác</button>
-          <button type="button" className="button button-small" onClick={authAction}>{user ? 'Đăng xuất' : 'Đăng nhập'}</button>
+          <button type="button" className="button button-small topbar-auth" onClick={authAction}>{user ? 'Đăng xuất' : 'Đăng nhập'}</button>
           <button type="button" className="button button-primary button-small" onClick={share}>↗ Chia sẻ chuyến đi</button>
         </div>
       </header>
@@ -129,7 +128,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
             {editable && <button type="button" className="edit-title" aria-label="Sửa tên chuyến đi" onClick={editTitle}><Icon name="edit" /></button>}
           </h1><SectionMore add={editable ? add : null} manage={manage} mobileActions={mobileActions} /></div>
           <div className="trip-meta">
-            <span>{days.length} ngày</span>
+            <span>{days.length} ngày có lịch trình</span>
             {!!dates.length && <><span className="meta-dot" /><span>{formatDate(dates[0])}{dates.at(-1) !== dates[0] ? ` – ${formatDate(dates.at(-1))}` : ''}</span></>}
             <span className="meta-dot" /><span id="trip-schedule">{trip.mode === 'hourly' ? 'Lịch theo giờ' : 'Lịch theo buổi'}</span>
             {!editable && <><span className="meta-dot" /><strong>Chỉ xem</strong></>}
@@ -142,9 +141,6 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
               {trip.people.slice(0, 4).map(person => <span key={person.id} className="avatar" title={person.name}>{Array.from(person.name)[0]}</span>)}
             </div>
           </div>}
-          {editable && <button type="button" className="button button-small trip-secondary-action" disabled={busy} onClick={importExcel}>Nhập Excel</button>}
-          {role === 'owner' && <button type="button" className="button button-small trip-secondary-action" onClick={share}>Quản lý liên kết</button>}
-          {role === 'owner' && <button type="button" className="button button-small trip-secondary-action" disabled={busy} onClick={removeTrip}>Xóa chuyến đi</button>}
         </div>
       </section>
       <SectionNav trip={trip} selected={visibleSection} select={select} add={editable ? add : null} manage={manage} />
@@ -162,7 +158,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
           <dl>
             <div><dt>Chuyến đi</dt><dd>{trip.title}</dd></div>
             <div><dt>Ngày đi</dt><dd>{dates.length ? formatDate(dates[0]) : 'Chưa đặt'}</dd></div>
-            <div><dt>Số ngày</dt><dd>{days.length} ngày</dd></div>
+            <div><dt>Ngày có lịch trình</dt><dd>{days.length} ngày</dd></div>
             <div><dt>Thành viên</dt><dd>{trip.people.length} người</dd></div>
           </dl>
         </aside>}
@@ -246,7 +242,7 @@ function App() {
     }
     const identity = JSON.stringify([route.id, route.key, user?.id, refresh])
     load(true)
-    const interval = window.setInterval(() => load(false), 5000)
+    const interval = window.setInterval(() => load(false), 30000)
     return () => { active = false; clearInterval(interval) }
   }, [route, user, refresh])
 

@@ -23,7 +23,7 @@ export function fundTotals(fund, expenses) {
   return { initial, contributions, spending, balance: initial + contributions - spending }
 }
 
-export default function Fund({ trip, editable, busy, save, modal }) {
+export default function Fund({ trip, editable, busy, save, modal, onCreateContribution }) {
   const fund = trip.fund
   function openAmount() {
     const initial = !fund
@@ -51,12 +51,12 @@ export default function Fund({ trip, editable, busy, save, modal }) {
   const totals = fund ? fundTotals(fund, trip.expenses || []) : null
   return <section className="fund-card" aria-labelledby="fund-title">
     <div className="fund-card-heading"><div><h3 id="fund-title">Quỹ chuyến đi</h3>{!fund && <p>Khởi tạo quỹ để theo dõi số dư sau các khoản chi.</p>}</div>
-      {editable && <button type="button" className="button button-small" disabled={busy} onClick={openAmount}>{fund ? '＋ Thêm tiền' : 'Tạo quỹ'}</button>}</div>
+      {editable && <button type="button" className="button button-small" disabled={busy} onClick={!fund && onCreateContribution ? onCreateContribution : openAmount}>{fund ? '＋ Thêm tiền' : 'Tạo quỹ'}</button>}</div>
     {totals && <div className="fund-values" aria-live="polite">
       <div><span>Quỹ ban đầu</span><div className="fund-initial-value"><strong>{formatMoney(totals.initial)}</strong>{editable && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label="Sửa quỹ ban đầu" onClick={() => editAmount(null)}><Icon name="edit" /></button>}</div></div>
       <div><span>Đã thêm</span><strong>{formatMoney(totals.contributions)}</strong></div>
       <div><span>Đã chi</span><strong>{formatMoney(totals.spending)}</strong></div>
-      <div><span>Số dư hiện tại</span><strong className={totals.balance < 0n ? 'fund-negative' : ''}>{formatMoney(totals.balance)}</strong></div>
+      <div className="fund-balance"><span>Số dư hiện tại</span><strong className={totals.balance < 0n ? 'fund-negative' : ''}>{formatMoney(totals.balance)}</strong></div>
     </div>}
     {fund?.contributions?.length > 0 && <div className="fund-contributions"><h4>Các khoản tiền đã thêm</h4><ul>{fund.contributions.map((item, index) => <li key={item.id}><span>{formatMoney(item.amount)} · {item.date ? formatDate(item.date) : 'Chưa có ngày'}</span> {editable && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label={`Sửa khoản thêm ${index + 1}`} onClick={() => editAmount(item)}><Icon name="edit" /></button>}</li>)}</ul></div>}
   </section>

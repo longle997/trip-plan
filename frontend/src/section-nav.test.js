@@ -23,16 +23,16 @@ test('mobile navigation exposes primary trip tabs and editor section actions in 
   } finally { await server.close() }
 })
 
-test('mobile trip actions respect owner and editor permissions and busy state', async () => {
+test('trip actions hide Excel import and respect owner and editor permissions', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { SectionMore, tripNavigationActions } = await server.ssrLoadModule('/src/SectionNav.jsx')
     const callbacks = { onImport() {}, onManageLinks() {}, onDelete() {} }
     const ownerActions = tripNavigationActions({ role: 'owner', busy: true, ...callbacks })
-    assert.deepEqual(ownerActions.map(action => action.label), ['Nhập Excel', 'Quản lý liên kết', 'Xóa chuyến đi'])
-    assert.deepEqual(ownerActions.map(action => action.disabled), [true, false, true])
+    assert.deepEqual(ownerActions.map(action => action.label), ['Quản lý liên kết', 'Xóa chuyến đi'])
+    assert.deepEqual(ownerActions.map(action => action.disabled), [false, true])
     const editorActions = tripNavigationActions({ role: 'editor', busy: false, ...callbacks })
-    assert.deepEqual(editorActions.map(action => action.label), ['Nhập Excel'])
+    assert.deepEqual(editorActions.map(action => action.label), [])
     assert.deepEqual(tripNavigationActions({ role: 'viewer', busy: false, ...callbacks }), [])
     const html = renderToStaticMarkup(React.createElement(SectionMore, { add() {}, manage() {}, mobileActions: ownerActions }))
     const menu = html.match(/<details class="section-more">[\s\S]*?<\/details>/)?.[0] || ''

@@ -65,6 +65,7 @@ test('mobile activity cards show custom fields without a notes disclosure', asyn
     assert.doesNotMatch(fields, /Ghi chú riêng|Đà Lạt|06:00/)
     assert.doesNotMatch(html, /<details class="mobile-card-details">/)
     assert.match(html, /class="notes-value">Ghi chú riêng/)
+    assert.match(html, /class="itinerary-mobile-note">Ghi chú riêng/)
     const menu = html.match(/<details class="activity-actions-more">[\s\S]*?<\/details>/)?.[0] || ''
     assert.match(menu, /Sửa hoạt động/)
     assert.match(menu, /Xóa hoạt động/)

@@ -12,7 +12,7 @@ test('integrated upload uses the configured API path for all three requests', as
   const originalFetch = globalThis.fetch
   const originalBitmap = globalThis.createImageBitmap
   const calls = []
-  const file = { name: 'photo.png', type: 'image/png', size: 20 }
+  const file = { name: 'photo.png', type: 'image/png', size: 4_500_000 }
   try {
     globalThis.createImageBitmap = async () => ({ close() {} })
     globalThis.fetch = async (url, options) => {
@@ -22,6 +22,7 @@ test('integrated upload uses the configured API path for all three requests', as
       return new Response(JSON.stringify({ id: 'asset-1' }), { status: 200 })
     }
     const { uploadImage } = await server.ssrLoadModule('/src/service.js')
+    await assert.rejects(uploadImage({ ...file, size: 4_500_001 }, { id: 'trip-1' }), /4,5 MB/)
     assert.deepEqual(await uploadImage(file, { id: 'trip-1' }), { id: 'asset-1' })
     assert.deepEqual(calls.map(call => [call.url, call.options.method]), [
       ['/api/trips/trip-1/uploads', 'POST'],

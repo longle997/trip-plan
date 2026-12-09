@@ -7,6 +7,7 @@ export const standardSectionIds = ['itinerary', 'people', 'expenses', 'hotel', '
 
 export function removeSection(trip, id) {
   if (id === 'itinerary') throw new Error('Lịch trình là mục chính của chuyến đi.')
+  if (trip.settlement && (id === 'people' || id === 'expenses')) throw new Error('Không thể xóa mục này khi chuyến đi có dữ liệu quyết toán. Hãy giữ lại lịch sử thành viên và chi phí.')
   const { [id]: removed, ...columns } = trip.columns
   const changes = {}
   if (id === 'hotel') {

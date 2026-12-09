@@ -915,6 +915,11 @@ td.day-cell {
   min-width: 930px;
 }
 
+.expense-table th {
+  white-space: normal;
+  line-height: 1.3;
+}
+
 .expense-table .row-actions-heading {
   width: 74px;
 }
@@ -1676,10 +1681,6 @@ td.day-cell {
 
   .desktop-table-hint {
     display: none;
-  }
-
-  .mobile-table-hint {
-    display: inline;
   }
 
   .work-footer {
@@ -2998,12 +2999,12 @@ details.column-actions {
   .itinerary-mobile-summary {
     display: grid;
     gap: 4px;
-    margin-top: 8px;
+    margin-top: 3px;
   }
 
   .itinerary-mobile-time {
     display: block;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
     color: var(--green-deep);
     font-weight: 700;
   }
@@ -3015,13 +3016,18 @@ details.column-actions {
   .itinerary-mobile-location .map-link {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 28px;
     padding-inline: 4px;
     vertical-align: middle;
   }
 
   .itinerary-table .mobile-card-main>.activity-note {
     display: none;
+  }
+
+  .itinerary-mobile-note {
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   .itinerary-mobile-fields {
@@ -3202,6 +3208,10 @@ details.column-actions {
     margin: 0;
   }
 
+  .mobile-card-table .itinerary-table tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .mobile-card-table tbody>tr:not(.mobile-card-row):not(.period-heading):not(.itinerary-day-heading):not(.expense-date-heading) {
     display: block;
     grid-column: 1 / -1;
@@ -3245,6 +3255,15 @@ details.column-actions {
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 14px;
   margin-top: 16px;
+}
+
+@media (min-width: 451px) and (max-width: 1024px) {
+  .fund-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 450px) {
+  .fund-values { grid-template-columns: minmax(0, 1fr); }
+  .fund-values > div { min-width: 0; }
 }
 
 .fund-values>div {
@@ -3480,4 +3499,71 @@ details.column-actions {
     margin-inline: -10px;
     padding-inline: 10px;
   }
+}
+
+/* Trip navigation and planning controls */
+.sidebar-auth { display: none; }
+@media (max-width: 1024px) {
+  .sidebar .new-trip, .topbar .top-actions .topbar-auth { display: none; }
+  .sidebar .brand-home { margin: 0; }
+  .sidebar .sidebar-auth { display: inline-flex; flex: 0 0 auto; margin: 0; }
+}
+.section-more { display: block; position: relative; flex: 0 0 auto; z-index: 10; }
+.section-more-menu, .menu-only .column-actions-menu {
+  position: absolute; right: 0; top: 100%; z-index: 10;
+  display: grid; min-width: 190px; padding: 5px;
+  border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--panel); box-shadow: 0 8px 22px #20342b24;
+}
+.section-more-menu .button, .menu-only .column-actions-menu .button {
+  min-height: 44px; justify-content: flex-start; border-color: transparent; text-align: left;
+}
+.menu-only .column-actions-desktop { display: none; }
+.menu-only details.column-actions { display: block; position: relative; }
+.menu-only .more-button { cursor: pointer; list-style: none; }
+.fund-values .fund-balance { padding: 10px 12px; border-radius: 9px; background: #e4efe4; }
+.fund-balance strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.participant-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px; }
+.participant-choices legend { color: var(--muted); font-size: 12px; }
+.settlement-panel { margin-top: 18px; padding: 18px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.settlement-panel h3 { color: var(--green-deep); font-size: 17px; }
+.settlement-panel p { color: var(--muted); }
+.settlement-deposits, .settlement-results ul { padding: 0; list-style: none; }
+.settlement-deposits li, .settlement-results li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.settlement-results { margin-top: 20px; }
+.expense-participants summary { cursor: pointer; color: var(--green-deep); }
+.expense-participants summary span { font-weight: 700; }
+.expense-participants > span { display: block; margin-top: 5px; overflow-wrap: anywhere; }
+.hotel-table .hotel-photo-item { flex-basis: 96px; }
+.hotel-table .hotel-photo, .hotel-table .hotel-photo img { width: 96px; }
+.hotel-table .hotel-photo img { height: 72px; }
+
+@media (min-width: 1025px) {
+  .sections-bar .section-nav { display: none; }
+}
+@media (max-width: 1024px) {
+  .sections-bar { display: block; }
+}
+
+.settlement-deposits li, .settlement-results li { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(220px, 2fr) auto; align-items: center; gap: 8px 20px; }
+.settlement-deposit-detail, .settlement-result-detail { color: var(--muted); font-variant-numeric: tabular-nums; }
+.settlement-actions { display: flex; gap: 8px; }
+.settlement-result-balance { text-align: right; }
+@media (max-width: 640px) {
+  .settlement-deposits li, .settlement-results li { grid-template-columns: 1fr auto; }
+  .settlement-deposit-detail, .settlement-result-detail { grid-column: 1 / -1; grid-row: 2; }
+  .settlement-result-balance { grid-column: 2; grid-row: 1; }
+}
+
+.settlement-actions-desktop { display: flex; gap: 8px; }
+.settlement-actions-mobile { display: none; position: relative; }
+@media (max-width: 640px) {
+  .settlement-actions-desktop { display: none; }
+  .settlement-actions-mobile { display: block; }
+  .settlement-actions-mobile summary { cursor: pointer; list-style: none; }
+  .settlement-actions-mobile summary::-webkit-details-marker { display: none; }
+  .settlement-results li { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .settlement-result-detail { display: flex; flex-direction: column; gap: 4px; }
+  .settlement-detail-separator { display: none; }
+  .settlement-result-balance { text-align: left; overflow-wrap: anywhere; }
 }
