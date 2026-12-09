@@ -24,7 +24,8 @@ from PIL import Image, UnidentifiedImageError
 
 from .store import Forbidden, TripNotFound, TripStore
 
-MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_BYTES = 4_500_000
+MAX_STORED_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
 UPLOAD_TICKET_SECONDS = 300
 IMAGE_FORMATS = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP', 'image/gif': 'GIF'}
@@ -199,7 +200,7 @@ class StorageService:
                     chunks, total = [], 0
                     for chunk in response.iter_bytes():
                         total += len(chunk)
-                        if total > MAX_IMAGE_BYTES or total > size: raise StorageUnavailable('Invalid stored image')
+                        if total > MAX_STORED_IMAGE_BYTES or total > size: raise StorageUnavailable('Invalid stored image')
                         chunks.append(chunk)
                     if total != size: raise StorageUnavailable('Invalid stored image')
                     return b''.join(chunks), mime

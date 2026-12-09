@@ -83,6 +83,59 @@ class PostgresRoundTripTests(unittest.TestCase):
         self.created = self.store.create_trip(self.owner, 'Đà Lạt', 'parts', '2026-12-30')
         self.trip_id = self.created['trip']['id']
 
+    def test_settlement_roundtrip_preserves_history_and_rejects_legacy_write(self):
+        trip = deepcopy(self.created['trip'])
+        person_id, expense_id, deposit_id = (str(uuid4()) for _ in range(3))
+        trip['people'] = [{'id': person_id, 'name': 'An', 'phone': '', 'values': {}}]
+        trip['expenses'] = [{'id': expense_id, 'name': 'Bữa ăn', 'amount': 60, 'payer': 'An', 'date': '', 'notes': '', 'values': {}}]
+        trip['fund'] = {'initial': 100, 'contributions': []}
+        trip['settlement'] = {'version': 1, 'people': [{'id': person_id, 'name': 'An'}],
+                              'expenses': {expense_id: {'mode': 'selected', 'participantIds': [person_id], 'payerId': person_id}},
+                              'deposits': [{'id': deposit_id, 'personId': person_id, 'amount': 100, 'kind': 'initial', 'date': ''}]}
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual(saved['settlement'], trip['settlement'])
+        erased = deepcopy(saved)
+        erased['settlement']['expenses'] = {}
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 2, erased)
+        replaced = deepcopy(saved)
+        replaced['people'] = [{'id': str(uuid4()), 'name': 'An', 'phone': '', 'values': {}}]
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 2, replaced)
+        legacy = deepcopy(saved)
+        legacy.pop('settlement')
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 2, legacy)
+        saved['people'] = []
+        historical = self.store.save_trip(self.trip_id, self.owner, 2, saved)['trip']
+        self.assertEqual(historical['settlement']['people'][0]['name'], 'An')
+        self.assertEqual(historical['settlement']['expenses'][expense_id]['participantIds'], [person_id])
+        self.assertEqual(self.store.get_trip(self.trip_id, self.owner)['trip']['settlement'], historical['settlement'])
+        added_id = str(uuid4())
+        historical['fund']['contributions'].append({'id': added_id, 'amount': 20, 'date': '2026-12-09'})
+        historical['settlement']['deposits'].append({'id': added_id, 'personId': person_id, 'amount': 20, 'kind': 'additional', 'date': '2026-12-09'})
+        saved_addition = self.store.save_trip(self.trip_id, self.owner, 3, historical)['trip']
+        self.assertEqual(saved_addition['settlement']['deposits'][-1]['amount'], 20)
+        invalid = deepcopy(saved_addition)
+        invalid['settlement']['deposits'][-1]['amount'] = 21
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 4, invalid)
+        self.assertEqual(self.store.get_trip(self.trip_id, self.owner)['trip']['settlement'], saved_addition['settlement'])
+
+    def test_legacy_import_cannot_clear_expenses_after_last_member_removed(self):
+        trip = deepcopy(self.created['trip'])
+        person_id, expense_id, deposit_id = (str(uuid4()) for _ in range(3))
+        trip['people'] = [{'id': person_id, 'name': 'An', 'phone': '', 'values': {}}]
+        trip['expenses'] = [{'id': expense_id, 'name': 'Meal', 'amount': 60, 'payer': 'An', 'date': '', 'notes': '', 'values': {}}]
+        trip['fund'] = {'initial': 100, 'contributions': []}
+        trip['settlement'] = {'version': 1, 'people': [{'id': person_id, 'name': 'An'}], 'expenses': {},
+                              'deposits': [{'id': deposit_id, 'personId': person_id, 'amount': 100, 'kind': 'initial', 'date': ''}]}
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        saved['people'] = []
+        archived = self.store.save_trip(self.trip_id, self.owner, 2, saved)['trip']
+        replacement = deepcopy(archived)
+        replacement['expenses'] = []
+        with self.assertRaises(ValueError): self.store.save_trip(self.trip_id, self.owner, 3, replacement)
+        current = self.store.get_trip(self.trip_id, self.owner)['trip']
+        self.assertEqual([entry['id'] for entry in current['expenses']], [expense_id])
+        self.assertEqual(current['revision'], 3)
+
     def test_transit_arrival_date_round_trip_and_legacy_client(self):
         trip = deepcopy(self.created['trip'])
         trip['transit'] = [{'id': str(uuid4()), 'name': 'Night bus', 'mode': 'Car', 'start': '22:00', 'arrival': '06:00', 'date': '2026-12-30', 'arrivalDate': '2026-12-31', 'pickup': 'Station', 'phone': '', 'values': {}}]

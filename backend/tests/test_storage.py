@@ -51,6 +51,11 @@ class StorageTests(unittest.TestCase):
         self.patch.start()
     def tearDown(self): self.patch.stop(); self.client.close()
     def issue(self): return self.service.initialize(TRIP,USER,'photo.png','image/png',len(self.db.image))
+
+    def test_upload_limit_matches_vercel_payload_limit(self):
+        self.service._metadata('photo.png', 'image/png', 4_500_000)
+        with self.assertRaises(InvalidUpload):
+            self.service._metadata('photo.png', 'image/png', 4_500_001)
     def test_ticket_upload_and_authenticated_proxy(self):
         result=self.issue(); asset=UUID(result['id']); ticket=result['headers']['X-Trip-Upload-Ticket']
         self.assertNotIn(ticket,result['url']); self.assertNotIn('secret-server-key',str(result))

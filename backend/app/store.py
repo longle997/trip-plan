@@ -11,6 +11,7 @@ from hashlib import sha256
 from hmac import compare_digest
 import secrets
 from uuid import UUID, uuid4
+from .settlement import validate_settlement, validate_fund_contributions, validate_member_replacement, validate_contribution_removals
 
 
 class TripNotFound(Exception):
@@ -169,6 +170,10 @@ class TripStore:
         if fund:
             additions = [{'id': str(aid), 'amount': amount, 'date': text_date(added_date)} for aid, amount, added_date in query('SELECT id,amount,contribution_date FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position')]
             trip['fund'] = {'initial': fund[0][0], 'contributions': additions}
+        if query("SELECT to_regclass('trip_plan.trip_settlement') IS NOT NULL", ())[0][0]:
+            settlement = query('SELECT content FROM trip_plan.trip_settlement WHERE trip_id=%s')
+            if settlement:
+                trip['settlement'] = settlement[0][0]
         if role != 'viewer':
             trip['ownerId'] = str(row[0])
             emails = query('SELECT u.email FROM trip_plan.trip_editors e JOIN auth.users u ON u.id=e.user_id WHERE e.trip_id=%s AND u.email IS NOT NULL ORDER BY u.email')
@@ -355,6 +360,26 @@ class TripStore:
                 existing_votes = {str(voter): str(hotel) for voter, hotel in cur.fetchall()}
                 cur.execute('SELECT initial_amount FROM trip_plan.funds WHERE trip_id=%s', (trip_id,))
                 current_fund = cur.fetchone()
+                cur.execute("SELECT to_regclass('trip_plan.trip_settlement') IS NOT NULL")
+                settlement_available = cur.fetchone()[0]
+                if settlement_available:
+                    cur.execute('SELECT content FROM trip_plan.trip_settlement WHERE trip_id=%s', (trip_id,))
+                    previous_settlement = cur.fetchone()
+                else:
+                    previous_settlement = None
+                    if content.get('settlement') is not None:
+                        raise ValueError('Settlement storage is not available; database migration is required')
+                if previous_settlement:
+                    cur.execute('SELECT id FROM trip_plan.people WHERE trip_id=%s', (trip_id,))
+                    old_people = [str(item[0]) for item in cur.fetchall()]
+                    cur.execute('SELECT id FROM trip_plan.expenses WHERE trip_id=%s', (trip_id,))
+                    old_expenses = [str(item[0]) for item in cur.fetchall()]
+                    validate_member_replacement(previous_settlement[0], old_people,
+                                                [str(item.get('id')) for item in content['people'] if isinstance(item, dict)], old_expenses,
+                                                [str(item.get('id')) for item in content['expenses'] if isinstance(item, dict)])
+                settlement = validate_settlement(content.get('settlement'), previous_settlement[0] if previous_settlement else None,
+                                                 [item.get('id') for item in content['expenses'] if isinstance(item, dict)],
+                                                 [item.get('id') for item in content['people'] if isinstance(item, dict)])
                 cur.execute('SELECT id,amount,contribution_date FROM trip_plan.fund_additions WHERE trip_id=%s ORDER BY position', (trip_id,))
                 old_additions = [(str(aid), amount, added_date) for aid, amount, added_date in cur.fetchall()]
                 fund = content.get('fund')
@@ -366,10 +391,14 @@ class TripStore:
                     initial = money(fund.get('initial'), True)
                     old_dates = {aid: added_date for aid, _, added_date in old_additions}
                     additions = [(record_id(item.get('id')), money(item.get('amount')), optional_date(item['date']) if 'date' in item else old_dates.get(record_id(item.get('id')))) for item in fund['contributions'] if isinstance(item, dict)]
-                    if len(additions) != len(fund['contributions']) or [item[0] for item in additions[:len(old_additions)]] != [item[0] for item in old_additions]:
+                    if len(additions) != len(fund['contributions']):
                         raise ValueError('Existing fund additions cannot be removed or reordered')
                 else:
                     additions = []
+                validate_contribution_removals(previous_settlement[0] if previous_settlement else None, settlement,
+                                               current_fund[0] if current_fund else 0, initial if fund is not None else 0,
+                                               old_additions, additions)
+                validate_fund_contributions(settlement, initial if fund is not None else 0, additions)
                 referenced_assets = set()
                 def image(value):
                     value = image_id(value)
@@ -462,10 +491,17 @@ class TripStore:
                     cur.execute('INSERT INTO trip_plan.funds(trip_id,initial_amount) VALUES (%s,%s)', (trip_id,initial))
                 elif fund is not None:
                     cur.execute('UPDATE trip_plan.funds SET initial_amount=%s WHERE trip_id=%s', (initial, trip_id))
-                for aid, amount, added_date in additions[:len(old_additions)]:
-                    cur.execute('UPDATE trip_plan.fund_additions SET amount=%s,contribution_date=%s WHERE trip_id=%s AND id=%s', (amount, added_date, trip_id, aid))
-                for pos,(aid,amount,added_date) in enumerate(additions[len(old_additions):],start=len(old_additions)):
-                    cur.execute('INSERT INTO trip_plan.fund_additions(id,trip_id,position,amount,contribution_date) VALUES (%s,%s,%s,%s,%s)', (aid,trip_id,pos,amount,added_date))
+                old_ids = {item[0] for item in old_additions}
+                new_ids = {item[0] for item in additions}
+                for aid in old_ids - new_ids:
+                    cur.execute('DELETE FROM trip_plan.fund_additions WHERE trip_id=%s AND id=%s', (trip_id, aid))
+                for pos, (aid, amount, added_date) in enumerate(additions):
+                    if aid in old_ids:
+                        cur.execute('UPDATE trip_plan.fund_additions SET position=%s,amount=%s,contribution_date=%s WHERE trip_id=%s AND id=%s', (pos, amount, added_date, trip_id, aid))
+                    else:
+                        cur.execute('INSERT INTO trip_plan.fund_additions(id,trip_id,position,amount,contribution_date) VALUES (%s,%s,%s,%s,%s)', (aid,trip_id,pos,amount,added_date))
+                if settlement is not None:
+                    cur.execute('INSERT INTO trip_plan.trip_settlement(trip_id,content) VALUES (%s,%s::jsonb) ON CONFLICT (trip_id) DO UPDATE SET content=excluded.content', (trip_id,json.dumps(settlement,ensure_ascii=False)))
                 for aid in old_assets - referenced_assets:
                     cur.execute('DELETE FROM trip_plan.assets WHERE trip_id=%s AND id=%s', (trip_id,aid))
                 return self._snapshot(cur, trip_id, (row[0],title.strip(),mode,next_revision),role,user_id)
