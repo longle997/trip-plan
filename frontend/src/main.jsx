@@ -7,7 +7,6 @@ import { Dialog, EditorForm, Field } from './ui.jsx'
 import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, tripRoute } from './model.js'
 import * as service from './service.js'
 import { loadTripList } from './tripListLoader.js'
-import TripCover from './TripCover.jsx'
 import Icon from './Icons.jsx'
 import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
 import './styles.css'
@@ -97,6 +96,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
     <aside className="sidebar" aria-label="Điều hướng chuyến đi">
       <Brand onClick={home} />
       <button type="button" className="button button-small sidebar-auth" onClick={authAction}>{user ? 'Đăng xuất' : 'Đăng nhập'}</button>
+      <button type="button" className="button button-primary button-small sidebar-share" onClick={share}>Chia sẻ</button>
       <div className="nav-label">Chuyến đi của bạn</div>
       <nav className="nav-list" aria-label="Chuyến đi gần đây">
         <button className="nav-item active" type="button" onClick={() => select('itinerary')}><Icon name="pin" />{trip.title}</button>
@@ -116,6 +116,8 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
       <div className="trip-hero">
       <header className="topbar">
         <div className="breadcrumb">Chuyến đi của bạn / <strong>{trip.title}</strong></div>
+        <button type="button" className="button button-small mobile-trip-switch" onClick={home}>Đổi chuyến đi</button>
+        {!editable && <span className="mobile-readonly">Chỉ xem</span>}
         <div className="top-actions">
           <button type="button" className="button button-small open-other" onClick={home}>↗ Mở chuyến đi khác</button>
           <button type="button" className="button button-small topbar-auth" onClick={authAction}>{user ? 'Đăng xuất' : 'Đăng nhập'}</button>
@@ -128,9 +130,8 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
             {editable && <button type="button" className="edit-title" aria-label="Sửa tên chuyến đi" onClick={editTitle}><Icon name="edit" /></button>}
           </h1><SectionMore add={editable ? add : null} manage={manage} mobileActions={mobileActions} /></div>
           <div className="trip-meta">
-            <span>{days.length} ngày có lịch trình</span>
-            {!!dates.length && <><span className="meta-dot" /><span>{formatDate(dates[0])}{dates.at(-1) !== dates[0] ? ` – ${formatDate(dates.at(-1))}` : ''}</span></>}
-            <span className="meta-dot" /><span id="trip-schedule">{trip.mode === 'hourly' ? 'Lịch theo giờ' : 'Lịch theo buổi'}</span>
+            <span>{dates.length ? `${formatDate(dates[0])}${dates.at(-1) !== dates[0] ? ` – ${formatDate(dates.at(-1))}` : ''}` : 'Chưa đặt ngày'}</span>
+            <span className="meta-dot" /><span>{trip.people.length} thành viên</span>
             {!editable && <><span className="meta-dot" /><strong>Chỉ xem</strong></>}
           </div>
         </div>
@@ -146,22 +147,12 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
       <SectionNav trip={trip} selected={visibleSection} select={select} add={editable ? add : null} manage={manage} />
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className={`workspace-layout${visibleSection === 'itinerary' ? ' has-trip-summary' : ''}`}>
+      <div className="workspace-layout">
         <section id="section-content" className="work-area" aria-label="Nội dung chuyến đi">
           {visibleSection === 'itinerary'
             ? <Itinerary trip={trip} sectionId={visibleSection} editable={editable} busy={busy} save={update} modal={modal} />
             : <Sections trip={trip} sectionId={visibleSection} editable={editable} user={user} busy={busy} save={update} modal={modal} />}
         </section>
-        {visibleSection === 'itinerary' && <aside className="trip-summary" aria-labelledby="trip-summary-title">
-          <TripCover trip={trip} editable={editable} busy={busy} modal={modal} update={update} />
-          <h2 id="trip-summary-title">Thông tin chuyến đi</h2>
-          <dl>
-            <div><dt>Chuyến đi</dt><dd>{trip.title}</dd></div>
-            <div><dt>Ngày đi</dt><dd>{dates.length ? formatDate(dates[0]) : 'Chưa đặt'}</dd></div>
-            <div><dt>Ngày có lịch trình</dt><dd>{days.length} ngày</dd></div>
-            <div><dt>Thành viên</dt><dd>{trip.people.length} người</dd></div>
-          </dl>
-        </aside>}
       </div>
     </main>
   </div>

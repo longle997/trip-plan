@@ -164,7 +164,7 @@ export function ColumnControls({ columns, editable, busy, modal, onChange, mobil
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary className="button button-small more-button" aria-label={menuLabel} title={menuLabel}>⋯</summary>
+      <summary className="button button-small more-button" aria-label={menuLabel} title={menuLabel}><Icon name="caretSquare" /></summary>
       <div className="column-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>

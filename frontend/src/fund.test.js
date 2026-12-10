@@ -74,7 +74,8 @@ test('editors can correct the initial fund and an individual top-up', async () =
     assert.equal(trip.fund.initial, 200)
     assert.equal(options.strictRevision, true)
     controls = buttons(Fund({ trip, editable: true, busy: false, save, modal }))
-    controls.find(button => button.props['aria-label'] === 'Sửa khoản thêm 1').props.onClick()
+    controls.find(button => button.props['aria-label'] === 'Sửa khoản tiền đã thêm').props.onClick()
+    buttons(dialog).find(button => button.props['aria-label'] === 'Sửa khoản thêm 1').props.onClick()
     assert.throws(() => dialog.props.onSave({ get: () => '0' }), /dương/i)
     await dialog.props.onSave({ get: key => key === 'date' ? '2026-12-07' : '75' })
     assert.deepEqual(trip.fund.contributions, [{ id: 'a', amount: 75, date: '2026-12-07' }, { id: 'b', amount: 70 }])
@@ -92,7 +93,7 @@ test('expense actions have distinct menu labels and initial amount shares its ed
     assert.match(html, /class="fund-initial-value"[\s\S]*?100\.000[\s\S]*?aria-label="Sửa quỹ ban đầu"/)
     assert.match(html, /aria-label="Tùy chọn bảng chi phí"/)
     assert.doesNotMatch(html, /Khoản 1:/)
-    assert.match(html, /08\/12\/2026/)
+    assert.doesNotMatch(html, /Các khoản tiền đã thêm|08\/12\/2026/)
     const tripMenu = renderToStaticMarkup(React.createElement(SectionMore, { add() {}, manage() {} }))
     assert.match(tripMenu, /aria-label="Tùy chọn chuyến đi"/)
   } finally { await server.close() }

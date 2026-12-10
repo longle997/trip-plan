@@ -304,7 +304,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                       event.currentTarget.querySelector('summary')?.focus()
                     }
                   }}>
-                    <summary className="button more-button" aria-label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động">⋯</summary>
+                    <summary className="button more-button" aria-label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động"><Icon name="caretSquare" /></summary>
                     <div className="activity-actions-menu" onClick={event => {
                       if (event.target.closest('button')) event.currentTarget.parentElement.open = false
                     }}>

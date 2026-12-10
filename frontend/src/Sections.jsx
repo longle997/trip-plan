@@ -17,7 +17,7 @@ const sectionFields = {
   people: {
     title: 'Thành viên chuyến đi',
     description: 'Danh sách tên và số điện thoại của nhóm.',
-    addLabel: 'Thêm người',
+    addLabel: 'Thêm thành viên',
     editLabel: 'Sửa thông tin thành viên',
     fields: [nameField, contactField],
   },
@@ -157,7 +157,7 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary className="button more-button" aria-label={`Tùy chọn ${name}`} title={`Tùy chọn ${name}`}>⋯</summary>
+      <summary className="button more-button" aria-label={`Tùy chọn ${name}`} title={`Tùy chọn ${name}`}><Icon name="caretSquare" /></summary>
       <div className="activity-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>
@@ -182,7 +182,7 @@ function ParticipantSummary({ names }) {
   return <details className="expense-participants"><summary>{names.slice(0, 2).join(', ')} <span>+{names.length - 2}</span></summary><span>{names.slice(2).join(', ')}</span></details>
 }
 
-export function TableSection({ trip, sectionId, editable, busy, save, modal, expenseView = 'expenses', setExpenseView }) {
+export function TableSection({ trip, sectionId, editable, busy, save, modal, expenseView = 'expenses', setExpenseView, sectionTabs }) {
   const custom = trip.customSections?.find(section => section.id === sectionId)
   const definition = sectionFields[sectionId] ?? {
     title: custom?.name, description: 'Bảng tùy chỉnh để nhóm lưu những điều cần nhớ.',
@@ -313,13 +313,14 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
     if (field.name === 'start') return <><time>{value}</time>{row.date && <span className="activity-note">{formatDate(row.date)}</span>}</>
     if (field.name === 'arrival') return <>{value || '—'}{row.arrivalDate && <span className="activity-note">{formatDate(row.arrivalDate)}</span>}</>
     if (field.name === 'mode') return <strong className="activity-name">{transitModes[value]}</strong>
-    if (field.name === 'name') return <strong className="activity-name">{value}</strong>
+    if (field.name === 'name') return <>{sectionId === 'people' && value && <span className="member-initial" aria-hidden="true">{Array.from(value)[0].toLocaleUpperCase()}</span>}<strong className="activity-name">{value || (sectionId === 'transit' ? 'Chưa đặt tên' : '')}</strong></>
     if (field.name === 'amount') return formatMoney(value)
     return value || '—'
   }
 
   return <>
     <SectionHeading title={title} description={description} editable={editable && (!expenses || expenseView === 'expenses')} busy={busy} addLabel={addLabel} onAdd={() => openRow()} expense={expenses} />
+    {sectionTabs}
     {expenses && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
     {expenses && setExpenseView && <div className="transit-subtabs" aria-label="Thông tin chi phí">
       <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
@@ -480,13 +481,11 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
 
 function TransitSection(props) {
   const [view, setView] = useState('transit')
-  return <>
-    <div className="transit-subtabs" aria-label="Loại thông tin di chuyển">
+  const tabs = <div className="transit-subtabs" aria-label="Loại thông tin di chuyển">
       <button type="button" className={`button button-small${view === 'transit' ? ' button-primary' : ''}`} aria-pressed={view === 'transit'} onClick={() => setView('transit')}>Phương tiện</button>
       <button type="button" className={`button button-small${view === 'rentalVehicles' ? ' button-primary' : ''}`} aria-pressed={view === 'rentalVehicles'} onClick={() => setView('rentalVehicles')}>Xe thuê</button>
     </div>
-    <TableSection {...props} sectionId={view} />
-  </>
+  return <TableSection {...props} sectionId={view} sectionTabs={tabs} />
 }
 
 function ExpenseSection(props) {
