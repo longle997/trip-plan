@@ -37,8 +37,8 @@ test('other trip sections offer a mobile row action menu only to editors', async
       assert.doesNotMatch(viewer, /class="activity-actions-more"/)
       const busy = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: true, busy: true }))
       const menu = busy.match(/<div class="activity-actions-menu">[\s\S]*?<\/div>/)?.[0] || ''
-      assert.match(menu, /disabled=""[^>]*>Sửa/)
-      assert.match(menu, /disabled=""[^>]*>Xóa/)
+      assert.match(menu, /disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Sửa/)
+      assert.match(menu, /disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Xóa/)
     }
   } finally { await server.close() }
 })

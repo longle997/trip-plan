@@ -61,7 +61,7 @@ test('rental table saves the requested fields and supports removal', async () =>
     const actions = find(tree(), item => item.type?.name === 'SectionRowActions')
     const renderedActions = actions.type(actions.props)
     const remove = find(renderedActions, item => item.type?.name === 'RemoveButton')
-    const mobileRemove = find(renderedActions, item => item.type === 'button' && item.props.children === 'Xóa')
+    const mobileRemove = find(renderedActions, item => item.type === 'button' && React.Children.toArray(item.props.children).includes('Xóa'))
     assert.equal(mobileRemove.props.onClick, remove.props.onClick)
     mobileRemove.props.onClick()
     await dialog.props.onSave()

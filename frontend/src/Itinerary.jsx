@@ -232,7 +232,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             <td className="empty-table-message" colSpan={visibleColumnCount}>
               {editable ? (
                 <button className="button button-small button-quiet" type="button" disabled={busy} onClick={() => editActivity(day)}>
-                  ＋ Thêm hoạt động
+                  <Icon name="add" /> Thêm hoạt động
                 </button>
               ) : 'Chưa có hoạt động'}
             </td>
@@ -267,7 +267,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                 ) : <span className="activity-name">{activity.name}</span>}
                 {activity.detail && <span className="activity-note">{activity.detail}</span>}
                 <div className="itinerary-mobile-summary">
-                  <div className="itinerary-mobile-location">{activity.location || 'Chưa có địa điểm'}{locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Bản đồ</a>}</div>
+                  <div className="itinerary-mobile-location">
+                    <Icon name="pin" />
+                    <span className="itinerary-location-content">
+                      <span>{activity.location || 'Chưa có địa điểm'}</span>
+                      {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}>Xem bản đồ</a>}
+                    </span>
+                  </div>
                   {activity.note && <div className="itinerary-mobile-note">{activity.note}</div>}
                 </div>
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
@@ -308,8 +314,8 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                     <div className="activity-actions-menu" onClick={event => {
                       if (event.target.closest('button')) event.currentTarget.parentElement.open = false
                     }}>
-                      <button className="button button-small" type="button" disabled={busy} onClick={() => editActivity(day, activity)}>Sửa hoạt động</button>
-                      <button className="button button-small" type="button" disabled={busy} onClick={() => deleteActivity(day, activity)}>Xóa hoạt động</button>
+                      <button className="button button-small" type="button" disabled={busy} onClick={() => editActivity(day, activity)}><Icon name="edit" />Sửa hoạt động</button>
+                      <button className="button button-small" type="button" disabled={busy} onClick={() => deleteActivity(day, activity)}><Icon name="delete" />Xóa hoạt động</button>
                     </div>
                   </details>
                 </td>
@@ -332,11 +338,11 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
         {editable && (
           <div className="heading-actions">
             <button className="button button-small" type="button" disabled={busy} onClick={addDay}>
-              <span aria-hidden="true">＋</span> Thêm ngày
+              <Icon name="add" /> Thêm ngày
             </button>
             <button className="button button-small day-settings-button" type="button" disabled={busy || !days.length} onClick={openDaySettings}>Cài đặt ngày</button>
             <button className="button button-primary button-small" type="button" disabled={busy} onClick={() => editActivity(days[effectiveIndex < 0 ? 0 : effectiveIndex])}>
-              <span aria-hidden="true">＋</span>Thêm hoạt động
+              <Icon name="add" />Thêm hoạt động
             </button>
           </div>
         )}

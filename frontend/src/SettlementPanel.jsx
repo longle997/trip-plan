@@ -3,12 +3,21 @@ import { useState } from 'react'
 import { EditorForm, Field } from './ui.jsx'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { calculateSettlement, prepareSettlement } from './settlement.js'
-import { formatMoney, newId } from './model.js'
+import { formatDate, formatMoney, newId } from './model.js'
 
 export default function SettlementPanel({ trip, editable, busy, save, modal }) {
   const [showResult, setShowResult] = useState(false)
   const data = prepareSettlement(trip)
   const result = calculateSettlement({ ...trip, settlement: data })
+  const depositGroups = data.deposits.reduce((groups, deposit) => {
+    let group = groups.find(item => item.personId === deposit.personId)
+    if (!group) {
+      group = { personId: deposit.personId, deposits: [] }
+      groups.push(group)
+    }
+    group.deposits.push(deposit)
+    return groups
+  }, [])
   function addDeposit(existing = null) {
     const availablePeople = [...trip.people, ...data.people.filter(person => person.id === existing?.personId && !trip.people.some(current => current.id === person.id))]
     modal.open(existing ? 'Sửa đóng góp' : 'Thêm đóng góp', <EditorForm close={modal.close} submitLabel={existing ? 'Lưu' : 'Thêm đóng góp'} onSave={async form => {
@@ -46,13 +55,22 @@ export default function SettlementPanel({ trip, editable, busy, save, modal }) {
     }} />, `Xóa đóng góp ${formatMoney(deposit.amount)} của ${name}?`)
   }
   return <section className="settlement-panel" aria-label="Đóng góp và quyết toán">
-    <div className="fund-card-heading"><h3>Đóng góp của thành viên</h3>{editable && <button type="button" className="button button-small" disabled={busy || !trip.people.length} onClick={() => addDeposit()}>＋ Thêm đóng góp</button>}</div>
+    <div className="fund-card-heading"><h3>Đóng góp của thành viên</h3>{editable && <button type="button" className="button button-small" disabled={busy || !trip.people.length} onClick={() => addDeposit()}><Icon name="add" />Thêm đóng góp</button>}</div>
     {!trip.people.length && <p>Thêm thành viên trước khi ghi đóng góp.</p>}
-    {data.deposits.length ? <ul className="settlement-deposits">{data.deposits.map(deposit => <li key={deposit.id}><strong>{data.people.find(person => person.id === deposit.personId)?.name || 'Không rõ thành viên'}</strong><span className="settlement-deposit-detail"><span className="settlement-chip">{formatMoney(deposit.amount)}</span><span className="settlement-chip">{deposit.kind === 'initial' ? 'Ban đầu' : 'Thêm'}</span>{deposit.date && <span className="settlement-chip">{deposit.date}</span>}</span>{editable && <div className="settlement-actions"><div className="settlement-actions-desktop"><button type="button" className="button button-small" disabled={busy} onClick={() => addDeposit(deposit)} aria-label={`Sửa đóng góp của ${data.people.find(person => person.id === deposit.personId)?.name || 'thành viên'}`}>Sửa</button><button type="button" className="button button-small" disabled={busy} onClick={() => removeDeposit(deposit)} aria-label={`Xóa đóng góp của ${data.people.find(person => person.id === deposit.personId)?.name || 'thành viên'}`}>Xóa</button></div><details className="settlement-actions-mobile" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}><summary className="button button-small more-button" aria-label={`Tùy chọn đóng góp của ${data.people.find(person => person.id === deposit.personId)?.name || 'thành viên'}`}><Icon name="caretSquare" /></summary><div className="section-more-menu" onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false }}><button type="button" className="button button-small" disabled={busy} onClick={() => addDeposit(deposit)} aria-label={`Sửa đóng góp của ${data.people.find(person => person.id === deposit.personId)?.name || 'thành viên'}`}>Sửa</button><button type="button" className="button button-small" disabled={busy} onClick={() => removeDeposit(deposit)} aria-label={`Xóa đóng góp của ${data.people.find(person => person.id === deposit.personId)?.name || 'thành viên'}`}>Xóa</button></div></details></div>}</li>)}</ul> : <p>Chưa có đóng góp theo thành viên.</p>}
+    {depositGroups.length ? <div className="settlement-member-groups">{depositGroups.map(group => {
+      const name = data.people.find(person => person.id === group.personId)?.name || 'Không rõ thành viên'
+      return <section className="settlement-member-group" key={group.personId} aria-label={`Đóng góp của ${name}`}>
+        <h4 className="settlement-member-title">{name}</h4>
+        <ul className="settlement-deposits">{group.deposits.map(deposit => <li key={deposit.id}>
+          <div className="settlement-deposit-detail"><strong className="settlement-deposit-amount">{formatMoney(deposit.amount)}</strong><span>{deposit.kind === 'initial' ? 'Ban đầu' : 'Thêm'}</span>{deposit.date && <time dateTime={deposit.date}>{formatDate(deposit.date)}</time>}</div>
+          {editable && <div className="settlement-actions"><div className="settlement-actions-desktop"><button type="button" className="button button-small" disabled={busy} onClick={() => addDeposit(deposit)} aria-label={`Sửa đóng góp của ${name}`}><Icon name="edit" /></button><button type="button" className="button button-small" disabled={busy} onClick={() => removeDeposit(deposit)} aria-label={`Xóa đóng góp của ${name}`}><Icon name="delete" /></button></div><details className="settlement-actions-mobile" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}><summary className="button button-small more-button" aria-label={`Tùy chọn đóng góp của ${name}`}><Icon name="caretSquare" /></summary><div className="section-more-menu" onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false }}><button type="button" className="button button-small" disabled={busy} onClick={() => addDeposit(deposit)} aria-label={`Sửa đóng góp của ${name}`}><Icon name="edit" />Sửa</button><button type="button" className="button button-small" disabled={busy} onClick={() => removeDeposit(deposit)} aria-label={`Xóa đóng góp của ${name}`}><Icon name="delete" />Xóa</button></div></details></div>}
+        </li>)}</ul>
+      </section>
+    })}</div> : <p>Chưa có đóng góp theo thành viên.</p>}
     <button type="button" className="button button-primary" onClick={() => setShowResult(true)}>Chia tiền cuối chuyến</button>
     {showResult && <div className="settlement-results" aria-live="polite"><h3>Kết quả quyết toán</h3>
       {result.issues.length ? <p role="alert">Chưa thể quyết toán đầy đủ. Kiểm tra khoản chi thiếu người tham gia, thành viên đã mất hoặc số tiền quỹ chưa xác định người đóng góp.</p>
-        : <ul>{result.rows.map(row => <li key={row.id}><strong>{row.name}</strong><span className="settlement-result-detail"><span className="settlement-chip">Đã góp {formatMoney(row.contributed)}</span><span className="settlement-chip">Phần chi {formatMoney(row.spent)}</span></span><strong className="settlement-result-balance settlement-chip">{row.balance > 0n ? `Chủ quỹ trả lại ${formatMoney(row.balance)}` : row.balance < 0n ? `Còn phải góp ${formatMoney(-row.balance)}` : 'Cân bằng'}</strong></li>)}</ul>}
+        : <ul>{result.rows.map(row => <li key={row.id}><strong className="settlement-result-name">{row.name}</strong><div className="settlement-result-detail"><span>Đã góp <strong>{formatMoney(row.contributed)}</strong></span><span>Phần chi <strong>{formatMoney(row.spent)}</strong></span></div><div className="settlement-result-balance"><span>{row.balance > 0n ? 'Chủ quỹ trả lại' : row.balance < 0n ? 'Còn phải góp' : 'Cân bằng'}</span>{row.balance !== 0n && <strong>{formatMoney(row.balance < 0n ? -row.balance : row.balance)}</strong>}</div></li>)}</ul>}
     </div>}
   </section>
 }

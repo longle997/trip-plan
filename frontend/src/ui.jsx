@@ -13,6 +13,7 @@ export function EditorForm({ onSave, children, submitLabel = 'Lưu', close, onCa
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const setDialogBusy = useContext(DialogBusy)
+  const actionIcon = submitIcon || (/^(Thêm|Tạo)\b/u.test(submitLabel) ? 'add' : /^Xóa\b/u.test(submitLabel) ? 'delete' : undefined)
   async function submit(event) {
     event.preventDefault()
     if (saving) return
@@ -35,7 +36,7 @@ export function EditorForm({ onSave, children, submitLabel = 'Lưu', close, onCa
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="modal-actions">
       {(close || onCancel) && <button type="button" className="button" onClick={onCancel || close} disabled={saving}>{cancelIcon && <Icon name={cancelIcon} />}Hủy</button>}
-      <button type="submit" className="button button-primary" disabled={saving}>{submitIcon && <Icon name={submitIcon} />}{saving ? 'Đang xử lý…' : submitLabel}</button>
+      <button type="submit" className="button button-primary" disabled={saving}>{actionIcon && <Icon name={actionIcon} />}{saving ? 'Đang xử lý…' : submitLabel}</button>
     </div>
   </form>
 }
@@ -146,12 +147,12 @@ export function ColumnControls({ columns, editable, busy, modal, onChange, mobil
   const edit = initialId => modal.open(initialId ? 'Chỉnh sửa cột' : 'Thêm cột',
     <ColumnForm columns={columns} initialId={initialId} onChange={onChange} close={modal.close} />)
   const buttons = <>
-    <button className="button button-small" type="button" disabled={busy} onClick={() => edit()}>＋ Thêm cột</button>
-    {columns.length > 0 && <button className="button button-small" type="button" disabled={busy} onClick={() => edit(columns[0].id)}>Sửa cột</button>}
-    <button className="button button-small" type="button" disabled={busy} onClick={() => {
+    <button className="button button-small" type="button" disabled={busy} onClick={() => edit()}><Icon name="add" /> Thêm cột</button>
+    {columns.length > 0 && <button className="button button-small column-icon-action" type="button" disabled={busy} aria-label="Sửa cột" title="Sửa cột" onClick={() => edit(columns[0].id)}><Icon name="edit" /><span>Sửa cột</span></button>}
+    <button className="button button-small column-icon-action column-delete-action" type="button" disabled={busy} aria-label="Xóa cột" title="Xóa cột" onClick={() => {
       if (columns.length) removeColumnDialog({ columns, modal, onChange })
       else modal.open('Xóa cột', null, 'Mục này chưa có cột tùy chỉnh.')
-    }}>Xóa cột</button>
+    }}><Icon name="delete" /><span>Xóa cột</span></button>
   </>
   return <div className={`column-actions-wrap${menuOnly ? ' menu-only' : ''}`}>
     <div className="column-actions-desktop">{buttons}</div>

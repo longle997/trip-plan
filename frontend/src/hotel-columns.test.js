@@ -55,7 +55,7 @@ test('hotel column changes and form values persist, and removal clears values', 
     assert.equal(trip.hotels[0].values.price, '100')
     const control = controls()
     const rendered = control.type(control.props)
-    const remove = findElement(rendered, node => node.type === 'button' && node.props.children === 'Xóa cột')
+    const remove = findElement(rendered, node => node.type === 'button' && node.props['aria-label'] === 'Xóa cột')
     remove.props.onClick()
     await dialog.props.onSave({ get: () => 'price' })
     assert.deepEqual(trip.columns.hotel, [])

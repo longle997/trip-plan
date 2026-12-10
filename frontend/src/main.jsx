@@ -38,7 +38,7 @@ function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, 
           <div className="eyebrow">Dành thời gian cho những điều thú vị</div>
           <h1 className="home-title">Chuyến đi vui bắt đầu từ kế hoạch chung.</h1>
           <p>Lưu lịch trình, thông tin và ý tưởng ở một nơi. Gửi liên kết để cả nhóm cùng lên kế hoạch.</p>
-          <button className="button button-primary" type="button" onClick={openCreate}>Tạo chuyến đi <span aria-hidden="true">→</span></button>
+          <button className="button button-primary" type="button" onClick={openCreate}><Icon name="add" />Tạo chuyến đi</button>
           {service.demo && <button className="button home-sample" type="button" onClick={openSample} disabled={busy}>Mở chuyến đi mẫu</button>}
           <div className="home-proof"><span>↗ Chia sẻ qua liên kết chỉ xem</span></div>
           {service.demo && <p className="field-help">Bản thử lưu dữ liệu trên trình duyệt này.</p>}
@@ -50,7 +50,7 @@ function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, 
           <button type="submit" className="button button-primary home-wide">Mở chuyến đi <span aria-hidden="true">→</span></button>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="home-or">hoặc bắt đầu mới</div>
-          <button type="button" className="button home-wide" onClick={openCreate}>Tạo chuyến đi mới</button>
+          <button type="button" className="button home-wide" onClick={openCreate}><Icon name="add" />Tạo chuyến đi mới</button>
         </form>
         <div className="home-art" aria-hidden="true">
           <div className="paper-note">
@@ -107,7 +107,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
       <div className="nav-label">Chuyến đi này</div>
       <SectionNav sidebar trip={trip} selected={visibleSection} select={select} />
       <div className="sidebar-rule" />
-      <button className="new-trip" type="button" onClick={openCreate}>＋ Tạo chuyến đi</button>
+      <button className="new-trip" type="button" onClick={openCreate}><Icon name="add" /> Tạo chuyến đi</button>
       <div className="sidebar-bottom"><div className="saved-label"><span className="saved-dot" />{status}</div>
         {service.demo && <div className="sidebar-note">Bản thử trên trình duyệt</div>}
       </div>

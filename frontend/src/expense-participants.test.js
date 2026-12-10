@@ -13,7 +13,8 @@ test('expense participant names appear in a desktop column and mobile details', 
       settlement: { people, expenses: { e: { mode: 'selected', participantIds: ['a', 'b', 'c'] } }, deposits: [], version: 1 } }
     const html = renderToStaticMarkup(React.createElement(Sections, { trip, sectionId: 'expenses', editable: false, busy: false, modal: {} }))
     assert.match(html, /<th[^>]*>.*Người tham gia.*<\/th>/)
-    assert.match(html, /class="expense-participants"[\s\S]*Long, Nhi[\s\S]*\+1[\s\S]*An/)
+    assert.match(html, /class="expense-participants"[\s\S]*aria-label="Xem người tham gia: Long, Nhi"[\s\S]*Long, Nhi[\s\S]*An/)
+    assert.doesNotMatch(html, /\+1/)
     const mobile = html.match(/<details class="mobile-card-details">[\s\S]*?<\/details>/)?.[0] || ''
     assert.match(mobile, /<dt>Người tham gia<\/dt><dd>Long, Nhi, An<\/dd>/)
     assert.doesNotMatch(html, /3 người tham gia/)

@@ -132,7 +132,7 @@ export function HotelPhotoViewer({ photos, initialIndex, hotelName, onDelete, bu
 }
 
 function AddAction({ label, onClick, busy }) {
-  return <button type="button" className="button button-primary button-small" disabled={busy} onClick={onClick}><span aria-hidden="true">＋</span>{label}</button>
+  return <button type="button" className="button button-primary button-small" disabled={busy} onClick={onClick}><Icon name="add" />{label}</button>
 }
 
 function SectionHeading({ title, description, editable, busy, addLabel, onAdd, expense }) {
@@ -161,8 +161,8 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
       <div className="activity-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>
-        <button className="button button-small" type="button" disabled={busy} onClick={onEdit}>Sửa</button>
-        <button className="button button-small" type="button" disabled={busy} onClick={onRemove}>Xóa</button>
+        <button className="button button-small" type="button" disabled={busy} onClick={onEdit}><Icon name="edit" />Sửa</button>
+        <button className="button button-small" type="button" disabled={busy} onClick={onRemove}><Icon name="delete" />Xóa</button>
       </div>
     </details>
   </>
@@ -179,7 +179,7 @@ export function expenseParticipantNames(trip, expenseId) {
 function ParticipantSummary({ names }) {
   if (!names.length) return <span>Chưa có thành viên</span>
   if (names.length <= 2) return <span>{names.join(', ')}</span>
-  return <details className="expense-participants"><summary>{names.slice(0, 2).join(', ')} <span>+{names.length - 2}</span></summary><span>{names.slice(2).join(', ')}</span></details>
+  return <details className="expense-participants"><summary aria-label={`Xem người tham gia: ${names.slice(0, 2).join(', ')}`}><span>{names.slice(0, 2).join(', ')}</span><span className="participant-toggle"><Icon name="caretSquare" /></span></summary><span>{names.slice(2).join(', ')}</span></details>
 }
 
 export function TableSection({ trip, sectionId, editable, busy, save, modal, expenseView = 'expenses', setExpenseView, sectionTabs }) {
@@ -195,7 +195,7 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
   const mobileCards = ['people', 'expenses', 'transit', 'rentalVehicles'].includes(sectionId)
   const MobileDetails = expenses ? 'details' : 'div'
   const tableFields = sectionId === 'transit' ? fields.filter(field => !['date', 'arrivalDate'].includes(field.name)) : fields
-  const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table' }[sectionId] ?? 'custom-table'
+  const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table', rentalVehicles: 'rental-table' }[sectionId] ?? 'custom-table'
   const baseWidth = { people: 480, expenses: 1050, transit: 900, rentalVehicles: 950 }[sectionId] ?? 480
   const columnCount = tableFields.length + columns.length + 2 * Number(expenses) + Number(editable)
   const displayRows = expenses ? [...rows].sort((a, b) => {
@@ -345,9 +345,17 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
           {group.rows.map(row => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
             {tableFields.map((field, index) => <Fragment key={field.name}><td className={index === 0 && mobileCards ? 'mobile-card-main' : undefined}>{renderValue(row, field)}
               {index === 0 && expenses && <div className="mobile-card-preview">{renderValue(row, tableFields[1])}</div>}
+              {index === 0 && expenses && <div className="mobile-expense-payer">Thanh toán: {row.payer || '—'}</div>}
               {index === 0 && expenses && (row.bill || editable) && <div className="mobile-card-receipt">{renderBill(row)}</div>}
               {index === 0 && mobileCards && <MobileDetails className="mobile-card-details">{expenses && <summary>Xem chi tiết</summary>}<dl>
-                {tableFields.slice(1).filter(item => !expenses || !['date', 'amount'].includes(item.name)).map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                {sectionId === 'transit' ? <>
+                  {tableFields.slice(1).filter(item => item.name === 'mode').map(item => <div className="mobile-detail transit-mode-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                  {tableFields.filter(item => ['start', 'arrival'].includes(item.name)).map(item => <div className="mobile-detail transit-journey-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                  {tableFields.slice(1).filter(item => !['mode', 'start', 'arrival'].includes(item.name)).map(item => <div className={`mobile-detail transit-${item.name}-detail`} key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                </> : sectionId === 'rentalVehicles' ? <>
+                  {tableFields.filter(item => ['pickupDate', 'returnDate'].includes(item.name)).map(item => <div className="mobile-detail rental-date-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                  {tableFields.filter(item => ['location', 'phone'].includes(item.name)).map(item => <div className="mobile-detail rental-info-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                </> : tableFields.slice(1).filter(item => !expenses || !['date', 'amount'].includes(item.name)).map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 {expenses && <div className="mobile-detail"><dt>Người tham gia</dt><dd>{expenseParticipantNames(trip, row.id).join(', ') || 'Chưa có thành viên'}</dd></div>}
                 <MobileCustomDetails columns={columns} row={row} />
               </dl></MobileDetails>}
@@ -444,9 +452,9 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
           return <tr key={hotel.id} className={`mobile-card-row${leads ? ' hotel-leading-row' : ''}`}>
             <td className="mobile-card-main"><strong className="activity-name">{hotel.name}</strong>
               <div className="mobile-card-details"><dl>
-                <div className="mobile-detail"><dt>Địa điểm</dt><dd>{hotel.location || '—'}{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer">Bản đồ</a>}</dd></div>
-                <div className="mobile-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
-                <div className="mobile-detail"><dt>Bình chọn</dt><dd>{count} phiếu {leads && (tied ? 'Đồng hạng nhất' : 'Nhiều phiếu nhất')} {editable && user?.id && <button className={`button button-small hotel-vote${voted ? ' button-primary' : ''}`} type="button" disabled={busy} aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}</dd></div>
+                <div className="mobile-detail hotel-location-detail"><dt>Địa điểm</dt><dd><span>{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</dd></div>
+                <div className="mobile-detail hotel-phone-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
+                <div className="mobile-detail hotel-vote-detail"><dt>Bình chọn</dt><dd><span className="hotel-mobile-vote-count">{count} phiếu {leads && (tied ? 'Đồng hạng nhất' : 'Nhiều phiếu nhất')}</span>{editable && user?.id && <button className={`button button-small hotel-vote${voted ? ' button-primary' : ''}`} type="button" disabled={busy} aria-label={`${voted ? 'Bỏ phiếu đã chọn cho' : 'Bình chọn cho'} ${hotel.name}`} aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}</dd></div>
                 <MobileCustomDetails columns={columns} row={hotel} />
               </dl></div>
             </td>
@@ -461,7 +469,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
                 </button></div>)}
               </div> : <span className="hotel-photos-empty">Chưa có ảnh</span>}
               {editable && <button className="button button-small add-hotel-photos" type="button" disabled={busy}
-                aria-label={`Thêm ảnh cho ${hotel.name}`} onClick={() => addPhotos(hotel)}>Thêm ảnh</button>}
+                aria-label={`Thêm ảnh cho ${hotel.name}`} onClick={() => addPhotos(hotel)}><Icon name="add" />Thêm ảnh</button>}
             </td>
             <td><div className="hotel-vote-summary" aria-live="polite">
               <span className="vote-count">{count} phiếu</span>

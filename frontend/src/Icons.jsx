@@ -8,6 +8,7 @@ const paths = {
   caretSquare: <path d="m6 9 6 6 6-6"/>,
   pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
   edit: <><path d="m4 20 4-.8L19 8.2 15.8 5 4.8 16zM14.5 6.3l3.2 3.2"/><path d="M4 20h16"/></>,
+  add: <path d="M12 5v14M5 12h14"/>,
   delete: <><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5M14 11v5"/></>,
   brand: <><path d="m2 19 7-8 3 3 4-6 6 7M9 11l2-2 3 3"/></>,
   clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,

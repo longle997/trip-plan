@@ -6,7 +6,7 @@ export function tripNavigationActions({ role, busy, onManageLinks, onDelete }) {
   const actions = []
   if (role === 'owner') {
     actions.push({ label: 'Quản lý liên kết', disabled: false, onClick: onManageLinks })
-    actions.push({ label: 'Xóa chuyến đi', disabled: busy, onClick: onDelete })
+    actions.push({ label: 'Xóa chuyến đi', icon: 'delete', disabled: busy, onClick: onDelete })
   }
   return actions
 }
@@ -35,7 +35,7 @@ export default function SectionNav({ sidebar, trip, selected, select, add, manag
       <Icon name={id} className={sidebar ? 'nav-icon' : ''} />{name}
     </button>)}
     {!sidebar && add && <>
-      <button className="section-button add-section section-secondary" type="button" onClick={add}>＋ Thêm mục</button>
+      <button className="section-button add-section section-secondary" type="button" onClick={add}><Icon name="add" /> Thêm mục</button>
       <button className="section-button section-secondary" type="button" onClick={manage}>Sắp xếp mục</button>
     </>}
   </nav>
@@ -58,9 +58,9 @@ export function SectionMore({ add, manage, mobileActions = [] }) {
       <div className="section-more-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>
-        {add && <><button className="button button-small" type="button" onClick={add}>＋ Thêm mục</button>
+        {add && <><button className="button button-small" type="button" onClick={add}><Icon name="add" /> Thêm mục</button>
         <button className="button button-small" type="button" onClick={manage}>Sắp xếp mục</button></>}
-        {mobileActions.map(action => <button key={action.label} className="button button-small" type="button" disabled={action.disabled} onClick={action.onClick}>{action.label}</button>)}
+        {mobileActions.map(action => <button key={action.label} className="button button-small" type="button" disabled={action.disabled} onClick={action.onClick}>{action.icon && <Icon name={action.icon} />}{action.label}</button>)}
       </div>
     </details>
 }
