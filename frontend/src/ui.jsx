@@ -1,9 +1,32 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { mapUrl, newId } from './model.js'
 import Icon from './Icons.jsx'
+import { dismissOnFocusExit, dismissOnOutsidePointer } from './more-menu.js'
 
 const DialogBusy = createContext(() => {})
 const columnTypes = { text: 'Văn bản', time: 'Thời gian', selection: 'Lựa chọn', location: 'Địa điểm' }
+
+export function MoreMenu({ className, children }) {
+  const ref = useRef(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = event => {
+      if (ref.current) dismissOnOutsidePointer(ref.current, event.target)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open])
+  return <details ref={ref} className={className} onToggle={event => setOpen(event.currentTarget.open)}
+    onBlur={event => dismissOnFocusExit(event.currentTarget, event.relatedTarget)}
+    onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }
+    }}>{children}</details>
+}
 
 export function Field({ label, children }) {
   return <label className="field"><span>{label}</span>{children}</label>
@@ -156,15 +179,7 @@ export function ColumnControls({ columns, editable, busy, modal, onChange, mobil
   </>
   return <div className={`column-actions-wrap${menuOnly ? ' menu-only' : ''}`}>
     <div className="column-actions-desktop">{buttons}</div>
-    <details className="column-actions" onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-    }} onKeyDown={event => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.currentTarget.open = false
-        event.currentTarget.querySelector('summary')?.focus()
-      }
-    }}>
+    <MoreMenu className="column-actions">
       <summary className="button button-small more-button" aria-label={menuLabel} title={menuLabel}><Icon name="caretSquare" /></summary>
       <div className="column-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
@@ -172,7 +187,7 @@ export function ColumnControls({ columns, editable, busy, modal, onChange, mobil
         {mobileExtra && <button className="button button-small" type="button" disabled={mobileExtra.disabled} onClick={mobileExtra.onClick}>{mobileExtra.label}</button>}
         {buttons}
       </div>
-    </details>
+    </MoreMenu>
   </div>
 }
 

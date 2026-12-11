@@ -5,7 +5,7 @@ import SettlementPanel from './SettlementPanel.jsx'
 import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useState } from 'react'
-import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, MobileCustomDetails, RemoveButton, readCustomValues } from './ui.jsx'
+import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, MobileCustomDetails, MoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
 import { formatDate, formatMoney, hotelTally, mapUrl, newId } from './model.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
@@ -148,15 +148,7 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
       <button className="button button-small" type="button" disabled={busy} aria-label={editLabel} onClick={onEdit}><Icon name="edit" /></button>
       <RemoveButton label={`Xóa ${name}`} disabled={busy} onClick={onRemove} />
     </div>
-    <details className="activity-actions-more" onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-    }} onKeyDown={event => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.currentTarget.open = false
-        event.currentTarget.querySelector('summary')?.focus()
-      }
-    }}>
+    <MoreMenu className="activity-actions-more">
       <summary className="button more-button" aria-label={`Tùy chọn ${name}`} title={`Tùy chọn ${name}`}><Icon name="caretSquare" /></summary>
       <div className="activity-actions-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
@@ -164,7 +156,7 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
         <button className="button button-small" type="button" disabled={busy} onClick={onEdit}><Icon name="edit" />Sửa</button>
         <button className="button button-small" type="button" disabled={busy} onClick={onRemove}><Icon name="delete" />Xóa</button>
       </div>
-    </details>
+    </MoreMenu>
   </>
 }
 

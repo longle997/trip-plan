@@ -1,6 +1,7 @@
 import Icon from './Icons.jsx'
 import { sectionList } from './TripDialogs.jsx'
 import { useEffect, useRef } from 'react'
+import { MoreMenu } from './ui.jsx'
 
 export function tripNavigationActions({ role, busy, onManageLinks, onDelete }) {
   const actions = []
@@ -45,15 +46,7 @@ export default function SectionNav({ sidebar, trip, selected, select, add, manag
 
 export function SectionMore({ add, manage, mobileActions = [] }) {
   if (!add && !mobileActions.length) return null
-  return <details className="section-more" onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-    }} onKeyDown={event => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.currentTarget.open = false
-        event.currentTarget.querySelector('summary')?.focus()
-      }
-    }}>
+  return <MoreMenu className="section-more">
       <summary className="button more-button" aria-label="Tùy chọn chuyến đi" title="Tùy chọn chuyến đi"><Icon name="caretSquare" /></summary>
       <div className="section-more-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
@@ -62,6 +55,6 @@ export function SectionMore({ add, manage, mobileActions = [] }) {
         <button className="button button-small" type="button" onClick={manage}>Sắp xếp mục</button></>}
         {mobileActions.map(action => <button key={action.label} className="button button-small" type="button" disabled={action.disabled} onClick={action.onClick}>{action.icon && <Icon name={action.icon} />}{action.label}</button>)}
       </div>
-    </details>
+    </MoreMenu>
 }
 

@@ -9,6 +9,7 @@ import {
   EditorForm,
   Field,
   MobileCustomDetails,
+  MoreMenu,
   RemoveButton,
   readCustomValues,
 } from './ui.jsx';
@@ -85,7 +86,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
   const days = trip.days;
   const columns = trip.columns[sectionId] || [];
   const activities = days.flatMap(day => day.activities);
-  const hourly = trip.mode === 'hourly';
+  const [layout, setLayout] = useState(() => ({ tripId: trip.id, mode: trip.mode }));
+  const displayMode = layout.tripId === trip.id ? layout.mode : trip.mode;
+  const hourly = displayMode === 'hourly';
   const [selectedDay, setSelectedDay] = useState(() => days[0]?.id || 'all');
   const selectedIndex = days.findIndex(day => day.id === selectedDay);
   const effectiveIndex = selectedDay === 'all' ? -1 : Math.max(0, selectedIndex);
@@ -155,7 +158,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
         dayId={day?.id || availableDays[0].id}
         activity={activity}
         columns={columns}
-        hourly={hourly}
+        hourly={trip.mode === 'hourly'}
         onSave={submit}
         close={modal.close}
       />,
@@ -301,15 +304,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                     <button className="button button-small" type="button" disabled={busy} aria-label={`Sửa hoạt động ${activity.name}`} onClick={() => editActivity(day, activity)}><Icon name="edit" /></button>
                     <RemoveButton label={`Xóa hoạt động ${activity.name}`} disabled={busy} onClick={() => deleteActivity(day, activity)} />
                   </div>
-                  <details className="activity-actions-more" onBlur={event => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-                  }} onKeyDown={event => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      event.currentTarget.open = false
-                      event.currentTarget.querySelector('summary')?.focus()
-                    }
-                  }}>
+                  <MoreMenu className="activity-actions-more">
                     <summary className="button more-button" aria-label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động"><Icon name="caretSquare" /></summary>
                     <div className="activity-actions-menu" onClick={event => {
                       if (event.target.closest('button')) event.currentTarget.parentElement.open = false
@@ -317,7 +312,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                       <button className="button button-small" type="button" disabled={busy} onClick={() => editActivity(day, activity)}><Icon name="edit" />Sửa hoạt động</button>
                       <button className="button button-small" type="button" disabled={busy} onClick={() => deleteActivity(day, activity)}><Icon name="delete" />Xóa hoạt động</button>
                     </div>
-                  </details>
+                  </MoreMenu>
                 </td>
               )}
             </tr>
@@ -363,11 +358,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
               <button
                 key={mode}
                 type="button"
-                className={trip.mode === mode ? 'active' : ''}
-                aria-pressed={trip.mode === mode}
-                disabled={!editable}
-                aria-disabled={busy || !editable}
-                onClick={() => editable && mode !== trip.mode && run(() => save({ ...trip, mode }, 'Đã lưu kiểu lịch trình.'))}
+                className={displayMode === mode ? 'active' : ''}
+                aria-pressed={displayMode === mode}
+                onClick={() => setLayout({ tripId: trip.id, mode })}
               >
                 {name}
               </button>

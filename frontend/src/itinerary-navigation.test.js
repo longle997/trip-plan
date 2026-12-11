@@ -4,6 +4,19 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
+test('read-only visitors can choose either itinerary layout', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const trip = { mode: 'parts', columns: {}, days: [{ id: 'd', date: '', activities: [] }] }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    const toggle = html.match(/<div class="schedule-toggle"[\s\S]*?<\/div>/)?.[0] || ''
+    assert.match(toggle, /aria-pressed="true"[^>]*>Theo buổi/)
+    assert.match(toggle, /aria-pressed="false"[^>]*>Theo giờ/)
+    assert.doesNotMatch(toggle, /disabled/)
+  } finally { await server.close() }
+})
+
 test('itinerary offers day navigation and retains all-days view', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
