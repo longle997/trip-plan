@@ -9,7 +9,7 @@ import {
   EditorForm,
   Field,
   MobileCustomDetails,
-  MoreMenu,
+  RowMoreMenu,
   RemoveButton,
   readCustomValues,
 } from './ui.jsx';
@@ -291,15 +291,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                     <button className="button button-small" type="button" disabled={busy} aria-label={`Sửa hoạt động ${activity.name}`} onClick={() => editActivity(day, activity)}><Icon name="edit" /></button>
                     <RemoveButton label={`Xóa hoạt động ${activity.name}`} disabled={busy} onClick={() => deleteActivity(day, activity)} />
                   </div>
-                  <MoreMenu className="activity-actions-more">
-                    <summary className="button more-button" aria-label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động"><Icon name="caretSquare" /></summary>
-                    <div className="activity-actions-menu section-more-menu" onClick={event => {
-                      if (event.target.closest('button')) event.currentTarget.parentElement.open = false
-                    }}>
+                  <RowMoreMenu label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động">
                       <button className="button button-small" type="button" disabled={busy} onClick={() => editActivity(day, activity)}><Icon name="edit" />Sửa hoạt động</button>
                       <button className="button button-small" type="button" disabled={busy} onClick={() => deleteActivity(day, activity)}><Icon name="delete" />Xóa hoạt động</button>
-                    </div>
-                  </MoreMenu>
+                  </RowMoreMenu>
                 </td>
               )}
             </tr>

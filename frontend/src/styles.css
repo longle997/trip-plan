@@ -3873,6 +3873,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 }
 
 .transport-mode, .table-phone { display:inline-flex; align-items:center; gap:6px; }
+.row-menu-overlay { position:fixed; z-index:1000; right:auto; width:min(190px, calc(100vw - 16px)); min-width:0; max-height:calc(100vh - 16px); overflow-y:auto; }
 .transport-mode .app-icon, .table-phone .app-icon { flex:0 0 auto; width:16px; height:16px; }
 
 @media (max-width:1024px) {

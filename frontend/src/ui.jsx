@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { mapUrl, newId } from './model.js'
 import Icon from './Icons.jsx'
 import { dismissOnFocusExit, dismissOnOutsidePointer } from './more-menu.js'
+import { rowMenuPosition } from './row-menu-position.js'
 
 const DialogBusy = createContext(() => {})
 const columnTypes = { text: 'Văn bản', time: 'Thời gian', selection: 'Lựa chọn', location: 'Địa điểm' }
@@ -26,6 +28,69 @@ export function MoreMenu({ className, children }) {
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>{children}</details>
+}
+
+// Table-cell overflow can paint outside the cell while not receiving touch events on iOS.
+export function RowMoreMenu({ label, title, children }) {
+  const details = useRef(null)
+  const overlay = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState(null)
+  const close = () => { if (details.current) details.current.open = false; setOpen(false) }
+  const contains = target => Boolean(target && (details.current?.contains(target) || overlay.current?.contains(target)))
+
+  useLayoutEffect(() => {
+    if (!open) { setPosition(null); return }
+    const place = () => {
+      const trigger = details.current?.querySelector('summary')
+      if (!trigger || !overlay.current) return
+      setPosition(rowMenuPosition(trigger.getBoundingClientRect(), overlay.current.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }))
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = event => { if (!contains(event.target)) close() }
+    const onKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        close()
+        details.current?.querySelector('summary')?.focus()
+      } else if (event.key === 'Tab') {
+        const trigger = details.current?.querySelector('summary')
+        const actions = [...(overlay.current?.querySelectorAll('button:not(:disabled)') || [])]
+        if (!event.shiftKey && document.activeElement === trigger && actions.length) {
+          event.preventDefault()
+          actions[0].focus()
+        } else if (event.shiftKey && document.activeElement === actions[0]) {
+          event.preventDefault()
+          trigger?.focus()
+        } else if (!event.shiftKey && document.activeElement === actions.at(-1)) {
+          const controls = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+            .filter(item => !overlay.current?.contains(item) && !item.matches(':disabled, [tabindex="-1"]') && item.getClientRects().length)
+          const next = controls[controls.indexOf(trigger) + 1]
+          if (next) { event.preventDefault(); close(); next.focus() }
+        }
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('pointerdown', onPointerDown, true); document.removeEventListener('keydown', onKeyDown) }
+  }, [open])
+
+  const menu = <div ref={overlay} className={`activity-actions-menu section-more-menu${open ? ' row-menu-overlay' : ''}`}
+    style={open ? { left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' } : undefined}
+    onClick={event => { if (event.target.closest('button')) close() }}>{children}</div>
+
+  return <details ref={details} className="activity-actions-more" onToggle={event => setOpen(event.currentTarget.open)}
+    onBlur={event => { if (event.relatedTarget && !contains(event.relatedTarget)) close() }}>
+    <summary className="button more-button" aria-label={label} title={title || label}><Icon name="caretSquare" /></summary>
+    {open ? createPortal(menu, document.body) : menu}
+  </details>
 }
 
 export function Field({ label, children }) {
