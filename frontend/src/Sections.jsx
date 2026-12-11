@@ -1,7 +1,7 @@
 import Icon, { ColumnLabel } from './Icons.jsx'
 import SecureImage from './SecureImage.jsx'
 import Fund from './Fund.jsx'
-import SettlementPanel from './SettlementPanel.jsx'
+import SettlementPanel, { openContributionDialog } from './SettlementPanel.jsx'
 import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useState } from 'react'
@@ -54,10 +54,11 @@ const sectionFields = {
     title: 'Xe thuê', description: 'Lưu thông tin nhận và trả xe thuê.',
     addLabel: 'Thêm xe thuê', editLabel: 'Sửa xe thuê',
     fields: [
-      { ...nameField, label: 'Tên' }, contactField,
-      { name: 'location', label: 'Địa điểm', maxLength: 160 },
+      { ...nameField, label: 'Tên' },
       { name: 'pickupDate', label: 'Ngày nhận xe', type: 'date' },
       { name: 'returnDate', label: 'Ngày trả xe', type: 'date' },
+      { name: 'location', label: 'Địa điểm', maxLength: 160 },
+      contactField,
     ],
   },
 }
@@ -135,9 +136,9 @@ function AddAction({ label, onClick, busy }) {
   return <button type="button" className="button button-primary button-small" disabled={busy} onClick={onClick}><Icon name="add" />{label}</button>
 }
 
-function SectionHeading({ title, description, editable, busy, addLabel, onAdd, expense }) {
+function SectionHeading({ title, description, editable, busy, addLabel, onAdd, expense, icon }) {
   return <div className={`work-heading${expense ? ' expense-heading' : ''}`}>
-    <div><h2 className="work-title">{title}</h2><p className="work-subtitle">{description}</p></div>
+    <div><h2 className="work-title">{icon && <Icon name={icon} className="section-title-icon" />}{title}</h2><p className="work-subtitle">{description}</p></div>
     {editable && <div className="heading-actions"><AddAction label={addLabel} onClick={onAdd} busy={busy} /></div>}
   </div>
 }
@@ -188,8 +189,9 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
   const MobileDetails = expenses ? 'details' : 'div'
   const tableFields = sectionId === 'transit' ? fields.filter(field => !['date', 'arrivalDate'].includes(field.name)) : fields
   const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table', rentalVehicles: 'rental-table' }[sectionId] ?? 'custom-table'
+  const numbered = sectionId === 'people'
   const baseWidth = { people: 480, expenses: 1050, transit: 900, rentalVehicles: 950 }[sectionId] ?? 480
-  const columnCount = tableFields.length + columns.length + 2 * Number(expenses) + Number(editable)
+  const columnCount = tableFields.length + columns.length + 2 * Number(expenses) + Number(editable) + Number(numbered)
   const displayRows = expenses ? [...rows].sort((a, b) => {
     if (!a.date) return b.date ? 1 : 0
     if (!b.date) return -1
@@ -299,22 +301,23 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
   function renderValue(row, field) {
     const value = row[field.name]
     if (((sectionId === 'transit' && field.name === 'pickup') || (sectionId === 'rentalVehicles' && field.name === 'location')) && value) {
-      return <>{value}<a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${value}`}><Icon name="pin" /> Bản đồ</a></>
+      return <><span className="table-location">{value}</span><a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${value}`}><Icon name="pin" /> Xem bản đồ</a></>
     }
     if (field.type === 'date') return value ? formatDate(value) : '—'
-    if (field.name === 'start') return <><time>{value}</time>{row.date && <span className="activity-note">{formatDate(row.date)}</span>}</>
-    if (field.name === 'arrival') return <>{value || '—'}{row.arrivalDate && <span className="activity-note">{formatDate(row.arrivalDate)}</span>}</>
-    if (field.name === 'mode') return <strong className="activity-name">{transitModes[value]}</strong>
+    if (field.name === 'start') return <><time className="transport-time">{value}</time>{row.date && <span className="activity-note transport-date">{formatDate(row.date)}</span>}</>
+    if (field.name === 'arrival') return <><span className="transport-time">{value || '—'}</span>{row.arrivalDate && <span className="activity-note transport-date">{formatDate(row.arrivalDate)}</span>}</>
+    if (field.name === 'mode') return <span className="transport-mode">{value === 'Car' && <Icon name="transit" />}<strong className="activity-name">{transitModes[value] || '—'}</strong></span>
+    if (field.name === 'phone') return value ? <span className="table-phone"><Icon name="phone" />{value}</span> : '—'
     if (field.name === 'name') return <>{sectionId === 'people' && value && <span className="member-initial" aria-hidden="true">{Array.from(value)[0].toLocaleUpperCase()}</span>}<strong className="activity-name">{value || (sectionId === 'transit' ? 'Chưa đặt tên' : '')}</strong></>
     if (field.name === 'amount') return formatMoney(value)
     return value || '—'
   }
 
   return <>
-    <SectionHeading title={title} description={description} editable={editable && (!expenses || expenseView === 'expenses')} busy={busy} addLabel={addLabel} onAdd={() => openRow()} expense={expenses} />
+    <SectionHeading title={title} description={description} editable={editable} busy={busy || (expenses && expenseView === 'settlement' && !trip.people.length)} addLabel={expenses && expenseView === 'settlement' ? 'Thêm đóng góp' : addLabel} onAdd={() => expenses && expenseView === 'settlement' ? openContributionDialog({ trip, save, modal }) : openRow()} expense={expenses} icon={{ people: 'people', expenses: 'expenses', transit: 'transit', rentalVehicles: 'transit' }[sectionId]} />
     {sectionTabs}
     {expenses && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
-    {expenses && setExpenseView && <div className="transit-subtabs" aria-label="Thông tin chi phí">
+    {expenses && setExpenseView && <div className="transit-subtabs design-tabs expense-tabs" aria-label="Thông tin chi phí">
       <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
       <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
     </div>}
@@ -327,6 +330,7 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
     <div className={`table-scroll${mobileCards ? ' mobile-card-table' : ' mobile-scroll-table'}`} tabIndex={0} aria-label={`Bảng ${title}`}>
       <table className={tableClass} style={{ minWidth: baseWidth + columns.length * 160 }}>
         <thead><tr>
+          {numbered && <th scope="col" className="row-number" aria-label="Thứ tự">#</th>}
           {tableFields.map(field => <Fragment key={field.name}><th scope="col"><ColumnLabel icon={fieldIcons[field.name] || 'custom'}>{field.label}</ColumnLabel></th>{expenses && field.name === 'payer' && <th scope="col"><ColumnLabel icon="people">Người tham gia</ColumnLabel></th>}</Fragment>)}
           {expenses && <th scope="col"><ColumnLabel icon="image">Hóa đơn</ColumnLabel></th>}
           <CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
@@ -334,8 +338,9 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
         </tr></thead>
         {displayRows.length ? rowGroups.map((group, index) => <tbody key={expenses ? group.date : index}>
           {expenses && <tr className="expense-date-heading"><th scope="rowgroup" colSpan={columnCount}>{group.date ? formatDate(group.date) : 'Chưa có ngày'}</th></tr>}
-          {group.rows.map(row => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
-            {tableFields.map((field, index) => <Fragment key={field.name}><td className={index === 0 && mobileCards ? 'mobile-card-main' : undefined}>{renderValue(row, field)}
+          {group.rows.map((row, rowIndex) => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
+            {numbered && <td className="row-number">{rowIndex + 1}</td>}
+            {tableFields.map((field, index) => <Fragment key={field.name}><td className={`${index === 0 && mobileCards ? 'mobile-card-main ' : ''}field-${field.name}`}>{renderValue(row, field)}
               {index === 0 && expenses && <div className="mobile-card-preview">{renderValue(row, tableFields[1])}</div>}
               {index === 0 && expenses && <div className="mobile-expense-payer">Thanh toán: {row.payer || '—'}</div>}
               {index === 0 && expenses && (row.bill || editable) && <div className="mobile-card-receipt">{renderBill(row)}</div>}
@@ -346,7 +351,7 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
                   {tableFields.slice(1).filter(item => !['mode', 'start', 'arrival'].includes(item.name)).map(item => <div className={`mobile-detail transit-${item.name}-detail`} key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 </> : sectionId === 'rentalVehicles' ? <>
                   {tableFields.filter(item => ['pickupDate', 'returnDate'].includes(item.name)).map(item => <div className="mobile-detail rental-date-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
-                  {tableFields.filter(item => ['location', 'phone'].includes(item.name)).map(item => <div className="mobile-detail rental-info-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
+                  {['location', 'phone'].map(name => tableFields.find(item => item.name === name)).filter(Boolean).map(item => <div className="mobile-detail rental-info-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 </> : tableFields.slice(1).filter(item => !expenses || !['date', 'amount'].includes(item.name)).map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 {expenses && <div className="mobile-detail"><dt>Người tham gia</dt><dd>{expenseParticipantNames(trip, row.id).join(', ') || 'Chưa có thành viên'}</dd></div>}
                 <MobileCustomDetails columns={columns} row={row} />
@@ -429,20 +434,21 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
   }
 
   return <>
-    <SectionHeading title="Lựa chọn khách sạn" description="So sánh chỗ ở. Mỗi người có thể bình chọn cho một khách sạn."
+    <SectionHeading title="Lựa chọn khách sạn" icon="hotel" description="So sánh chỗ ở. Mỗi người có thể bình chọn cho một khách sạn."
       editable={editable} busy={busy} addLabel="Thêm khách sạn" onAdd={() => editHotel()} />
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
     </div>}
     {hotels.length ? <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lựa chọn khách sạn">
       <table className="hotel-table" style={{ minWidth: 1000 + columns.length * 160 }}>
-        <thead><tr><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><th scope="col"><ColumnLabel icon="people">Bình chọn</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
-        <tbody>{hotels.map(hotel => {
+        <thead><tr><th scope="col" className="row-number" aria-label="Thứ tự">#</th><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><th scope="col"><ColumnLabel icon="people">Bình chọn</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
+        <tbody>{hotels.map((hotel, index) => {
           const count = counts[hotel.id] ?? 0
           const leads = highest > 0 && count === highest
           const voted = user?.id && votes[user.id] === hotel.id
           return <tr key={hotel.id} className={`mobile-card-row${leads ? ' hotel-leading-row' : ''}`}>
-            <td className="mobile-card-main"><strong className="activity-name">{hotel.name}</strong>
+            <td className="row-number">{index + 1}</td>
+            <td className="mobile-card-main"><div className="hotel-name-title">{hotel.photos?.length > 0 && <button type="button" className="hotel-name-preview" aria-label={`Xem ảnh của ${hotel.name}`} onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={0} hotelName={hotel.name} onDelete={editable ? selected => removePhoto(hotel, selected) : undefined} busy={busy} />)}><SecureImage src={hotel.photos[0].url} alt="" loading="lazy" /></button>}<strong className="activity-name">{hotel.name}</strong></div>
               <div className="mobile-card-details"><dl>
                 <div className="mobile-detail hotel-location-detail"><dt>Địa điểm</dt><dd><span>{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</dd></div>
                 <div className="mobile-detail hotel-phone-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
@@ -450,7 +456,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
                 <MobileCustomDetails columns={columns} row={hotel} />
               </dl></div>
             </td>
-            <td>{hotel.location || '—'}{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Bản đồ</a>}</td>
+            <td><span className="table-location">{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</td>
             <td>{hotel.phone || '—'}</td>
             <td className="hotel-photo-cell">
               <span className="mobile-photo-label">Ảnh</span>
@@ -481,7 +487,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
 
 function TransitSection(props) {
   const [view, setView] = useState('transit')
-  const tabs = <div className="transit-subtabs" aria-label="Loại thông tin di chuyển">
+  const tabs = <div className="transit-subtabs design-tabs transport-tabs" aria-label="Loại thông tin di chuyển">
       <button type="button" className={`button button-small${view === 'transit' ? ' button-primary' : ''}`} aria-pressed={view === 'transit'} onClick={() => setView('transit')}>Phương tiện</button>
       <button type="button" className={`button button-small${view === 'rentalVehicles' ? ' button-primary' : ''}`} aria-pressed={view === 'rentalVehicles'} onClick={() => setView('rentalVehicles')}>Xe thuê</button>
     </div>

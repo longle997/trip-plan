@@ -217,8 +217,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
 
   const columnProps = { columns, editable, busy, modal, onChange: changeColumns };
   const allDays = effectiveIndex < 0;
-  const showBlock = hourly;
-  const visibleColumnCount = 3 + Number(!hourly) + Number(showBlock) + columns.length + Number(editable);
+  const visibleColumnCount = 4 + columns.length + Number(editable);
 
   function renderDay(day, dayIndex) {
     const displayedActivities = hourly ? day.activities : [...day.activities].sort((a, b) => {
@@ -250,11 +249,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
             <tr className="mobile-card-row">
-              {showBlock && <td className="block-cell">
-                {hourly
-                  ? <span className="time-value">{activity.time || 'Chưa đặt giờ'}</span>
-                  : <span className={`period ${part.toLowerCase()}`}>{periodNames[part]}</span>}
-              </td>}
+              <td className="itinerary-desktop-time"><span className="time-value">{activity.time || '—'}</span></td>
               <td className="mobile-card-main">
                 <span className="itinerary-mobile-time">{activity.time || 'Chưa đặt giờ'}</span>
                 {editable ? (
@@ -281,7 +276,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                 </div>
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
-              <td>
+              <td className="itinerary-desktop-location">
                 <span className="location-value">{activity.location || '—'}</span>
                 {locationUrl && (
                   <a
@@ -291,11 +286,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                     rel="noreferrer"
                     aria-label={`Bản đồ: ${activity.location || activity.name}`}
                   >
-                    <Icon name="pin" /> Bản đồ
+                    <Icon name="pin" /> Xem bản đồ
                   </a>
                 )}
               </td>
-              {!hourly && <td className="time-value">{activity.time || '—'}</td>}
               <td className="notes-value">{activity.note || '—'}</td>
               <CustomCells columns={columns} row={activity} editable={editable && !busy} onEdit={() => editActivity(day, activity)} />
               {editable && (
@@ -367,26 +361,24 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
             ))}
           </div>
         </div>
-        <ColumnControls {...columnProps} rows={activities} menuOnly mobileExtra={{ label: 'Cài đặt ngày', disabled: busy || !days.length, onClick: openDaySettings }} />
+        <ColumnControls {...columnProps} rows={activities} mobileExtra={{ label: 'Cài đặt ngày', disabled: busy || !days.length, onClick: openDaySettings }} />
       </div>
 
       <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lịch trình có thể cuộn ngang">
         <table className={`itinerary-table single-day${hourly ? ' hourly' : ''}`}>
           <colgroup>
-            {showBlock && <col className="block-col" />}
+            <col className="time-col" />
             <col className="activity-col" />
             <col className="location-col" />
-            {!hourly && <col className="time-col" />}
             <col className="notes-col" />
             {columns.map(column => <col key={column.id} style={{ width: 190 }} />)}
             {editable && <col style={{ width: 120 }} />}
           </colgroup>
           <thead>
             <tr>
-              {showBlock && <th scope="col" className="sticky-block"><ColumnLabel icon={hourly ? 'clock' : 'itinerary'}>{hourly ? 'Giờ bắt đầu' : 'Lịch'}</ColumnLabel></th>}
+              <th scope="col"><ColumnLabel icon="clock">Giờ bắt đầu</ColumnLabel></th>
               <th scope="col"><ColumnLabel icon="itinerary">Hoạt động</ColumnLabel></th>
               <th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th>
-              {!hourly && <th scope="col"><ColumnLabel icon="clock">Giờ bắt đầu</ColumnLabel></th>}
               <th scope="col"><ColumnLabel icon="custom">Ghi chú</ColumnLabel></th>
               <CustomHeaders {...columnProps} />
               {editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}
