@@ -151,7 +151,7 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
     </div>
     <MoreMenu className="activity-actions-more">
       <summary className="button more-button" aria-label={`Tùy chọn ${name}`} title={`Tùy chọn ${name}`}><Icon name="caretSquare" /></summary>
-      <div className="activity-actions-menu" onClick={event => {
+      <div className="activity-actions-menu section-more-menu" onClick={event => {
         if (event.target.closest('button')) event.currentTarget.parentElement.open = false
       }}>
         <button className="button button-small" type="button" disabled={busy} onClick={onEdit}><Icon name="edit" />Sửa</button>

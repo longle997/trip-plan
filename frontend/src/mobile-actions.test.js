@@ -33,10 +33,10 @@ test('other trip sections offer a mobile row action menu only to editors', async
       const editor = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: true }))
       const viewer = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: false }))
       assert.match(editor, new RegExp(`aria-label="Tùy chọn ${name}"`))
-      assert.match(editor, /class="activity-actions-menu"/)
+      assert.match(editor, /class="activity-actions-menu section-more-menu"/)
       assert.doesNotMatch(viewer, /class="activity-actions-more"/)
       const busy = renderToStaticMarkup(React.createElement(Sections, { ...props, editable: true, busy: true }))
-      const menu = busy.match(/<div class="activity-actions-menu">[\s\S]*?<\/div>/)?.[0] || ''
+      const menu = busy.match(/<div class="activity-actions-menu section-more-menu">[\s\S]*?<\/div>/)?.[0] || ''
       assert.match(menu, /disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Sửa/)
       assert.match(menu, /disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Xóa/)
     }

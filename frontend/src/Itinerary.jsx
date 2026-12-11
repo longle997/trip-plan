@@ -293,7 +293,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
                   </div>
                   <MoreMenu className="activity-actions-more">
                     <summary className="button more-button" aria-label={`Tùy chọn hoạt động ${activity.name}`} title="Tùy chọn hoạt động"><Icon name="caretSquare" /></summary>
-                    <div className="activity-actions-menu" onClick={event => {
+                    <div className="activity-actions-menu section-more-menu" onClick={event => {
                       if (event.target.closest('button')) event.currentTarget.parentElement.open = false
                     }}>
                       <button className="button button-small" type="button" disabled={busy} onClick={() => editActivity(day, activity)}><Icon name="edit" />Sửa hoạt động</button>
