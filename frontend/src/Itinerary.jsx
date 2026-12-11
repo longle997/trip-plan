@@ -96,15 +96,6 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
 
   const saveDays = (nextDays, message) => save({ ...trip, days: nextDays }, message);
 
-  async function run(action) {
-    if (busy) return;
-    try {
-      await action();
-    } catch (error) {
-      modal.toast(error?.message || 'Không thể cập nhật lịch trình.');
-    }
-  }
-
   function changeColumns(nextColumns, updateRow = row => row) {
     return save({
       ...trip,
@@ -166,11 +157,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
   }
 
   function deleteActivity(day, activity) {
-    return run(() => saveDays(days.map(item => (
-      item.id === day.id
-        ? { ...item, activities: item.activities.filter(row => row.id !== activity.id) }
-        : item
-    )), 'Đã xóa hoạt động.'));
+    modal.open('Xóa hoạt động?', <EditorForm close={modal.close} submitLabel="Xóa hoạt động" onSave={() =>
+      saveDays(days.map(item => (
+        item.id === day.id
+          ? { ...item, activities: item.activities.filter(row => row.id !== activity.id) }
+          : item
+      )), 'Đã xóa hoạt động.')
+    } />, `Bạn có muốn xóa “${activity.name}” khỏi lịch trình?`);
   }
 
   function addDay() {

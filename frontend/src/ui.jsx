@@ -88,7 +88,7 @@ export function Dialog({ title, description, children, onClose }) {
   useEffect(() => {
     const dialog = element.current
     dialog.showModal()
-    const initial = dialog.querySelector('[autofocus], input:not([type=hidden]), select, textarea, .modal-actions button')
+    const initial = dialog.querySelector('.icon-close')
     initial?.focus()
     return () => { if (dialog.open) dialog.close() }
   }, [])
