@@ -5,8 +5,8 @@ import SettlementPanel, { openContributionDialog } from './SettlementPanel.jsx'
 import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useState } from 'react'
-import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
-import { formatDate, formatMoney, hotelTally, mapUrl, newId } from './model.js'
+import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
+import { formatDate, formatMoney, mapUrl, newId } from './model.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
 const dateField = { name: 'date', label: 'Ngày', type: 'date' }
@@ -74,6 +74,28 @@ function TextField({ field, value }) {
         : <input name={name} type={type} defaultValue={value ?? ''} required={required} maxLength={maxLength}
           max={type === 'date' ? '9999-12-31' : undefined} />}
   </Field>
+}
+
+function AddMemberForm({ role, people, columns, close, onGuest, onEditor }) {
+  const [kind, setKind] = useState('guest')
+  return <EditorForm close={close} submitLabel={kind === 'editor' ? 'Thêm người chỉnh sửa' : 'Thêm thành viên'} onSave={async data => {
+    if (kind === 'editor') return onEditor(String(data.get('email') || '').trim(), String(data.get('personId') || ''))
+    return onGuest({ ...readFields(data, sectionFields.people.fields), id: newId(), values: readCustomValues(data, columns) })
+  }}>
+    {role === 'owner' && <div className="member-kind" role="group" aria-label="Loại thành viên">
+      <button type="button" className={kind === 'guest' ? 'selected' : ''} aria-pressed={kind === 'guest'} onClick={() => setKind('guest')}><Icon name="people" />Khách</button>
+      <button type="button" className={kind === 'editor' ? 'selected' : ''} aria-pressed={kind === 'editor'} onClick={() => setKind('editor')}><Icon name="edit" />Người chỉnh sửa</button>
+    </div>}
+    <p className="member-kind-description">{kind === 'editor' ? 'Có thể chỉnh sửa và bình chọn sau khi kích hoạt quyền truy cập.' : 'Tham gia chuyến đi, không có quyền chỉnh sửa.'}</p>
+    {kind === 'editor' ? <><Field label="Email"><input name="email" type="email" required placeholder="ten@example.com" /></Field><p className="field-help">Tên sẽ được lấy từ tài khoản TripPlan.</p>
+      {!!people.length && <Field label="Liên kết thành viên hiện có (không bắt buộc)"><select name="personId" defaultValue=""><option value="">Tạo thành viên mới</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>}
+      {!!people.length && <p className="field-help">Nếu người này đã có trong danh sách, hãy chọn họ để tránh thêm trùng.</p>}
+    </> : <>
+      <TextField field={sectionFields.people.fields[0]} />
+      <TextField field={{ ...contactField, label: 'Số điện thoại (không bắt buộc)' }} />
+      <CustomFields columns={columns} values={{}} />
+    </>}
+  </EditorForm>
 }
 
 function ParticipantPicker({ people, choice, currentIds }) {
@@ -170,7 +192,7 @@ function ParticipantSummary({ names }) {
   return <details className="expense-participants"><summary aria-label={`Xem người tham gia: ${names.slice(0, 2).join(', ')}`}><span>{names.slice(0, 2).join(', ')}</span><span className="participant-toggle"><Icon name="caretSquare" /></span></summary><span>{names.slice(2).join(', ')}</span></details>
 }
 
-export function TableSection({ trip, sectionId, editable, busy, save, modal, expenseView = 'expenses', setExpenseView, sectionTabs }) {
+export function TableSection({ trip, sectionId, editable, role, addEditor, busy, save, modal, importDraft, expenseView = 'expenses', setExpenseView, sectionTabs }) {
   const custom = trip.customSections?.find(section => section.id === sectionId)
   const definition = sectionFields[sectionId] ?? {
     title: custom?.name, description: 'Bảng tùy chỉnh để nhóm lưu những điều cần nhớ.',
@@ -221,8 +243,13 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
     return persist(rows.map(transformRow), nextColumns, 'Đã cập nhật cột.')
   }
 
-  function openRow(row) {
+  function openRow(row, draftName) {
     const heading = row ? editLabel : addLabel
+    if (sectionId === 'people' && !row) {
+      modal.open(heading, <AddMemberForm role={role} people={rows} columns={columns} close={modal.close} onEditor={addEditor}
+        onGuest={candidate => saveRow(null, candidate, 'Đã thêm thành viên.')} />)
+      return
+    }
     const oldChoice = trip.settlement?.expenses?.[row?.id]
     const currentIds = new Set((trip.people || []).map(person => person.id))
     const historical = (trip.settlement?.people || []).filter(person => !currentIds.has(person.id) && (oldChoice?.participantIds?.includes(person.id) || oldChoice?.payerId === person.id))
@@ -254,7 +281,7 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
     }}>
       {fields.map(field => expenses && field.name === 'payer' ? <Field key="payer" label="Người thanh toán"><select name="payerId" required defaultValue={defaultPayer}>
         <option value="" disabled>Chọn thành viên</option>{selectablePeople.map(person => <option key={person.id} value={person.id}>{person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</option>)}
-      </select></Field> : <TextField key={field.name} field={field} value={row?.[field.name]} />)}
+      </select></Field> : <TextField key={field.name} field={field} value={row?.[field.name] || (field.name === 'name' ? draftName : '')} />)}
       {expenses && <ParticipantPicker people={selectablePeople} choice={oldChoice} currentIds={currentIds} />}
       {expenses && <Field label={row?.bill ? 'Thay ảnh hóa đơn (không bắt buộc)' : 'Ảnh hóa đơn (không bắt buộc)'}>
         <input type="file" name="bill" accept={imageTypes} />
@@ -309,6 +336,7 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
   }
 
   return <>
+    {editable && <ImportTrigger draft={importDraft} category={sectionId} onImport={name => openRow(null, name)} />}
     <SectionHeading title={title} description={description} editable={editable} busy={busy || (expenses && expenseView === 'settlement' && !trip.people.length)} addLabel={expenses && expenseView === 'settlement' ? 'Thêm đóng góp' : addLabel} onAdd={() => expenses && expenseView === 'settlement' ? openContributionDialog({ trip, save, modal }) : openRow()} expense={expenses} icon={{ people: 'people', expenses: 'expenses', transit: 'transit', rentalVehicles: 'transit' }[sectionId]} />
     {sectionTabs}
     {expenses && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
@@ -365,17 +393,15 @@ export function TableSection({ trip, sectionId, editable, busy, save, modal, exp
   </>
 }
 
-function HotelSection({ trip, editable, user, busy, save, modal }) {
+function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
   const hotels = trip.hotels ?? []
   const columns = trip.columns?.hotel ?? []
-  const votes = trip.votes ?? {}
-  const { counts, highest, tied } = hotelTally(hotels, votes)
 
   function updateColumns(nextColumns, transformRow) {
     return save({ ...trip, hotels: hotels.map(transformRow), columns: { ...trip.columns, hotel: nextColumns } }, 'Đã cập nhật cột.')
   }
 
-  function editHotel(hotel) {
+  function editHotel(hotel, draftName) {
     const editing = Boolean(hotel)
     modal.open(editing ? 'Sửa khách sạn' : 'Thêm khách sạn', <EditorForm close={modal.close} submitLabel={editing ? 'Lưu khách sạn' : 'Thêm khách sạn'} onSave={async data => {
       const { name, location, phone } = readFields(data, [nameField, { name: 'location', label: 'Địa điểm', required: true }, contactField])
@@ -384,7 +410,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
       const nextHotels = editing ? hotels.map(item => item.id === hotel.id ? candidate : item) : [...hotels, candidate]
       await save({ ...trip, hotels: nextHotels }, editing ? 'Đã lưu khách sạn.' : 'Đã thêm khách sạn.')
     }}>
-      <Field label="Tên khách sạn"><input name="name" defaultValue={hotel?.name} required maxLength={120} /></Field>
+      <Field label="Tên khách sạn"><input name="name" defaultValue={hotel?.name || draftName || ''} required maxLength={120} /></Field>
       <Field label="Địa điểm"><input name="location" defaultValue={hotel?.location} required maxLength={160} /></Field>
       <Field label="Số điện thoại (không bắt buộc)"><input name="phone" type="tel" defaultValue={hotel?.phone} maxLength={40} /></Field>
       <Field label="Ảnh khách sạn (không bắt buộc)"><input name="images" type="file" accept={imageTypes} multiple /></Field>
@@ -406,9 +432,8 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
 
   function removeHotel(hotel) {
     modal.open('Xóa lựa chọn khách sạn?', <EditorForm close={modal.close} submitLabel="Xóa khách sạn" onSave={() => {
-      const nextVotes = Object.fromEntries(Object.entries(votes).filter(([, hotelId]) => hotelId !== hotel.id))
-      return save({ ...trip, hotels: hotels.filter(item => item.id !== hotel.id), votes: nextVotes }, 'Đã xóa khách sạn.')
-    }} />, `“${hotel.name}” sẽ bị xóa cùng ảnh và phiếu bình chọn.`)
+      return save({ ...trip, hotels: hotels.filter(item => item.id !== hotel.id) }, 'Đã xóa khách sạn.')
+    }} />, `“${hotel.name}” sẽ bị xóa cùng ảnh.`)
   }
 
   function removePhoto(hotel, photo) {
@@ -418,36 +443,23 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
     }} />, `Bạn có muốn xóa ảnh của “${hotel.name}”?`)
   }
 
-  function voteFor(hotelId) {
-    if (!editable || !user?.id || busy) return
-    const alreadyVoted = votes[user.id] === hotelId
-    const nextVotes = { ...votes }
-    if (alreadyVoted) delete nextVotes[user.id]
-    else nextVotes[user.id] = hotelId
-    save({ ...trip, votes: nextVotes }, alreadyVoted ? 'Đã bỏ phiếu đã chọn.' : 'Đã lưu bình chọn.')
-      .catch(error => modal.toast(error.message))
-  }
-
   return <>
-    <SectionHeading title="Lựa chọn khách sạn" icon="hotel" description="So sánh chỗ ở. Mỗi người có thể bình chọn cho một khách sạn."
+    {editable && <ImportTrigger draft={importDraft} category="hotel" onImport={name => editHotel(null, name)} />}
+    <SectionHeading title="Lựa chọn khách sạn" icon="hotel" description="Lưu và so sánh những lựa chọn chỗ ở của nhóm."
       editable={editable} busy={busy} addLabel="Thêm khách sạn" onAdd={() => editHotel()} />
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
     </div>}
     {hotels.length ? <div className="table-scroll mobile-card-table" tabIndex={0} aria-label="Bảng lựa chọn khách sạn">
       <table className="hotel-table" style={{ minWidth: 1000 + columns.length * 160 }}>
-        <thead><tr><th scope="col" className="row-number" aria-label="Thứ tự">#</th><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><th scope="col"><ColumnLabel icon="people">Bình chọn</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
+        <thead><tr><th scope="col" className="row-number" aria-label="Thứ tự">#</th><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
         <tbody>{hotels.map((hotel, index) => {
-          const count = counts[hotel.id] ?? 0
-          const leads = highest > 0 && count === highest
-          const voted = user?.id && votes[user.id] === hotel.id
-          return <tr key={hotel.id} className={`mobile-card-row${leads ? ' hotel-leading-row' : ''}`}>
+          return <tr key={hotel.id} className="mobile-card-row">
             <td className="row-number">{index + 1}</td>
             <td className="mobile-card-main"><div className="hotel-name-title">{hotel.photos?.length > 0 && <button type="button" className="hotel-name-preview" aria-label={`Xem ảnh của ${hotel.name}`} onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={0} hotelName={hotel.name} onDelete={editable ? selected => removePhoto(hotel, selected) : undefined} busy={busy} />)}><SecureImage src={hotel.photos[0].url} alt="" loading="lazy" /></button>}<strong className="activity-name">{hotel.name}</strong></div>
               <div className="mobile-card-details"><dl>
                 <div className="mobile-detail hotel-location-detail"><dt>Địa điểm</dt><dd><span>{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</dd></div>
                 <div className="mobile-detail hotel-phone-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
-                <div className="mobile-detail hotel-vote-detail"><dt>Bình chọn</dt><dd><span className="hotel-mobile-vote-count">{count} phiếu {leads && (tied ? 'Đồng hạng nhất' : 'Nhiều phiếu nhất')}</span>{editable && user?.id && <button className={`button button-small hotel-vote${voted ? ' button-primary' : ''}`} type="button" disabled={busy} aria-label={`${voted ? 'Bỏ phiếu đã chọn cho' : 'Bình chọn cho'} ${hotel.name}`} aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}</dd></div>
                 <MobileCustomDetails columns={columns} row={hotel} />
               </dl></div>
             </td>
@@ -464,13 +476,6 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
               {editable && <button className="button button-small add-hotel-photos" type="button" disabled={busy}
                 aria-label={`Thêm ảnh cho ${hotel.name}`} onClick={() => addPhotos(hotel)}><Icon name="add" />Thêm ảnh</button>}
             </td>
-            <td><div className="hotel-vote-summary" aria-live="polite">
-              <span className="vote-count">{count} phiếu</span>
-              {leads && <span className="hotel-leader">{tied ? 'Đồng hạng nhất' : 'Nhiều phiếu nhất'}</span>}
-              {editable && user?.id && <button className={`button button-small hotel-vote${voted ? ' button-primary' : ''}`} type="button"
-                disabled={busy} aria-label={`${voted ? 'Bỏ phiếu đã chọn cho' : 'Bình chọn cho'} ${hotel.name}`}
-                aria-pressed={Boolean(voted)} onClick={() => voteFor(hotel.id)}>{voted ? 'Bỏ phiếu đã chọn' : 'Bình chọn'}</button>}
-            </div></td>
             <CustomCells columns={columns} row={hotel} editable={editable && !busy} onEdit={() => editHotel(hotel)} />
             {editable && <td className="row-action-cell"><SectionRowActions name={hotel.name} editLabel={`Sửa khách sạn ${hotel.name}`} busy={busy} onEdit={() => editHotel(hotel)} onRemove={() => removeHotel(hotel)} /></td>}
           </tr>
@@ -481,7 +486,7 @@ function HotelSection({ trip, editable, user, busy, save, modal }) {
 }
 
 function TransitSection(props) {
-  const [view, setView] = useState('transit')
+  const [view, setView] = useState(() => props.importDraft?.category === 'rentalVehicles' ? 'rentalVehicles' : 'transit')
   const tabs = <div className="transit-subtabs design-tabs transport-tabs" aria-label="Loại thông tin di chuyển">
       <button type="button" className={`button button-small${view === 'transit' ? ' button-primary' : ''}`} aria-pressed={view === 'transit'} onClick={() => setView('transit')}>Phương tiện</button>
       <button type="button" className={`button button-small${view === 'rentalVehicles' ? ' button-primary' : ''}`} aria-pressed={view === 'rentalVehicles'} onClick={() => setView('rentalVehicles')}>Xe thuê</button>

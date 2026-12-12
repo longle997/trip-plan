@@ -8,6 +8,7 @@ import {
   CustomHeaders,
   EditorForm,
   Field,
+  ImportTrigger,
   MobileCustomDetails,
   RowMoreMenu,
   RemoveButton,
@@ -40,7 +41,7 @@ export function DayGroup({ day, index, allDays, columnCount, children }) {
   </tbody>
 }
 
-function ActivityForm({ days, dayId, activity, columns, hourly, onSave, close }) {
+function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSave, close }) {
   return (
     <EditorForm onSave={onSave} close={close} submitLabel={activity ? 'Lưu hoạt động' : 'Thêm hoạt động'}>
       <Field label="Ngày">
@@ -49,7 +50,7 @@ function ActivityForm({ days, dayId, activity, columns, hourly, onSave, close })
         </select>
       </Field>
       <Field label="Hoạt động">
-        <input name="name" defaultValue={activity?.name} required maxLength={120} />
+        <input name="name" defaultValue={activity?.name || draftName || ''} required maxLength={120} />
       </Field>
       <Field label="Chi tiết hoạt động">
         <input name="detail" defaultValue={activity?.detail} maxLength={160} />
@@ -82,7 +83,7 @@ function ActivityForm({ days, dayId, activity, columns, hourly, onSave, close })
   );
 }
 
-export default function Itinerary({ trip, editable, busy, save, modal, sectionId = 'itinerary' }) {
+export default function Itinerary({ trip, editable, busy, save, modal, importDraft, sectionId = 'itinerary' }) {
   const days = trip.days;
   const columns = trip.columns[sectionId] || [];
   const activities = days.flatMap(day => day.activities);
@@ -104,7 +105,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
     }, 'Đã cập nhật cột.');
   }
 
-  function editActivity(day, activity) {
+  function editActivity(day, activity, draftName) {
     const availableDays = days.length ? days : [{ id: newId(), date: '', activities: [] }];
 
     async function submit(data) {
@@ -148,6 +149,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
         days={availableDays}
         dayId={day?.id || availableDays[0].id}
         activity={activity}
+        draftName={draftName}
         columns={columns}
         hourly={trip.mode === 'hourly'}
         onSave={submit}
@@ -307,6 +309,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, sectionId
 
   return (
     <>
+      {editable && <ImportTrigger draft={importDraft} category="activity" onImport={name => editActivity(days[0], null, name)} />}
       <div className="work-heading">
         <div>
           <h2 className="work-title">Kế hoạch từng ngày</h2>

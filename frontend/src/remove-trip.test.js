@@ -51,3 +51,18 @@ test('only the owner can delete a current trip, which then becomes inaccessible'
     assert.ok((await service.getTrip(sampleLink.id, '', sampleOwner)).trip)
   } finally { await server.close(); delete globalThis.indexedDB }
 })
+
+test('regranting in demo mode does not restore a deleted linked participant', async () => {
+  globalThis.indexedDB = indexedDb()
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('') } })
+  try {
+    const service = await server.ssrLoadModule('/src/service.js')
+    const owner = { id: 'owner@example.com' }
+    const { trip } = await service.createTrip({ title: 'Trip', mode: 'parts' }, owner)
+    const added = (await service.updateMembership(trip, owner, 'editor@example.com')).trip
+    assert.equal(added.people.length, 1)
+    const deleted = (await service.saveTrip({ ...added, people: [] }, '', owner)).trip
+    const repeated = (await service.updateMembership(deleted, owner, 'editor@example.com')).trip
+    assert.equal(repeated.people.length, 0)
+  } finally { await server.close(); delete globalThis.indexedDB }
+})

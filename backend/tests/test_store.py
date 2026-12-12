@@ -202,7 +202,7 @@ class PostgresRoundTripTests(unittest.TestCase):
         with self.assertRaises(TripNotFound):
             self.store.get_trip(self.trip_id, self.other)
 
-    def test_full_content_roundtrip_votes_funds_assets_and_rollback(self):
+    def test_full_content_roundtrip_funds_assets_and_rollback(self):
         trip = self.created['trip']
         key = trip.pop('shareKey')
         trip.pop('members'); trip.pop('ownerId'); trip.pop('revision')
@@ -232,7 +232,7 @@ class PostgresRoundTripTests(unittest.TestCase):
         self.assertEqual(saved['trip']['fund']['initial'],100)
         self.assertEqual(saved['trip']['transit'][0]['name'], 'Airport shuttle')
         self.assertEqual(self.store.get_trip(self.trip_id,None,key)['role'],'viewer')
-        # Vote by another editor survives a whole-trip update from the owner.
+        # Legacy hotel votes are retired while hotel data remains available.
         with self.psycopg.connect(self.url) as db:
             db.execute('insert into trip_plan.hotel_votes(trip_id,voter_id,hotel_id) values (%s,%s,%s)', (self.trip_id,self.other,hotel_id))
         updated=deepcopy(saved['trip']); updated.pop('ownerId'); updated.pop('members'); updated.pop('revision')
@@ -240,7 +240,8 @@ class PostgresRoundTripTests(unittest.TestCase):
         updated['votes']={str(self.owner):hotel_id, str(self.other):'not-a-valid-id'}
         result=self.store.save_trip(self.trip_id,self.owner,2,updated)
         self.assertEqual(result['trip']['transit'][0]['name'], 'Airport shuttle')
-        self.assertEqual(result['trip']['votes'][str(self.other)],hotel_id)
+        self.assertEqual(result['trip']['votes'], {})
+        self.assertEqual(result['trip']['hotels'][0]['id'], hotel_id)
         bad=deepcopy(updated);bad['fund']=None
         with self.assertRaises(ValueError): self.store.save_trip(self.trip_id,self.owner,3,bad)
         self.assertEqual(self.store.get_trip(self.trip_id,self.owner)['trip']['revision'],3)

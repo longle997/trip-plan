@@ -158,8 +158,8 @@ class TripStore:
         for hotel_id, aid in query('SELECT hotel_id,asset_id FROM trip_plan.hotel_photos WHERE trip_id=%s ORDER BY position'):
             photos.setdefault(str(hotel_id), []).append(asset(aid))
         hotels = [{'id': str(hid), 'name': name, 'location': location, 'phone': phone, 'photos': photos.get(str(hid), []), 'values': values} for hid, name, location, phone, values in query('SELECT id,name,location,phone,custom_values FROM trip_plan.hotels WHERE trip_id=%s ORDER BY position')]
-        vote_rows = query('SELECT voter_id,hotel_id FROM trip_plan.hotel_votes WHERE trip_id=%s')
-        votes = ({str(voter): str(hotel) for voter, hotel in vote_rows} if role != 'viewer' else {str(index): str(hotel) for index, (_voter, hotel) in enumerate(vote_rows)})
+        # Kept as an empty compatibility field; hotel-specific voting is retired.
+        votes = {}
         transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'arrivalDate': text_date(arrival_date), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, arrival_date, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,arrival_date,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
         rentals = [{'id': str(rid), 'name': name, 'phone': phone, 'location': location, 'pickupDate': text_date(pickup), 'returnDate': text_date(ret), 'values': values} for rid, name, phone, location, pickup, ret, values in query('SELECT id,name,phone,location,pickup_date,return_date,custom_values FROM trip_plan.rental_vehicles WHERE trip_id=%s ORDER BY position')]
         trip = {'id': str(trip_id), 'title': row[1], 'mode': row[2], 'revision': row[3], 'days': days, 'people': people, 'expenses': expenses, 'hotels': hotels, 'votes': votes, 'transit': transit, 'rentalVehicles': rentals, 'customSections': custom_sections, 'columns': columns, 'sectionOrder': [key for _sid, key, _name, _custom in sections if key != 'rentalVehicles']}
@@ -179,6 +179,8 @@ class TripStore:
             emails = query('SELECT u.email FROM trip_plan.trip_editors e JOIN auth.users u ON u.id=e.user_id WHERE e.trip_id=%s AND u.email IS NOT NULL ORDER BY u.email')
             pending = query('SELECT email FROM trip_plan.pending_editors WHERE trip_id=%s ORDER BY email')
             trip['members'] = sorted({email.lower() for (email,) in emails + pending if email})
+        from .polls import snapshot as poll_snapshot
+        trip['polls'] = poll_snapshot(cursor, trip_id, role == 'editor' or (viewer_id is not None and str(row[0]) == str(viewer_id)))
         return {'trip': trip, 'role': role}
 
     def create_trip(self, user_id, title, mode, start_date=None):
@@ -254,7 +256,7 @@ class TripStore:
         if content.get('id') is not None and _uuid(content['id']) != trip_id:
             raise ValueError('Trip identity mismatch')
         required = ('days', 'people', 'expenses', 'hotels', 'transit', 'rentalVehicles', 'customSections', 'sectionOrder')
-        if any(not isinstance(content.get(key), list) for key in required) or not isinstance(content.get('columns'), dict) or not isinstance(content.get('votes'), dict):
+        if any(not isinstance(content.get(key), list) for key in required) or not isinstance(content.get('columns'), dict) or not isinstance(content.get('votes', {}), dict):
             raise ValueError('Trip document is incomplete')
         title, mode = content.get('title'), content.get('mode')
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 100 or mode not in ('parts', 'hourly'):
@@ -356,8 +358,6 @@ class TripStore:
                 old_assets = {str(aid) for (aid,) in cur.fetchall()}
                 cur.execute('SELECT id FROM trip_plan.assets WHERE trip_id=%s', (trip_id,))
                 available_assets = {str(aid) for (aid,) in cur.fetchall()}
-                cur.execute('SELECT voter_id,hotel_id FROM trip_plan.hotel_votes WHERE trip_id=%s', (trip_id,))
-                existing_votes = {str(voter): str(hotel) for voter, hotel in cur.fetchall()}
                 cur.execute('SELECT initial_amount FROM trip_plan.funds WHERE trip_id=%s', (trip_id,))
                 current_fund = cur.fetchone()
                 cur.execute("SELECT to_regclass('trip_plan.trip_settlement') IS NOT NULL")
@@ -467,17 +467,6 @@ class TripStore:
                     cur.execute('INSERT INTO trip_plan.hotels(id,trip_id,position,name,location,phone,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)', (hid,trip_id,pos,string(item.get('name'),120,True),string(item.get('location'),160,True),string(item.get('phone',''),40),values(item,'hotel')))
                     for photo_pos,photo in enumerate(item.get('photos',[])):
                         cur.execute('INSERT INTO trip_plan.hotel_photos(trip_id,hotel_id,asset_id,position) VALUES (%s,%s,%s,%s)', (trip_id,hid,image(photo),photo_pos))
-                # Ignore any attempted edits to other users' votes. Deleting a
-                # hotel removes all votes for it, as in the frontend.
-                existing_votes.pop(str(user_id),None)
-                own_vote=content['votes'].get(str(user_id))
-                if own_vote is not None:
-                    own_vote=record_id(own_vote)
-                    if own_vote not in hotel_ids: raise ValueError('Invalid hotel vote')
-                    existing_votes[str(user_id)]=own_vote
-                for voter,hid in existing_votes.items():
-                    if hid in hotel_ids:
-                        cur.execute('INSERT INTO trip_plan.hotel_votes(trip_id,voter_id,hotel_id) VALUES (%s,%s,%s)', (trip_id,voter,hid))
                 for pos,item in enumerate(content['transit']):
                     start=optional_time(item.get('start'))
                     if not start or item.get('mode') not in ('Plane','Car'): raise ValueError('Invalid transit')

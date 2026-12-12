@@ -30,7 +30,7 @@ export default function SectionNav({ sidebar, trip, selected, select, add, manag
     return () => window.removeEventListener('resize', revealActive)
   }, [sidebar, selected, trip.sectionOrder, trip.customSections])
   const nav = <nav ref={navRef} className={sidebar ? 'nav-list' : 'sections'} aria-label={sidebar ? 'Điều hướng các mục' : 'Các mục trong chuyến đi'} tabIndex={sidebar ? undefined : 0}>
-    {sectionList(trip).map(([id, icon, name]) => <button key={id} type="button"
+    {[...sectionList(trip), ['vote', 'vote', 'Bình chọn']].map(([id, icon, name]) => <button key={id} type="button"
       className={`${sidebar ? 'nav-item' : 'section-button'} section-nav${selected === id ? ' active' : ''}`}
       data-section={id} aria-current={selected === id ? 'page' : undefined} onClick={() => select(id)}>
       <Icon name={id} className={sidebar ? 'nav-icon' : ''} />{name}

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
@@ -14,4 +15,10 @@ test('trip navigation stays compact and retains the labeled trip options menu', 
     assert.match(menu, /Tùy chọn chuyến đi/)
     assert.match(menu, /Nhập Excel/)
   } finally { await server.close() }
+})
+
+test('trip hero shows the original mountain header without a color overlay', async () => {
+  const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
+  assert.match(css, /\.trip-hero[\s\S]{0,400}url\('\.\/assets\/mountain-header\.png'\)/)
+  assert.doesNotMatch(css, /\.trip-hero[^{]*\{[^}]*linear-gradient/)
 })

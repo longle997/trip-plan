@@ -63,7 +63,7 @@ app = FastAPI(title='TripPlan API', lifespan=lifespan)
 origins = [value.strip() for value in os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',') if value.strip()]
 if '*' in origins:
     raise RuntimeError('CORS_ORIGINS must contain explicit origins')
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Authorization', 'Content-Type', 'If-Match', 'X-Trip-View-Key', 'X-Trip-Upload-Ticket'])
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Authorization', 'Content-Type', 'If-Match', 'X-Trip-View-Key', 'X-Trip-Upload-Ticket'])
 
 
 @app.get('/internal/cleanup')
@@ -256,6 +256,7 @@ async def get_trip(trip_id: UUID, user=Depends(current_user), view_key: str | No
 class MembershipChange(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     remove: bool = False
+    person_id: UUID | None = None
 
 
 @app.put('/trips/{trip_id}')
@@ -267,7 +268,7 @@ async def save_trip(trip_id: UUID, body: dict, user=Depends(current_user), if_ma
 @app.post('/trips/{trip_id}/members')
 async def change_membership(trip_id: UUID, body: MembershipChange, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
     require_user(user)
-    return await perform(update_membership, db, trip_id, user, revision(if_match), body.email, body.remove)
+    return await perform(update_membership, db, trip_id, user, revision(if_match), body.email, body.remove, body.person_id)
 
 
 @app.get('/trips/{trip_id}/share/validate', status_code=204)
@@ -287,3 +288,40 @@ async def delete_trip(trip_id: UUID, user=Depends(current_user), if_match: str |
     require_user(user)
     await perform(db.delete_trip, trip_id, user, revision(if_match))
     return Response(status_code=204)
+
+# A share key grants only ballot submission, never general trip mutation.
+@app.post('/trips/{trip_id}/polls')
+async def create_poll(trip_id: UUID, body: dict, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
+    from .polls import mutate
+    require_user(user)
+    return await perform(mutate, db, 'create', trip_id, user, revision(if_match), None, body)
+
+
+@app.patch('/trips/{trip_id}/polls/{poll_id}')
+async def update_poll(trip_id: UUID, poll_id: UUID, body: dict, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
+    from .polls import mutate
+    require_user(user)
+    return await perform(mutate, db, 'update', trip_id, user, revision(if_match), poll_id, body)
+
+
+@app.delete('/trips/{trip_id}/polls/{poll_id}')
+async def delete_poll(trip_id: UUID, poll_id: UUID, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
+    from .polls import mutate
+    require_user(user)
+    return await perform(mutate, db, 'delete', trip_id, user, revision(if_match), poll_id)
+
+
+@app.post('/trips/{trip_id}/polls/{poll_id}/ballots')
+async def cast_ballot(trip_id: UUID, poll_id: UUID, body: dict, user=Depends(current_user), view_key: str | None = Header(default=None, alias='X-Trip-View-Key'), db=Depends(store)):
+    from .polls import mutate
+    require_user(user)
+    if set(body) != {'optionId'}:
+        raise HTTPException(400, 'Invalid ballot')
+    return await perform(mutate, db, 'vote', trip_id, user, None, poll_id, body)
+
+
+@app.delete('/trips/{trip_id}/polls/{poll_id}/ballots/{member_id}')
+async def reset_ballot(trip_id: UUID, poll_id: UUID, member_id: UUID, user=Depends(current_user), if_match: str | None = Header(default=None, alias='If-Match'), db=Depends(store)):
+    from .polls import mutate
+    require_user(user)
+    return await perform(mutate, db, 'reset', trip_id, user, revision(if_match), poll_id, None, member_id)

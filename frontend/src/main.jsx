@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import Home from './Home.jsx'
 import Itinerary from './Itinerary.jsx'
 import Sections from './Sections.jsx'
+import Vote from './Vote.jsx'
 import { AddSection, CreateForm, ManageSections, SharePanel, SignInForm, sectionList } from './TripDialogs.jsx'
 import { Dialog, EditorForm, Field } from './ui.jsx'
-import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, tripRoute } from './model.js'
+import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, restoreSection, tripRoute } from './model.js'
 import * as service from './service.js'
-import { loadTripList } from './tripListLoader.js'
 import Icon from './Icons.jsx'
 import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
 import './styles.css'
@@ -17,67 +18,11 @@ function Brand({ onClick }) {
   </button>
 }
 
-function Home({ user, openCreate, openTrip, openSample, signIn, signOut, error, home, busy, navigate }) {
-  const [link, setLink] = useState('')
-  const [list, setList] = useState({ userId: null, status: 'loading', trips: [] })
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    if (!user) return undefined
-    return loadTripList(user, service.listTrips, setList)
-  }, [user?.id, retry])
-  return <section className="home-screen react-home" aria-label="Trang chủ TripPlan">
-    <div className="home-inner">
-      <nav className="home-nav">
-        <Brand onClick={home} />
-        <button type="button" className="button button-small" onClick={user ? signOut : signIn}>
-          {user ? 'Đăng xuất' : 'Đăng nhập'}
-        </button>
-      </nav>
-      <div className="home-hero">
-        <div className="home-copy">
-          <div className="eyebrow">Dành thời gian cho những điều thú vị</div>
-          <h1 className="home-title">Chuyến đi vui bắt đầu từ kế hoạch chung.</h1>
-          <p>Lưu lịch trình, thông tin và ý tưởng ở một nơi. Gửi liên kết để cả nhóm cùng lên kế hoạch.</p>
-          <button className="button button-primary" type="button" onClick={openCreate}><Icon name="add" />Tạo chuyến đi</button>
-          {service.demo && <button className="button home-sample" type="button" onClick={openSample} disabled={busy}>Mở chuyến đi mẫu</button>}
-          <div className="home-proof"><span>↗ Chia sẻ qua liên kết chỉ xem</span></div>
-          {service.demo && <p className="field-help">Bản thử lưu dữ liệu trên trình duyệt này.</p>}
-        </div>
-        <form className="home-card" onSubmit={event => { event.preventDefault(); openTrip(link) }}>
-          <h2>Đã có kế hoạch?</h2>
-          <p>Dán liên kết chuyến đi mà nhóm đã chia sẻ.</p>
-          <Field label="Liên kết chuyến đi"><input name="trip-link" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://…" /></Field>
-          <button type="submit" className="button button-primary home-wide">Mở chuyến đi <span aria-hidden="true">→</span></button>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="home-or">hoặc bắt đầu mới</div>
-          <button type="button" className="button home-wide" onClick={openCreate}><Icon name="add" />Tạo chuyến đi mới</button>
-        </form>
-        <div className="home-art" aria-hidden="true">
-          <div className="paper-note">
-            <div className="eyebrow">Vài ngày ở Kyoto</div>
-            <div className="note-day"><span>NGÀY 1 · SÁNG</span><strong>Đến nơi và nhận phòng</strong></div>
-            <div className="paper-line" />
-            <div className="note-day"><span>NGÀY 1 · CHIỀU</span><strong>Dạo quanh phố cổ</strong></div>
-            <div className="paper-line" />
-            <div className="note-day"><span>NGÀY 1 · TỐI</span><strong>Tìm một quán ăn nhỏ</strong></div>
-          </div>
-        </div>
-      </div>
-      {user && <section className="home-card" aria-label="Chuyến đi của bạn">
-        <h2>Chuyến đi của bạn</h2>
-        {(list.userId !== user.id || list.status === 'loading') && <p>Đang tải chuyến đi…</p>}
-        {list.userId === user.id && list.status === 'error' && <p role="alert">Không thể tải chuyến đi. <button type="button" className="button button-small" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>}
-        {list.userId === user.id && list.status === 'ready' && (list.trips.length ? <ul>{list.trips.map(trip => <li key={trip.id}><button type="button" className="button button-quiet" onClick={() => navigate({ id: trip.id })}>{trip.title} {trip.date && `· ${formatDate(trip.date)}`} · {trip.role === 'owner' ? 'Chủ chuyến đi' : 'Thành viên'}</button></li>)}</ul> : <p>Bạn chưa có chuyến đi nào.</p>)}
-      </section>}
-    </div>
-  </section>
-}
-
-
-function Workspace({ record, user, section, setSection, modal, update, busy, error, recent, navigate, home, openCreate, share, removeTrip, authAction }) {
+function Workspace({ record, user, section, setSection, modal, update, addEditor, busy, error, recent, navigate, home, openCreate, share, removeTrip, authAction, pollAction, importDraft, setImportDraft }) {
   const { trip, role } = record
   const editable = role === 'owner' || role === 'editor'
-  const visibleSection = sectionList(trip).some(([id]) => id === section) ? section : 'itinerary'
+  const visibleSection = section === 'vote' || importDraft || sectionList(trip).some(([id]) => id === section) ? section : 'itinerary'
+  const viewTrip = importDraft && ['hotel', 'transit'].includes(visibleSection) ? restoreSection(trip, visibleSection) : trip
   const days = trip.days || []
   const dates = days.map(day => day.date).filter(Boolean)
   const status = busy ? 'Đang lưu…' : service.demo ? 'Dữ liệu trên trình duyệt này' : editable ? 'Đã tải dữ liệu chuyến đi' : 'Chế độ chỉ xem'
@@ -132,7 +77,7 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
           <div className="trip-meta">
             <span>{dates.length ? `${formatDate(dates[0])}${dates.at(-1) !== dates[0] ? ` – ${formatDate(dates.at(-1))}` : ''}` : 'Chưa đặt ngày'}</span>
             <span className="meta-dot" /><span>{trip.people.length} thành viên</span>
-            {!editable && <><span className="meta-dot" /><strong>Chỉ xem</strong></>}
+            {!editable && <><span className="meta-dot" /><strong>Xem &amp; bình chọn</strong></>}
           </div>
         </div>
         <div className="header-right">
@@ -149,9 +94,12 @@ function Workspace({ record, user, section, setSection, modal, update, busy, err
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="workspace-layout">
         <section id="section-content" className="work-area" aria-label="Nội dung chuyến đi">
-          {visibleSection === 'itinerary'
-            ? <Itinerary trip={trip} sectionId={visibleSection} editable={editable} busy={busy} save={update} modal={modal} />
-            : <Sections trip={trip} sectionId={visibleSection} editable={editable} user={user} busy={busy} save={update} modal={modal} />}
+          {visibleSection === 'vote' ? <Vote trip={trip} role={role} user={user} busy={busy} modal={modal} pollAction={pollAction} onImport={(category, name) => {
+            setImportDraft({ id: crypto.randomUUID(), category, name })
+            setSection(category === 'activity' ? 'itinerary' : category === 'rentalVehicles' ? 'transit' : category)
+          }} /> : visibleSection === 'itinerary'
+            ? <Itinerary trip={viewTrip} sectionId={visibleSection} editable={editable} busy={busy} save={update} modal={modal} importDraft={importDraft} />
+            : <Sections trip={viewTrip} sectionId={visibleSection} editable={editable} role={role} addEditor={addEditor} user={user} busy={busy} save={update} modal={modal} importDraft={importDraft} />}
         </section>
       </div>
     </main>
@@ -168,6 +116,7 @@ function App() {
   const [user, setUser] = useState(undefined)
   const [record, setRecord] = useState(null)
   const [section, setSection] = useState('itinerary')
+  const [importDraft, setImportDraft] = useState(null)
   const [recent, setRecent] = useState({ userId: null, trips: [] })
   const [dialog, setDialog] = useState(null)
   const [toastText, setToastText] = useState('')
@@ -259,6 +208,7 @@ function App() {
     setDialog({ id: ++dialogCount.current, title, contents, description })
   }
   function close() {
+    setImportDraft(null)
     setDialog(null)
     const previous = opener.current
     requestAnimationFrame(() => {
@@ -304,6 +254,34 @@ function App() {
       if (accessRef.current !== identity) throw new Error('Phiên chuyến đi đã thay đổi.')
       setRecord({ ...refreshed, identity })
       throw new Error('Đã tải thay đổi mới. Kiểm tra nội dung rồi lưu lại để áp dụng chỉnh sửa.')
+    }
+  }
+  async function pollAction(kind, pollId, payload) {
+    const latest = latestRecord.current
+    if (!latest || latest.identity !== identity) throw new Error('Phiên chuyến đi đã thay đổi.')
+    if (latest.role === 'viewer' || !user || (kind === 'reset' && latest.role !== 'owner')) throw new Error('Bạn không có quyền thực hiện thao tác này.')
+    const operations = {
+      create: () => service.createPoll(latest.trip, payload, user, route.key),
+      edit: () => service.editPoll(latest.trip, pollId, payload, user, route.key),
+      delete: () => service.deletePoll(latest.trip, pollId, user, route.key),
+      vote: () => service.submitPollVote(latest.trip, pollId, payload.optionId, user, route.key),
+      reset: () => service.resetPollBallot(latest.trip, pollId, payload.memberId, user, route.key),
+    }
+    if (!operations[kind]) throw new Error('Thao tác không hợp lệ.')
+    try {
+      const next = await act(operations[kind])
+      const previous = latestRecord.current
+      if (previous?.role === 'owner' && next.role === 'owner' && previous.trip.id === next.trip.id && previous.trip.shareKey && !next.trip.shareKey) next.trip = { ...next.trip, shareKey: previous.trip.shareKey }
+      setRecord({ ...next, identity })
+      toast('Đã cập nhật bình chọn.')
+      return next
+    } catch (failure) {
+      if (failure.code === 'revision_conflict') {
+        const refreshed = await service.getTrip(route.id, route.key, user)
+        if (accessRef.current === identity) setRecord({ ...refreshed, identity })
+        throw new Error('Bình chọn đã thay đổi. Kiểm tra lại trước khi tiếp tục.')
+      }
+      throw failure
     }
   }
   function openCreate(account = user) {
@@ -353,6 +331,25 @@ function App() {
     }}>
       <p>Bạn có chắc muốn xóa “{shown.title}”? Toàn bộ nội dung sẽ bị xóa vĩnh viễn và mọi người sẽ không thể truy cập.</p>
     </EditorForm>)
+  }
+  async function addEditor(email, personId) {
+    const latest = latestRecord.current
+    if (!latest || latest.identity !== identity || latest.role !== 'owner') throw new Error('Bạn không có quyền quản lý chuyến đi.')
+    try {
+      const next = await act(() => service.updateMembership(latest.trip, user, email, false, personId))
+      if (accessRef.current !== identity) throw new Error('Phiên chuyến đi đã thay đổi.')
+      if (next.role === 'owner' && next.trip.id === latest.trip.id && latest.trip.shareKey && !next.trip.shareKey) next.trip = { ...next.trip, shareKey: latest.trip.shareKey }
+      setRecord({ ...next, identity })
+      toast('Đã thêm quyền chỉnh sửa. Tài khoản chưa xác nhận sẽ chờ kích hoạt.')
+    } catch (failure) {
+      if (failure.code === 'revision_conflict') {
+        const refreshed = await service.getTrip(route.id, route.key, user)
+        if (accessRef.current !== identity || refreshed.role !== 'owner') throw new Error('Bạn không có quyền quản lý chuyến đi.')
+        setRecord({ ...refreshed, identity })
+        throw new Error('Chuyến đi đã thay đổi. Đóng hộp thoại và thử lại.')
+      }
+      throw failure
+    }
   }
   function share() {
     const makeLink = (id, key) => key ? `${window.location.origin}${window.location.pathname}${tripRoute(id, key)}` : ''
@@ -414,13 +411,13 @@ function App() {
 
   return <>
     {!route
-      ? <Home key={user?.id || 'signed-out'} user={user} busy={busy} error={error} home={home} navigate={navigate} openCreate={() => openCreate()} openTrip={openLink}
+      ? <Home key={user?.id || 'signed-out'} user={user} busy={busy} error={error} clearError={() => setError('')} home={home} navigate={navigate} openCreate={() => openCreate()} openTrip={openLink}
         openSample={openSample} signIn={() => openSignIn()} signOut={signOut} />
       : current
-        ? <Workspace record={current} user={user} section={section} setSection={setSection} modal={modal} update={update}
+        ? <Workspace record={current} user={user} section={section} setSection={setSection} modal={modal} update={update} addEditor={addEditor}
           recent={current.role !== 'viewer' && user && recent.userId === user.id ? recent.trips : []}
           navigate={navigate} busy={busy} error={error} home={home} openCreate={() => openCreate()} share={share} removeTrip={removeTrip}
-          authAction={user ? signOut : () => openSignIn()} />
+          authAction={user ? signOut : () => openSignIn()} pollAction={pollAction} importDraft={importDraft} setImportDraft={setImportDraft} />
         : <main className="boot-state">
           <Brand onClick={home} />
           <h1>{error ? 'Không thể mở chuyến đi' : 'Đang mở chuyến đi…'}</h1>

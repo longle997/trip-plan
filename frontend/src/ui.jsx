@@ -93,6 +93,11 @@ export function RowMoreMenu({ label, title, children }) {
   </details>
 }
 
+export function ImportTrigger({ draft, category, onImport }) {
+  useEffect(() => { if (draft?.category === category) onImport(draft.name) }, [draft?.id, category])
+  return null
+}
+
 export function Field({ label, children }) {
   return <label className="field"><span>{label}</span>{children}</label>
 }

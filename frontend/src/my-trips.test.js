@@ -6,7 +6,8 @@ import { loadTripList } from './tripListLoader.js'
 test('home list is reset at sign-out and account change and ignores stale requests', async () => {
   const source = await readFile(new URL('./main.jsx', import.meta.url), 'utf8')
   assert.match(source, /<Home key=\{user\?\.id \|\| 'signed-out'\}/)
-  assert.match(source, /return loadTripList\(user, service.listTrips, setList\)/)
+  const home = await readFile(new URL('./Home.jsx', import.meta.url), 'utf8')
+  assert.match(home, /return loadTripList\(user, service.listTrips, setList\)/)
 })
 
 test('loading, errors, retry and stale requests keep account data isolated', async () => {

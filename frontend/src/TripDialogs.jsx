@@ -43,11 +43,12 @@ export function SignInForm({ close, onSignIn }) {
   const [notice, setNotice] = useState('')
   return <EditorForm className="auth-form" onCancel={close} cancelIcon="close" submitIcon={mode === 'signup' ? 'userAdd' : mode === 'resend' || mode === 'reset' ? 'mail' : 'login'} submitLabel={demo ? 'Đăng nhập bản thử' : mode === 'signup' ? 'Đăng ký' : mode === 'resend' || mode === 'reset' ? 'Gửi email' : 'Đăng nhập'} onSave={async data => {
     const email = data.get('email')
-    if (mode === 'signup') { await signUp(email, data.get('password')); setNotice('Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.') }
+    if (mode === 'signup') { await signUp(email, data.get('password'), data.get('name')); setNotice('Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.') }
     else if (mode === 'resend') { await resendVerification(email); setNotice('Nếu tài khoản cần xác nhận, email xác nhận đã được gửi.') }
     else if (mode === 'reset') { await requestPasswordReset(email); setNotice('Nếu tài khoản tồn tại, hãy kiểm tra email để đặt mật khẩu.') }
     else await onSignIn(email, data.get('password'))
   }}>
+    {!demo && mode === 'signup' && <Field label="Tên"><input name="name" autoComplete="name" maxLength={120} required /></Field>}
     <Field label="Email"><input name="email" type="email" autoComplete="email" required defaultValue={demo ? 'demo@tripplan.example' : ''} /></Field>
     {!demo && !['resend', 'reset'].includes(mode) && <Field label="Mật khẩu"><input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} /></Field>}
     {!demo && <div className="auth-options">
@@ -102,7 +103,7 @@ export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink,
     }
   }
   return <>
-    <p className="modal-copy">Ai có liên kết đều có thể xem chuyến đi. Thành viên đã đăng nhập có thể chỉnh sửa và bình chọn.</p>
+    <p className="modal-copy">Ai có liên kết đều có thể xem chuyến đi. Người được cấp quyền chỉnh sửa có thể chỉnh sửa và bình chọn.</p>
     {link && <div className="share-url"><code>{link}</code><button type="button" className="button button-primary button-small" onClick={copy}>Sao chép liên kết</button></div>}
     {!link && role === 'owner' && <p className="field-help">Liên kết trước không thể hiển thị lại. Tạo liên kết mới sẽ làm liên kết trước hết hiệu lực.</p>}
     {notice && <p className="field-help" role="status">{notice}</p>}
@@ -125,9 +126,6 @@ export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink,
             <span>{email}</span><button type="button" className="button button-small" onClick={() => { changeMember(email, true).catch(() => {}) }}>Gỡ quyền</button>
           </li>)}
         </ul>
-        <EditorForm submitLabel="Thêm quyền chỉnh sửa" onSave={async data => changeMember(data.get('email'), false)}>
-          <Field label="Email thành viên"><input name="email" type="email" required /></Field>
-        </EditorForm>
       </>}
     </>}
   </>

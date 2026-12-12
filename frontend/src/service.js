@@ -4,6 +4,7 @@ import { sampleTrip } from './sample.js'
 import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
 import { createRecoveryWatcher } from './authRecovery.js'
 import { validateSettlementTransition } from './settlement.js'
+import { validatePollDraft, syncPollMembers, castPollVote, resetPollVote } from './polls.js'
 
 export const demo = !import.meta.env.VITE_API_BASE_URL
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
@@ -71,8 +72,9 @@ function access(trip, user, key) {
 
 function response(trip, role) {
   if (role !== 'viewer') return { trip, role }
-  const { members, ownerId, shareKey, votes, ...view } = trip
-  return { trip: { ...view, votes: Object.fromEntries(Object.values(votes).map((hotel, i) => [i, hotel])) }, role }
+  const { members, ownerId, shareKey, editorPeople, votes = {}, ...view } = trip
+  const polls = (view.polls || []).map(poll => ({ ...poll, members: poll.members.map(({ email, ...member }, i) => ({ ...member, id: `voter-${i}` })) }))
+  return { trip: { ...view, polls, votes: Object.fromEntries(Object.values(votes).map((hotel, i) => [i, hotel])) }, role }
 }
 
 async function request(path, { method = 'GET', data, key, revision } = {}) {
@@ -101,6 +103,8 @@ async function request(path, { method = 'GET', data, key, revision } = {}) {
 
 const tripPath = id => `/trips/${encodeURIComponent(id)}`
 const demoUser = email => email ? { id: email, email } : null
+// Demo identities are locally simulated; real accounts provide their own display name.
+const demoVoters = trip => [trip.ownerId, ...(trip.members || [])].filter(Boolean).map(email => ({ id: email, name: email.split('@')[0], email }))
 const authReturnStorage = () => { try { return window.localStorage } catch { return null } }
 
 export function observeUser(onUser, onError, onRecovery = () => {}) {
@@ -150,9 +154,11 @@ export async function signIn(email, password) {
   return data.user
 }
 
-export async function signUp(email, password) {
+export async function signUp(email, password, name) {
   if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng ký.')
-  const { data, error } = await auth.auth.signUp({ email: email.trim().toLowerCase(), password, options: { emailRedirectTo: verificationRedirect() } })
+  const displayName = String(name || '').trim()
+  if (!displayName || displayName.length > 120) throw new Error('Nhập tên (tối đa 120 ký tự).')
+  const { data, error } = await auth.auth.signUp({ email: email.trim().toLowerCase(), password, options: { emailRedirectTo: verificationRedirect(), data: { display_name: displayName } } })
   if (error) throw new Error(error.code === 'weak_password' ? 'Mật khẩu quá yếu. Hãy chọn mật khẩu mạnh hơn.' : 'Không thể đăng ký. Kiểm tra thông tin và thử lại.')
   if (data.session) {
     await auth.auth.signOut()
@@ -234,22 +240,76 @@ export function createTrip(input, user) {
 }
 
 export function saveTrip(candidate, key, user) {
-  const { ownerId, members, shareKey, revision, ...content } = candidate
+  const { ownerId, members, shareKey, editorPeople, revision, ...content } = candidate
   if (!demo) return request(tripPath(candidate.id), { method: 'PUT', data: content, key, revision })
   return transaction('readwrite', ({ get, put }) => get(candidate.id, current => {
     const role = access(current, user, key)
     if (role === 'viewer') throw new Error(forbidden)
     if (current.revision !== revision || current.shareKey !== shareKey) throw revisionConflict()
     validateSettlementTransition(current, content)
-    const validHotels = new Set(content.hotels.map(hotel => hotel.id))
-    const votes = Object.fromEntries(Object.entries(current.votes).filter(([, hotelId]) => validHotels.has(hotelId)))
-    const choice = content.votes[user.id]
-    if (validHotels.has(choice)) votes[user.id] = choice
-    else delete votes[user.id]
-    const trip = { ...current, ...content, votes, revision: revision + 1 }
+    const polls = current.polls || []
+    const trip = { ...current, ...content, votes: {}, polls, revision: revision + 1 }
     put(trip)
     return response(trip, role)
   }))
+}
+
+function pollPath(tripId, pollId = '') {
+  return `${tripPath(tripId)}/polls${pollId ? `/${encodeURIComponent(pollId)}` : ''}`
+}
+function demoPollMutation(trip, user, key, mutation, editorOnly = true, requireRevision = true) {
+  return transaction('readwrite', ({ get, put }) => get(trip.id, current => {
+    const role = access(current, user, key)
+    if (editorOnly && role === 'viewer') throw new Error(forbidden)
+    if (requireRevision && current.revision !== trip.revision) throw revisionConflict()
+    const next = { ...current, polls: mutation(current, current.polls || []), revision: current.revision + 1 }
+    put(next)
+    return response(next, role)
+  }))
+}
+export function createPoll(trip, draft, user, key) {
+  const valid = validatePollDraft(draft)
+  if (!demo) return request(pollPath(trip.id), { method: 'POST', data: valid, revision: trip.revision })
+  return demoPollMutation(trip, user, key, (current, polls) => [...polls, {
+    id: newId(), ...valid, completed: false, optionsLocked: false,
+    members: demoVoters(current).map(person => ({ ...person, optionId: null })),
+  }])
+}
+export function editPoll(trip, pollId, draft, user, key) {
+  const valid = validatePollDraft(draft)
+  if (!demo) return request(pollPath(trip.id, pollId), { method: 'PATCH', data: valid, revision: trip.revision })
+  return demoPollMutation(trip, user, key, (_current, polls) => {
+    const existing = polls.find(poll => poll.id === pollId)
+    if (!existing) throw new Error('Không tìm thấy bình chọn.')
+    if (existing.optionsLocked && (valid.category !== existing.category || JSON.stringify(valid.options) !== JSON.stringify(existing.options))) throw new Error('Không thể thay đổi lựa chọn sau khi có phiếu.')
+    return polls.map(poll => poll.id === pollId ? { ...poll, ...valid } : poll)
+  })
+}
+export function deletePoll(trip, pollId, user, key) {
+  if (!demo) return request(pollPath(trip.id, pollId), { method: 'DELETE', revision: trip.revision })
+  return demoPollMutation(trip, user, key, (_current, polls) => {
+    if (!polls.some(poll => poll.id === pollId)) throw new Error('Không tìm thấy bình chọn.')
+    return polls.filter(poll => poll.id !== pollId)
+  })
+}
+export function submitPollVote(trip, pollId, optionId, user, key) {
+  if (!user?.id) throw new Error(forbidden)
+  if (!demo) return request(`${pollPath(trip.id, pollId)}/ballots`, { method: 'POST', data: { optionId } })
+  return demoPollMutation(trip, user, key, (_current, polls) => {
+    const poll = polls.find(item => item.id === pollId)
+    if (!poll) throw new Error('Không tìm thấy bình chọn.')
+    return polls.map(item => item.id === pollId ? castPollVote(poll, user.id, optionId) : item)
+  }, true, false)
+}
+export function resetPollBallot(trip, pollId, memberId, user, key) {
+  if (!user?.id) throw new Error(forbidden)
+  if (!demo) return request(`${pollPath(trip.id, pollId)}/ballots/${encodeURIComponent(memberId)}`, { method: 'DELETE', revision: trip.revision })
+  return demoPollMutation(trip, user, key, (current, polls) => {
+    if (current.ownerId !== user.id) throw new Error(forbidden)
+    const poll = polls.find(item => item.id === pollId)
+    if (!poll) throw new Error('Không tìm thấy bình chọn.')
+    return polls.map(item => item.id === pollId ? resetPollVote(poll, memberId, demoVoters(current)) : item)
+  })
 }
 
 export function deleteTrip(trip, user) {
@@ -276,16 +336,27 @@ export function rotateShare(trip, user) {
   return ownerChange(trip, user, () => ({ shareKey: newId() }))
 }
 
-export function updateMembership(trip, user, email, remove = false) {
-  const data = { email: email.trim().toLowerCase(), remove }
+export function updateMembership(trip, user, email, remove = false, personId = '') {
+  const data = { email: email.trim().toLowerCase(), remove, ...(personId ? { person_id: personId } : {}) }
   if (!demo) return request(`${tripPath(trip.id)}/members`, { method: 'POST', data, revision: trip.revision })
   return ownerChange(trip, user, current => {
     if (data.email === current.ownerId) throw new Error('Chủ chuyến đi đã có quyền quản lý.')
     const members = current.members.filter(member => member !== data.email)
     if (!remove) members.push(data.email)
-    const votes = { ...current.votes }
-    if (remove) delete votes[data.email]
-    return { members, votes }
+    const editorPeople = { ...(current.editorPeople || {}) }
+    const people = [...(current.people || [])]
+    if (remove) delete editorPeople[data.email]
+    if (personId) {
+      if (remove || !people.some(person => person.id === personId) || (editorPeople[data.email] && editorPeople[data.email] !== personId) || Object.entries(editorPeople).some(([key, id]) => key !== data.email && id === personId)) throw new Error('Thành viên không hợp lệ hoặc đã được liên kết.')
+      editorPeople[data.email] = personId
+    }
+    if (!remove && !editorPeople[data.email]) {
+      const id = newId()
+      editorPeople[data.email] = id
+      people.push({ id, name: data.email.split('@')[0], phone: '', values: {} })
+    }
+    const polls = (current.polls || []).map(poll => syncPollMembers(poll, demoVoters({ ...current, members })))
+    return { members, people, editorPeople, polls, votes: {} }
   })
 }
 
