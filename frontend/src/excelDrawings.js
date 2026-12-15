@@ -19,6 +19,8 @@ function join(fromFile, target) {
 }
 
 function resolveRel(relsFile, target) {
+  if (!target) return ''
+  if (target.startsWith('/')) return target.replace(/^\/+/, '')
   return join(relsFile.replace(/\/_rels\/[^/]+$/, '/part'), target)
 }
 
@@ -51,7 +53,7 @@ export function listMappedPictures(zipBytes, imported) {
   const workbook = decode(files, 'xl/workbook.xml')
   const workbookRels = relationships(decode(files, 'xl/_rels/workbook.xml.rels'))
   const grouped = { hotels: {}, foodPlaces: {}, expenses: {} }
-  for (const match of workbook.matchAll(/<sheet\b([^>]*)\/?>/g)) {
+  for (const match of workbook.matchAll(/<(?:\w+:)?sheet\b([^>]*)\/?>/g)) {
     const name = /name="([^"]+)"/.exec(match[1])?.[1]
     const rid = / r:id="([^"]+)"/.exec(match[1])?.[1]
     const key = pictureSheets[name]

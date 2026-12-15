@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import writeExcelFile from 'write-excel-file/node'
 import readExcelFile from 'read-excel-file/node'
 import { zipSync } from 'fflate'
@@ -148,14 +149,20 @@ test('preview lists missing, replace, append, and image counts', () => {
   assert.match(previewLines(imported, 'append').join('\n'), /Khách sạn: 0 dòng — giữ nguyên/)
 })
 
-function drawingZip(sheetName, anchors) {
+function drawingZip(sheetName, anchors, { absolute = false, prefixed = false } = {}) {
+  const sheetTarget = absolute ? '/xl/worksheets/sheet1.xml' : 'worksheets/sheet1.xml'
+  const drawingTarget = absolute ? '/xl/drawings/drawing1.xml' : '../drawings/drawing1.xml'
+  const imageTarget = index => (absolute ? `/xl/media/image${index}.png` : `../media/image${index}.png`)
+  const workbookXml = prefixed
+    ? `<?xml version="1.0"?><x:workbook xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><x:sheets><x:sheet name="${sheetName}" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>`
+    : `<?xml version="1.0"?><workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`
   const files = {
-    'xl/workbook.xml': Buffer.from(`<?xml version="1.0"?><workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
-    'xl/_rels/workbook.xml.rels': Buffer.from('<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+    'xl/workbook.xml': Buffer.from(workbookXml),
+    'xl/_rels/workbook.xml.rels': Buffer.from(`<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${sheetTarget}"/></Relationships>`),
     'xl/worksheets/sheet1.xml': Buffer.from('<worksheet/>'),
-    'xl/worksheets/_rels/sheet1.xml.rels': Buffer.from('<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>'),
+    'xl/worksheets/_rels/sheet1.xml.rels': Buffer.from(`<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="${drawingTarget}"/></Relationships>`),
     'xl/drawings/drawing1.xml': Buffer.from(`<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors.map((row, i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>4</xdr:col><xdr:row>${row}</xdr:row></xdr:from><a:blip r:embed="rId${i + 1}"/></xdr:oneCellAnchor>`).join('')}</xdr:wsDr>`),
-    'xl/drawings/_rels/drawing1.xml.rels': Buffer.from(`<Relationships>${anchors.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${i + 1}.png"/>`).join('')}</Relationships>`),
+    'xl/drawings/_rels/drawing1.xml.rels': Buffer.from(`<Relationships>${anchors.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${imageTarget(i + 1)}"/>`).join('')}</Relationships>`),
   }
   anchors.forEach((_, i) => { files[`xl/media/image${i + 1}.png`] = png })
   return zipSync(files)
@@ -205,4 +212,22 @@ test('drawings map to food, hotel, and expense rows and ignore other sheets', ()
   assert.deepEqual(ignored.hotels, {})
   const header = listMappedPictures(drawingZip('Ăn uống', [0, 9]), { foodPlaces: [{}] })
   assert.equal(Object.keys(header.foodPlaces).length, 0)
+})
+
+test('LibreOffice absolute drawing targets map to food rows', () => {
+  const food = listMappedPictures(drawingZip('Ăn uống', [1, 2], { absolute: true, prefixed: true }), { foodPlaces: [{}, {}] })
+  assert.equal(imageCounts(food).foodPlaces, 2)
+  assert.equal(food.foodPlaces[0].length, 1)
+  assert.equal(food.foodPlaces[1].length, 1)
+})
+
+test('DaLat validated workbook maps LibreOffice Ăn uống photos', async () => {
+  const bytes = readFileSync(new URL('../../TripPlan-DaLat-import-validated.xlsx', import.meta.url))
+  const imported = parseWorkbook(await readExcelFile(bytes))
+  const mapped = listMappedPictures(bytes, imported)
+  assert.equal(imported.foodPlaces.length, 37)
+  assert.equal(imageCounts(mapped).foodPlaces, 10)
+  assert.equal(imageCounts(mapped).hotels, 0)
+  assert.equal(imageCounts(mapped).expenses, 0)
+  assert.equal(mapped.foodPlaces[0].length, 1)
 })

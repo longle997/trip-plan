@@ -114,7 +114,7 @@ test('activity form drops Chi tiết and Maps URL; note has no maxLength', async
   } finally { await server.close() }
 })
 
-test('activity list hides detail, derives map from location, and shows dash for empty notes', async () => {
+test('activity list hides detail, derives map from location, and hides empty mobile notes', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
@@ -140,7 +140,7 @@ test('activity list hides detail, derives map from location, and shows dash for 
     assert.doesNotMatch(html, /q=HoiAn/)
     assert.match(html, /href="https:\/\/maps\.google\.com\/\?q=%C4%90%C3%A0%20L%E1%BA%A1t"/)
     assert.match(html, /class="notes-value">—/)
-    assert.match(html, /class="itinerary-mobile-note">—/)
+    assert.doesNotMatch(html, /class="itinerary-mobile-note"/)
     assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)
   } finally { await server.close() }
 })

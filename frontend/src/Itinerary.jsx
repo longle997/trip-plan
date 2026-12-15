@@ -263,11 +263,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                     <Icon name="pin" />
                     <span className="itinerary-location-content">
                       <span>{activity.location || 'Chưa có địa điểm'}</span>
-                      {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}>Xem bản đồ</a>}
                     </span>
                   </div>
-                  <NoteDisclosure note={activity.note} className="itinerary-mobile-note" />
                 </div>
+                {(locationUrl || activity.note) && <div className="itinerary-mobile-actions">
+                  {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Xem bản đồ</a>}
+                  {activity.note && <NoteDisclosure note={activity.note} className="itinerary-mobile-note" />}
+                </div>}
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
               <td className="itinerary-desktop-location">

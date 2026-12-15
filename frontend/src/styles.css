@@ -4808,6 +4808,73 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-card-footer .map-link { margin-left: 0; min-height: 44px; }
 .favourite-eaten { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid #d9e5d8; border-radius: 999px; color: #28523a; background: #f0f6ee; }
 .favourite-eaten input { accent-color: #205b38; }
+.work-area .map-link,
+.itinerary-note-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #a9c0af;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--green-deep);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.work-area .map-link:hover,
+.itinerary-note-disclosure > summary:hover { background: var(--green-soft); text-decoration: none; }
+.work-area .map-link:focus-visible,
+.itinerary-note-disclosure > summary:focus-visible { outline: 3px solid #5c8367; outline-offset: 2px; }
+.itinerary-note-disclosure .note-toggle { width: auto; height: auto; border: 0; background: transparent; }
+.itinerary-mobile-actions { display: none; }
+@media (min-width: 1025px) {
+  .work-area .map-link { min-height: 32px; padding: 5px 9px; }
+  .itinerary-table .itinerary-note-disclosure > summary { min-height: 32px; padding: 5px 9px; }
+  .itinerary-table .mobile-card-row > td { vertical-align: top; }
+  .hotel-photo-cell .hotel-photos-empty { margin-right: 12px; }
+  .hotel-table td > .table-location { display: block; }
+  .hotel-table td > .table-location + .map-link { margin: 6px 0 0; }
+}
+@media (max-width: 1024px) {
+  .work-area .transit-subtabs { width: 100%; padding-right: 4px; }
+  .work-area .transit-subtabs .button { flex: 1 1 0; min-width: 0; }
+  .work-area .map-link { position: relative; min-height: 36px; padding: 6px 10px; }
+  .work-area .map-link::after { content: ''; position: absolute; inset: -4px 0; }
+  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; }
+  .itinerary-table .mobile-card-row:has(> .row-action-cell) .itinerary-mobile-actions { width: calc(100% + 48px); }
+  .itinerary-mobile-actions .map-link { margin: 4px 0 0; }
+  .itinerary-mobile-actions .itinerary-mobile-note { margin-left: auto; width: calc(100% - 140px); min-width: 0; }
+  .itinerary-mobile-actions .itinerary-mobile-note > summary { align-self: flex-end; width: 102px; max-width: 100%; white-space: nowrap; }
+  .itinerary-mobile-actions .itinerary-mobile-note > span { width: calc(100% + 140px); margin-left: -140px; overflow-wrap: anywhere; }
+  .mobile-card-table .hotel-table .mobile-card-row > .hotel-photo-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 6px; }
+  .hotel-table .mobile-photo-label { margin-right: 0; }
+  .hotel-table .hotel-photos-empty { margin-right: 0; }
+  .hotel-table .hotel-photos-empty + .add-hotel-photos { margin-left: auto; padding-inline: 8px; }
+  .hotel-table .hotel-gallery { flex-basis: 100%; }
+  .hotel-table .hotel-location-detail dd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .hotel-table .hotel-location-detail dd .map-link { margin-left: 0; }
+  .transit-table .transit-pickup-detail .table-location,
+  .rental-table .rental-info-detail .table-location { display: block; }
+  .transit-table .transit-pickup-detail .map-link,
+  .rental-table .rental-info-detail .map-link { margin: 6px 0 0; }
+  .expense-table .mobile-card-main:has(> .mobile-card-receipt) > .mobile-card-details:not([open]),
+  .expense-table .mobile-card-main > .mobile-card-details { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; margin-top: 8px; pointer-events: none; }
+  .expense-table .mobile-card-row:has(> .row-action-cell) .mobile-card-details { width: calc(100% + 48px); }
+  .expense-table .mobile-card-details > summary, .expense-table .mobile-card-details > dl { pointer-events: auto; }
+  .expense-table .mobile-card-main > .mobile-card-receipt { position: relative; z-index: 1; align-self: start; }
+  .expense-table .mobile-card-receipt .expense-bill { max-width: none; white-space: nowrap; }
+  .expense-table .mobile-card-details > summary { width: 132px; max-width: 100%; min-height: 44px; margin-left: auto; padding: 8px 10px; white-space: nowrap; border: 1px solid #a9c0af; border-radius: 8px; background: var(--panel); color: var(--green-deep); }
+  .expense-table .mobile-card-details > summary:hover { background: var(--green-soft); }
+  .expense-table .mobile-card-details > summary:focus-visible { outline: 3px solid #5c8367; outline-offset: 2px; }
+}
+@media (max-width: 360px) {
+  .itinerary-mobile-actions { gap: 4px !important; }
+  .itinerary-mobile-actions .map-link, .itinerary-mobile-actions .itinerary-mobile-note > summary { padding-inline: 10px; }
+}
 .favourite-card .hotel-gallery { width: 100%; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
 .favourite-card .hotel-photo { width: 100%; }
 .favourite-card .hotel-photo-item { min-width: 0; }
