@@ -818,6 +818,51 @@ td.day-cell {
   color: var(--muted);
 }
 
+.itinerary-note-disclosure > summary {
+  cursor: pointer;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  color: var(--green-deep);
+}
+
+.itinerary-note-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.itinerary-note-disclosure .note-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--panel);
+}
+
+.itinerary-note-disclosure .note-toggle .app-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.itinerary-note-disclosure[open] .note-toggle .app-icon {
+  transform: rotate(180deg);
+}
+
+.itinerary-note-disclosure > summary:focus-visible {
+  outline: 3px solid #5c8367;
+  outline-offset: 2px;
+}
+
+.itinerary-note-disclosure > span {
+  display: block;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
 .add-day-row {
   display: flex;
   align-items: center;
@@ -1270,6 +1315,207 @@ td.day-cell {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 9px;
+}
+
+.app-dialog:has(.excel-import) {
+  overflow-y: auto;
+}
+
+.excel-import {
+  display: grid;
+  gap: 12px;
+}
+
+.excel-import-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.excel-import-template {
+  width: fit-content;
+  min-height: 37px;
+  padding: 0 14px;
+}
+
+.excel-import-modes {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.excel-import-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.excel-import-mode input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--green);
+}
+
+.excel-import-mode-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.excel-import-mode-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.excel-import-mode-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.excel-import-mode-hint.is-risk {
+  color: var(--clay);
+}
+
+.excel-import-mode.is-selected {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.excel-import-mode:focus-within {
+  outline: 3px solid #5c8367;
+  outline-offset: 2px;
+}
+
+.excel-import-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 14px 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.excel-import-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.excel-import-file input[type="file"]:focus {
+  outline: none;
+}
+
+.excel-import-file .app-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--green);
+}
+
+.excel-import-file-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.excel-import-file-title {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.excel-import-file-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.excel-import-file:focus-within,
+.excel-import-file.has-file {
+  border-color: var(--green);
+}
+
+.excel-import-file:focus-within {
+  outline: 3px solid #5c8367;
+  outline-offset: 2px;
+}
+
+.excel-import-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.excel-import-preview {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.excel-import-preview p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.excel-import-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.excel-import-confirm input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+
+.excel-import .modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.excel-import .modal-actions .button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
 }
 
 .choice {
@@ -3446,6 +3692,10 @@ details.column-actions {
   .app-dialog .modal-actions .button {
     min-height: 44px;
   }
+
+  .excel-import-template {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 450px) {
@@ -3752,6 +4002,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .itinerary-table .itinerary-mobile-time { float:none; grid-column:1; grid-row:1 / span 4; align-self:start; margin:2px 0 0; padding-right:10px; border-right:1px solid var(--line-strong); color:var(--green-deep); font-size:14px; font-weight:700; line-height:1.4; }
   .itinerary-table .mobile-card-main > .activity-name, .itinerary-table .mobile-card-main > .activity-note, .itinerary-mobile-summary, .itinerary-mobile-fields { grid-column:2; min-width:0; }
   .itinerary-mobile-location, .itinerary-mobile-note { display:flex; align-items:flex-start; gap:6px; }
+  details.itinerary-mobile-note { flex-direction:column; align-items:stretch; }
   .itinerary-mobile-location .app-icon, .itinerary-mobile-note .app-icon { flex:0 0 auto; margin-top:2px; }
   .itinerary-location-content { display:flex; flex-wrap:wrap; gap:2px 6px; min-width:0; }
   .itinerary-location-content .map-link { margin-left:0; }
@@ -4512,3 +4763,71 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .member-kind button:focus-visible { outline: 2px solid #a27025; outline-offset: 2px; }
 .member-kind button svg { width: 18px; height: 18px; flex: none; }
 .member-kind-description { margin: 14px 0 18px; color: #586b60; line-height: 1.5; }
+.favourite-section { display: flex; flex-direction: column; gap: 24px; }
+.favourite-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.favourite-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.favourite-title h2 { margin: 0; color: #194b34; font-size: 24px; line-height: 1.25; }
+.favourite-heading p { margin: 6px 0 0; color: #5b7064; line-height: 1.5; }
+.favourite-count, .favourite-fee { display: inline-flex; align-items: center; border-radius: 999px; background: #e7f1e4; color: #24553a; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+.favourite-fee, .favourite-fee-plain { gap: 5px; }
+.favourite-fee-plain { display: inline-flex; align-items: center; }
+.favourite-fee .app-icon, .favourite-fee-plain .app-icon { width: 15px; height: 15px; flex: none; }
+.favourite-add { flex: none; }
+.favourite-tabs { display: inline-flex; align-self: flex-start; padding: 4px; gap: 4px; border: 1px solid #dce6d9; border-radius: 10px; background: #f1f5ef; }
+.favourite-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 7px; background: transparent; color: #4a6052; font: inherit; font-weight: 700; cursor: pointer; }
+.favourite-tabs button[aria-pressed="true"] { background: #205b38; color: #fff; }
+.favourite-tabs button span { padding: 2px 7px; border-radius: 999px; background: rgba(125,150,120,.2); }
+.favourite-tabs button:focus-visible, .favourite-card button:focus-visible, .favourite-card a:focus-visible { outline: 2px solid #b27a29; outline-offset: 2px; }
+.favourite-tabs .app-icon { width: 17px; height: 17px; }
+.favourite-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.favourite-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 18px; border: 1px solid #dce7dc; border-radius: 12px; background: #fff; }
+.favourite-card-top, .favourite-card-controls, .favourite-desktop-actions, .favourite-card-footer { display: flex; align-items: center; gap: 8px; }
+.favourite-card-top, .favourite-card-footer { justify-content: space-between; }
+.favourite-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; background: #e6f1e4; color: #205b38; }
+.favourite-card-icon .app-icon { width: 20px; height: 20px; }
+.favourite-number { color: #68796c; font-size: 12px; }
+.favourite-desktop-actions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; }
+.favourite-delete { color: #b8372d; }
+.favourite-mobile-actions { display: none; }
+.favourite-card-content { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; }
+.favourite-card-content h3 { margin: 0; color: #173528; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.favourite-card-content p { margin: 0; color: #5b7064; overflow-wrap: anywhere; }
+.favourite-meta { display: flex; flex-wrap: wrap; gap: 10px 16px; color: #53685c; min-width: 0; max-width: 100%; }
+.favourite-meta span, .favourite-fee, .favourite-fee-plain { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.favourite-fee-plain { color: #263e32; font-variant-numeric: tabular-nums; }
+.favourite-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.favourite-food-card .favourite-card-icon, .favourite-food-card .favourite-number { display: none; }
+.favourite-food-card { position: relative; }
+.favourite-food-card .favourite-card-top { position: absolute; top: 18px; right: 18px; justify-content: flex-end; }
+.favourite-food-card .favourite-name-row { padding-right: 86px; }
+.favourite-food-card .favourite-card-footer { justify-content: flex-end; }
+.favourite-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.favourite-meta .app-icon { width: 15px; height: 15px; flex: none; }
+.favourite-name-row .favourite-eaten { min-height: 26px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.favourite-card-footer { flex-wrap: wrap; padding-top: 14px; border-top: 1px solid #e4ebe3; }
+.favourite-card-footer .map-link { margin-left: 0; min-height: 44px; }
+.favourite-eaten { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid #d9e5d8; border-radius: 999px; color: #28523a; background: #f0f6ee; }
+.favourite-eaten input { accent-color: #205b38; }
+.favourite-card .hotel-gallery { width: 100%; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+.favourite-card .hotel-photo { width: 100%; }
+.favourite-card .hotel-photo-item { min-width: 0; }
+.favourite-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.favourite-hours .field { min-width: 0; }
+.favourite-form-checkbox { display: inline-flex; align-items: center; gap: 8px; color: #52675b; font-weight: 600; }
+.favourite-form-checkbox input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #205b38; }
+@media (max-width: 1100px) { .favourite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .favourite-section { gap: 18px; }
+  .favourite-heading { flex-direction: column; align-items: stretch; }
+  .favourite-title h2 { font-size: 20px; }
+  .favourite-add { width: 100%; min-height: 44px; justify-content: center; }
+  .favourite-tabs { display: flex; align-self: stretch; }
+  .favourite-tabs button { flex: 1; min-width: 0; min-height: 44px; padding: 8px 5px; white-space: nowrap; }
+  .favourite-grid { grid-template-columns: minmax(0, 1fr); }
+  .favourite-card { padding: 14px; }
+  .favourite-food-card .favourite-card-top { top: 14px; right: 14px; }
+  .favourite-food-card .favourite-name-row { padding-right: 52px; }
+  .favourite-desktop-actions { display: none; }
+  .favourite-mobile-actions, .favourite-mobile-actions .activity-actions-more { display: block; }
+  .favourite-mobile-actions summary { min-width: 44px; min-height: 44px; }
+}

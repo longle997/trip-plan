@@ -6,7 +6,7 @@ import Icon from './Icons.jsx'
 
 export const standardSections = [
   ['itinerary', '▦', 'Lịch trình'], ['people', '♧', 'Thành viên'], ['expenses', '◉', 'Chi phí'],
-  ['hotel', '⌂', 'Khách sạn'], ['transit', '↔', 'Di chuyển'],
+  ['hotel', '⌂', 'Khách sạn'], ['transit', '↔', 'Di chuyển'], ['favourite', '☆', 'Yêu thích'],
 ]
 
 export function sectionList(trip) {

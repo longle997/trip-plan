@@ -69,7 +69,7 @@ test('mobile activity cards show custom fields without a notes disclosure', asyn
     const trip = { mode: 'parts', columns: { itinerary: [{ id: 'c', name: 'Ghi riêng' }] }, days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Ăn sáng', time: '06:00', location: 'Đà Lạt', note: 'Ghi chú riêng', values: { c: 'Mang nước' } }] }] }
     const props = { trip, editable: true, busy: false, modal: {}, save() {} }
     const html = renderToStaticMarkup(React.createElement(Itinerary, props))
-    const summary = html.match(/<div class="itinerary-mobile-summary">[\s\S]*?<\/div><\/div>/)?.[0] || ''
+    const summary = html.match(/<div class="itinerary-mobile-summary">[\s\S]*?(?=<dl class="itinerary-mobile-fields")/)?.[0] || ''
     assert.match(html, /class="itinerary-mobile-time">06:00<\/span>/)
     assert.match(summary, /Đà Lạt/)
     assert.match(summary, /Bản đồ/)
@@ -77,13 +77,70 @@ test('mobile activity cards show custom fields without a notes disclosure', asyn
     assert.match(fields, /Mang nước/)
     assert.doesNotMatch(fields, /Ghi chú riêng|Đà Lạt|06:00/)
     assert.doesNotMatch(html, /<details class="mobile-card-details">/)
-    assert.match(html, /class="notes-value">Ghi chú riêng/)
-    assert.match(html, /class="itinerary-mobile-note">Ghi chú riêng/)
+    assert.match(html, /class="notes-value"/)
+    assert.match(html, /itinerary-mobile-note/)
+    assert.match(html, /itinerary-note-disclosure/)
+    assert.equal((html.match(/<details class="itinerary-note-disclosure/g) || []).length, 2)
+    assert.doesNotMatch(html, /<details[^>]*\sopen/)
+    assert.match(html, /Ghi chú riêng/)
     const menu = html.match(/<details class="activity-actions-more">[\s\S]*?<\/details>/)?.[0] || ''
     assert.match(menu, /Sửa hoạt động/)
     assert.match(menu, /Xóa hoạt động/)
     assert.match(html, /class="day-stepper"/)
     const viewer = renderToStaticMarkup(React.createElement(Itinerary, { ...props, editable: false }))
     assert.doesNotMatch(viewer, /activity-actions-more/)
+  } finally { await server.close() }
+})
+
+test('activity form drops Chi tiết and Maps URL; note has no maxLength', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { ActivityForm } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const html = renderToStaticMarkup(React.createElement(ActivityForm, {
+      days: [{ id: 'd', date: '2026-12-30', activities: [] }],
+      dayId: 'd',
+      activity: { name: 'Ăn sáng', location: 'Đà Lạt', note: 'n' },
+      columns: [],
+      hourly: false,
+      onSave() {},
+      close() {},
+    }))
+    assert.doesNotMatch(html, /Chi tiết/)
+    assert.doesNotMatch(html, /Liên kết Google Maps/)
+    assert.doesNotMatch(html, /name="detail"/)
+    assert.doesNotMatch(html, /name="map"/)
+    assert.match(html, /<textarea name="note"/)
+    assert.doesNotMatch(html, /<textarea name="note"[^>]*maxLength/)
+  } finally { await server.close() }
+})
+
+test('activity list hides detail, derives map from location, and shows dash for empty notes', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const trip = {
+      mode: 'parts',
+      columns: {},
+      days: [{
+        id: 'd',
+        date: '2026-12-30',
+        activities: [{
+          id: 'a',
+          name: 'Ăn sáng',
+          detail: 'Không hiện chi tiết',
+          location: 'Đà Lạt',
+          map: 'https://maps.google.com/?q=HoiAn',
+          note: '',
+          time: '07:00',
+        }],
+      }],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.doesNotMatch(html, /Không hiện chi tiết/)
+    assert.doesNotMatch(html, /q=HoiAn/)
+    assert.match(html, /href="https:\/\/maps\.google\.com\/\?q=%C4%90%C3%A0%20L%E1%BA%A1t"/)
+    assert.match(html, /class="notes-value">—/)
+    assert.match(html, /class="itinerary-mobile-note">—/)
+    assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)
   } finally { await server.close() }
 })

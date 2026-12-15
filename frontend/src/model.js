@@ -3,7 +3,7 @@ const moneyFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', curre
 
 export const newId = () => crypto.randomUUID()
 export const formatMoney = amount => moneyFormatter.format(amount)
-export const standardSectionIds = ['itinerary', 'people', 'expenses', 'hotel', 'transit']
+export const standardSectionIds = ['itinerary', 'people', 'expenses', 'hotel', 'transit', 'favourite']
 
 export function removeSection(trip, id) {
   if (id === 'itinerary') throw new Error('Lịch trình là mục chính của chuyến đi.')
@@ -13,6 +13,9 @@ export function removeSection(trip, id) {
   if (id === 'hotel') {
     changes.hotels = []
     changes.votes = {}
+  } else if (id === 'favourite') {
+    changes.checkIns = []
+    changes.foodPlaces = []
   } else if (['people', 'expenses', 'transit'].includes(id)) {
     changes[id] = []
     if (id === 'transit') {
@@ -67,7 +70,7 @@ export function newTrip({ title, mode, date = '', userId }) {
   return {
     id: newId(), title, mode, revision: 1, ownerId: userId, members: [],
     shareKey: newId(), days: [{ id: newId(), date, activities: [] }],
-    people: [], expenses: [], hotels: [], votes: {}, transit: [], rentalVehicles: [], customSections: [], columns: {},
+    people: [], expenses: [], hotels: [], votes: {}, transit: [], rentalVehicles: [], checkIns: [], foodPlaces: [], customSections: [], columns: {},
     sectionOrder: [...standardSectionIds],
   }
 }
@@ -127,17 +130,19 @@ export function rebaseTrip(base, draft, latest) {
     if (changedOrder && !same(base.sectionOrder, latest.sectionOrder)) {
       throw new Error('Các mục đã thay đổi. Đóng biểu mẫu và kiểm tra lại danh sách mục.')
     }
-    const sectionData = { people: 'people', expenses: 'expenses', hotel: 'hotels', transit: 'transit' }
+    const sectionData = { people: 'people', expenses: 'expenses', hotel: 'hotels', transit: 'transit', favourite: 'checkIns' }
     for (const [id, field] of Object.entries(sectionData)) {
+      const draftExtra = (id === 'transit' && (!same(base.rentalVehicles, draft.rentalVehicles) || !same(base.columns?.rentalVehicles, draft.columns?.rentalVehicles)))
+        || (id === 'favourite' && !same(base.foodPlaces, draft.foodPlaces))
+      const latestExtra = (id === 'hotel' && !same(base.votes, latest.votes))
+        || (id === 'transit' && (!same(base.rentalVehicles, latest.rentalVehicles) || !same(base.columns?.rentalVehicles, latest.columns?.rentalVehicles)))
+        || (id === 'favourite' && !same(base.foodPlaces, latest.foodPlaces))
       if (base.sectionOrder.includes(id) && !latest.sectionOrder.includes(id)
-          && (!same(base[field], draft[field]) || !same(base.columns?.[id], draft.columns?.[id])
-            || (id === 'transit' && (!same(base.rentalVehicles, draft.rentalVehicles) || !same(base.columns?.rentalVehicles, draft.columns?.rentalVehicles))))) {
+          && (!same(base[field], draft[field]) || !same(base.columns?.[id], draft.columns?.[id]) || draftExtra)) {
         throw new Error('Mục bạn đang sửa đã bị xóa. Đóng biểu mẫu và kiểm tra lại danh sách mục.')
       }
       if (base.sectionOrder.includes(id) && !draft.sectionOrder.includes(id)
-          && (!same(base[field], latest[field]) || !same(base.columns?.[id], latest.columns?.[id])
-            || (id === 'hotel' && !same(base.votes, latest.votes))
-            || (id === 'transit' && (!same(base.rentalVehicles, latest.rentalVehicles) || !same(base.columns?.rentalVehicles, latest.columns?.rentalVehicles))))) {
+          && (!same(base[field], latest[field]) || !same(base.columns?.[id], latest.columns?.[id]) || latestExtra)) {
         throw new Error('Nội dung mục đã thay đổi. Đóng biểu mẫu và kiểm tra lại trước khi xóa.')
       }
     }

@@ -6,6 +6,7 @@ import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useState } from 'react'
 import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
+import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId } from './model.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
@@ -503,5 +504,6 @@ export default function Sections(props) {
   if (props.sectionId === 'expenses') return <ExpenseSection {...props} />
   if (props.sectionId === 'hotel') return <HotelSection {...props} />
   if (props.sectionId === 'transit') return <TransitSection {...props} />
+  if (props.sectionId === 'favourite') return <Favourite {...props} />
   return <TableSection {...props} />
 }

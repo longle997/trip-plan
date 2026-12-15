@@ -54,6 +54,19 @@ delete from trip_plan.hotels where id='30000000-0000-0000-0000-000000000001';
 do $$ begin
  if exists(select 1 from trip_plan.hotel_votes) then raise exception 'hotel votes were not deleted'; end if;
 end $$;
+insert into trip_plan.food_places(id, trip_id, position, name) values
+ ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 0, 'Quán');
+insert into trip_plan.assets(id, trip_id, object_key, original_name, mime_type, size_bytes) values
+ ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','other-menu','menu','image/png',2);
+do $$
+begin
+  begin
+    insert into trip_plan.food_place_photos(trip_id, food_place_id, asset_id, position) values
+      ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', 0);
+    raise exception 'cross-trip menu image was accepted';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
 -- The cleanup outbox survives trip/asset deletion and transactional rollback.
 insert into trip_plan.assets(id, trip_id, object_key, original_name, mime_type, size_bytes) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','test-unique-key','cover','image/png',2);

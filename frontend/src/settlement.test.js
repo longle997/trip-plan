@@ -40,7 +40,8 @@ test('protects settlement history against destructive section removal and Excel 
   const trip = { settlement: { version: 1 }, columns: {}, sectionOrder: ['itinerary', 'people', 'expenses'], customSections: [] }
   assert.throws(() => removeSection(trip, 'people'), /dữ liệu quyết toán/)
   assert.throws(() => removeSection(trip, 'expenses'), /dữ liệu quyết toán/)
-  assert.throws(() => replaceTripData(trip, {}), /dữ liệu.*quyết toán/)
+  assert.throws(() => replaceTripData(trip, { people: [] }), /Thành viên/)
+  assert.throws(() => replaceTripData(trip, { expenses: [] }), /Chi phí/)
 })
 
 test('all-member bills follow the current membership, while selected history survives', () => {

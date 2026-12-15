@@ -41,7 +41,7 @@ export function DayGroup({ day, index, allDays, columnCount, children }) {
   </tbody>
 }
 
-function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSave, close }) {
+export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSave, close }) {
   return (
     <EditorForm onSave={onSave} close={close} submitLabel={activity ? 'Lưu hoạt động' : 'Thêm hoạt động'}>
       <Field label="Ngày">
@@ -52,18 +52,8 @@ function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSav
       <Field label="Hoạt động">
         <input name="name" defaultValue={activity?.name || draftName || ''} required maxLength={120} />
       </Field>
-      <Field label="Chi tiết hoạt động">
-        <input name="detail" defaultValue={activity?.detail} maxLength={160} />
-      </Field>
       <Field label="Địa điểm">
         <input name="location" defaultValue={activity?.location} maxLength={160} />
-      </Field>
-      <Field label="Liên kết Google Maps">
-        <input
-          name="map"
-          type="url"
-          defaultValue={activity?.map === mapUrl(activity?.location) ? '' : activity?.map}
-        />
       </Field>
       {!hourly && (
         <Field label="Buổi">
@@ -81,6 +71,19 @@ function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSav
       <CustomFields columns={columns} values={activity?.values || {}} />
     </EditorForm>
   );
+}
+
+function NoteDisclosure({ note, className }) {
+  if (!note) return <div className={className}>—</div>
+  return (
+    <details className={['itinerary-note-disclosure', className].filter(Boolean).join(' ')}>
+      <summary>
+        <span>Ghi chú</span>
+        <span className="note-toggle"><Icon name="caretSquare" /></span>
+      </summary>
+      <span>{note}</span>
+    </details>
+  )
 }
 
 export default function Itinerary({ trip, editable, busy, save, modal, importDraft, sectionId = 'itinerary' }) {
@@ -111,10 +114,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
     async function submit(data) {
       const name = data.get('name').trim();
       const location = data.get('location').trim();
-      const enteredMap = data.get('map').trim();
-      const map = mapUrl(location, enteredMap) || '';
       if (!name) throw new Error('Nhập tên hoạt động.');
-      if (enteredMap && !map) throw new Error('Nhập liên kết Google Maps hợp lệ.');
 
       const dayId = data.get('dayId');
       const time = data.get('time');
@@ -122,9 +122,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         ...activity,
         id: activity?.id || newId(),
         name,
-        detail: data.get('detail').trim(),
+        detail: '',
         location,
-        map,
+        map: '',
         time,
         part: data.get('part') || activity?.part || periodForTime(time),
         note: data.get('note').trim(),
@@ -239,7 +239,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           const part = activity.part || periodForTime(activity.time);
           const previous = displayedActivities[index - 1];
           const previousPart = previous && (previous.part || periodForTime(previous.time));
-          const locationUrl = mapUrl(activity.location, activity.map);
+          const locationUrl = mapUrl(activity.location);
           return (
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
@@ -258,7 +258,6 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                     {activity.name}
                   </button>
                 ) : <span className="activity-name">{activity.name}</span>}
-                {activity.detail && <span className="activity-note">{activity.detail}</span>}
                 <div className="itinerary-mobile-summary">
                   <div className="itinerary-mobile-location">
                     <Icon name="pin" />
@@ -267,7 +266,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                       {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}>Xem bản đồ</a>}
                     </span>
                   </div>
-                  {activity.note && <div className="itinerary-mobile-note">{activity.note}</div>}
+                  <NoteDisclosure note={activity.note} className="itinerary-mobile-note" />
                 </div>
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
@@ -285,7 +284,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                   </a>
                 )}
               </td>
-              <td className="notes-value">{activity.note || '—'}</td>
+              <td className="notes-value">{activity.note ? <NoteDisclosure note={activity.note} /> : '—'}</td>
               <CustomCells columns={columns} row={activity} editable={editable && !busy} onEdit={() => editActivity(day, activity)} />
               {editable && (
                 <td className="row-action-cell">

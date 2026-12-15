@@ -5,6 +5,7 @@ const paths = {
   hotel: <><path d="M3 5v15M21 11v9M3 17h18M3 11h15a3 3 0 0 1 3 3v3H3z"/><path d="M7 11V8h5a2 2 0 0 1 2 2v1"/></>,
   transit: <><path d="m5 16 1-7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3l1 7M4 16h16v3H4zM7 19v2M17 19v2M6 12h12"/><circle cx="8" cy="16" r=".5"/><circle cx="16" cy="16" r=".5"/></>,
   vote: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 2 2 4-4M8 16h8"/></>,
+  favourite: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9z"/>,
   custom: <><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></>,
   caretSquare: <path d="m6 9 6 6 6-6"/>,
   pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,

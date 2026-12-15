@@ -10,6 +10,7 @@ import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, restoreSection
 import * as service from './service.js'
 import Icon from './Icons.jsx'
 import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
+import ExcelImport from './ExcelImport.jsx'
 import './styles.css'
 
 function Brand({ onClick }) {
@@ -29,7 +30,8 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
   const select = setSection
   const add = () => modal.open('Thêm mục', <AddSection trip={trip} save={update} close={modal.close} selectSection={select} />)
   const manage = () => modal.open('Sắp xếp mục', <ManageSections trip={trip} save={update} close={modal.close} selectSection={select} />)
-  const mobileActions = tripNavigationActions({ role, busy, onManageLinks: share, onDelete: removeTrip })
+  const openImport = () => modal.open('Nhập Excel', <ExcelImport trip={trip} save={update} close={modal.close} upload={file => modal.upload(file)} />)
+  const mobileActions = tripNavigationActions({ role, busy, onImport: openImport, onManageLinks: share, onDelete: removeTrip })
   const editTitle = () => modal.open('Sửa tên chuyến đi', <EditorForm close={modal.close} onSave={data => {
     const title = data.get('title').trim()
     if (!title) throw new Error('Nhập tên chuyến đi.')

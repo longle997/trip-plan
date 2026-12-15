@@ -283,6 +283,68 @@ class PostgresRoundTripTests(unittest.TestCase):
         with self.psycopg.connect(self.url) as db:
             self.assertEqual(db.execute('select count(*) from trip_plan.storage_cleanup_queue where object_key=%s',(key,)).fetchone()[0],1)
 
+    def test_older_client_keeps_checkin_location_and_can_explicitly_clear_it(self):
+        trip = deepcopy(self.created['trip'])
+        for key in ('shareKey', 'members', 'ownerId', 'revision'):
+            trip.pop(key, None)
+        trip['checkIns'] = [{'id': str(uuid4()), 'place': 'Langbiang', 'location': 'Lạc Dương', 'fee': '50k'}]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        old_client = deepcopy(saved)
+        for key in ('ownerId', 'members', 'revision'):
+            old_client.pop(key, None)
+        old_client['checkIns'][0].pop('location')
+        preserved = self.store.save_trip(self.trip_id, self.owner, 2, old_client)['trip']
+        self.assertEqual(preserved['checkIns'][0]['location'], 'Lạc Dương')
+        cleared = deepcopy(preserved)
+        for key in ('ownerId', 'members', 'revision'):
+            cleared.pop(key, None)
+        cleared['checkIns'][0]['location'] = ''
+        self.assertEqual(self.store.save_trip(self.trip_id, self.owner, 3, cleared)['trip']['checkIns'][0]['location'], '')
+
+    def test_favourite_text_and_images_stay_independent(self):
+        trip = deepcopy(self.created['trip'])
+        for key in ('shareKey', 'members', 'ownerId', 'revision'):
+            trip.pop(key, None)
+        self.assertIn('favourite', trip['sectionOrder'])
+        self.assertEqual(trip['checkIns'], [])
+        self.assertEqual(trip['foodPlaces'], [])
+        first, second = str(uuid4()), str(uuid4())
+        with self.psycopg.connect(self.url) as db:
+            for asset_id in (first, second):
+                db.execute('insert into trip_plan.assets(id,trip_id,object_key,original_name,mime_type,size_bytes) values (%s,%s,%s,%s,%s,%s)', (asset_id, self.trip_id, f'test-{asset_id}', 'menu.png', 'image/png', 10))
+        trip['checkIns'] = [{'id': str(uuid4()), 'place': ' Langbiang ', 'location': ' Lạc Dương ', 'fee': '50k'}]
+        food_id = str(uuid4())
+        trip['foodPlaces'] = [{'id': food_id, 'name': 'Tư Béo', 'location': '321 Hai Bà Trưng', 'priceText': '150k', 'hours': '10:00', 'eaten': False, 'photos': [{'id': first}, {'id': second}]}]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual(saved['checkIns'][0]['place'], 'Langbiang')
+        self.assertEqual(saved['checkIns'][0]['location'], 'Lạc Dương')
+        self.assertEqual(saved['checkIns'][0]['fee'], '50k')
+        self.assertEqual(saved['foodPlaces'][0]['priceText'], '150k')
+        self.assertEqual([photo['id'] for photo in saved['foodPlaces'][0]['photos']], [first, second])
+        self.assertTrue(saved['foodPlaces'][0]['photos'][0]['url'].endswith(first))
+        updated = deepcopy(saved)
+        for key in ('ownerId', 'members', 'revision'):
+            updated.pop(key, None)
+        updated['foodPlaces'][0]['photos'] = updated['foodPlaces'][0]['photos'][1:]
+        again = self.store.save_trip(self.trip_id, self.owner, 2, updated)['trip']
+        self.assertEqual(again['foodPlaces'][0]['priceText'], '150k')
+        self.assertEqual([photo['id'] for photo in again['foodPlaces'][0]['photos']], [second])
+        too_long = deepcopy(again)
+        for key in ('ownerId', 'members', 'revision'):
+            too_long.pop(key, None)
+        too_long['checkIns'][0]['fee'] = 'x' * 161
+        with self.assertRaises(ValueError):
+            self.store.save_trip(self.trip_id, self.owner, 3, too_long)
+        removed = deepcopy(again)
+        for key in ('ownerId', 'members', 'revision'):
+            removed.pop(key, None)
+        removed['sectionOrder'] = [key for key in removed['sectionOrder'] if key != 'favourite']
+        with self.assertRaises(ValueError):
+            self.store.save_trip(self.trip_id, self.owner, 3, removed)
+        with self.assertRaises(TripNotFound):
+            self.store.save_trip(self.trip_id, self.other, 3, again)
+        self.assertEqual(self.store.get_trip(self.trip_id, self.owner)['trip']['foodPlaces'][0]['priceText'], '150k')
+
 
 if __name__ == '__main__':
     unittest.main()

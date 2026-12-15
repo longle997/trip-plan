@@ -90,6 +90,20 @@ test('removing and restoring a built-in section resets only its contents', () =>
   assert.deepEqual(restored.sectionOrder, ['itinerary', 'people', 'hotel'])
   assert.deepEqual(restored.hotels, [])
   assert.throws(() => removeSection(original, 'itinerary'))
+  const favourite = newTrip({ title: 'Đà Lạt', userId: 'owner', mode: 'parts' })
+  assert.deepEqual(favourite.sectionOrder, ['itinerary', 'people', 'expenses', 'hotel', 'transit', 'favourite'])
+  favourite.checkIns = [{ id: 'c', place: 'Langbiang', fee: '' }]
+  favourite.foodPlaces = [{ id: 'f', name: 'Tư Béo', location: '', priceText: '150k', hours: '', eaten: false, photos: [{ id: 'p' }] }]
+  const cleared = removeSection(favourite, 'favourite')
+  assert.deepEqual(cleared.checkIns, [])
+  assert.deepEqual(cleared.foodPlaces, [])
+  assert.equal(cleared.sectionOrder.includes('favourite'), false)
+  const back = restoreSection(cleared, 'favourite')
+  assert.equal(back.sectionOrder.at(-1), 'favourite')
+  assert.deepEqual(back.checkIns, [])
+  const edited = { ...favourite, foodPlaces: [{ ...favourite.foodPlaces[0], priceText: '200k' }] }
+  assert.throws(() => rebaseTrip(favourite, edited, cleared), /bị xóa/i)
+  assert.throws(() => rebaseTrip(favourite, cleared, edited), /thay đổi/i)
 })
 
 test('concurrent section edits cannot hide or recreate deleted section content', () => {

@@ -3,8 +3,9 @@ import { sectionList } from './TripDialogs.jsx'
 import { useEffect, useRef } from 'react'
 import { MoreMenu } from './ui.jsx'
 
-export function tripNavigationActions({ role, busy, onManageLinks, onDelete }) {
+export function tripNavigationActions({ role, busy, onImport, onManageLinks, onDelete }) {
   const actions = []
+  if (role === 'owner' || role === 'editor') actions.push({ label: 'Nhập Excel', disabled: busy, onClick: onImport })
   if (role === 'owner') {
     actions.push({ label: 'Quản lý liên kết', disabled: false, onClick: onManageLinks })
     actions.push({ label: 'Xóa chuyến đi', icon: 'delete', disabled: busy, onClick: onDelete })
