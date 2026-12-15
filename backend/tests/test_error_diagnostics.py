@@ -1,8 +1,12 @@
 import os
+import sys
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.app.main import _database_target_kind, _failure_kind, prevent_caching
+from fastapi import HTTPException
+
+from backend.app.main import _database_target_kind, _failure_kind, prevent_caching, store
 
 
 class ErrorDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
@@ -23,6 +27,24 @@ class ErrorDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://u:p@db.test.supabase.co/db'}):
             self.assertEqual(_database_target_kind(), 'supabase-direct')
         self.assertEqual(_failure_kind(Exception('network is unreachable')), 'database-network')
+
+    def test_api_store_disables_prepared_statements_for_the_pooler(self):
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://u:p@pooler.supabase.com/db'}):
+            with patch('psycopg.connect') as connect:
+                store(request)._connect()
+        connect.assert_called_once()
+        self.assertEqual(connect.call_args.args[0], 'postgresql://u:p@pooler.supabase.com/db')
+        self.assertIn('prepare_threshold', connect.call_args.kwargs)
+        self.assertIsNone(connect.call_args.kwargs['prepare_threshold'])
+
+    def test_missing_psycopg_is_unavailable(self):
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+        with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://u:p@pooler.supabase.com/db'}):
+            with patch.dict(sys.modules, {'psycopg': None}):
+                with self.assertRaises(HTTPException) as ctx:
+                    store(request)
+        self.assertEqual(ctx.exception.status_code, 503)
 
 
 if __name__ == '__main__':

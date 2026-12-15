@@ -129,7 +129,7 @@ def store(request: Request):
         from .store import TripStore
     except ImportError:
         raise HTTPException(503, 'Database driver is not installed') from None
-    return TripStore(lambda: psycopg.connect(url), asset_url=lambda trip_id, asset_id: f'/trips/{trip_id}/assets/{asset_id}')
+    return TripStore.from_dsn(url, asset_url=lambda trip_id, asset_id: f'/trips/{trip_id}/assets/{asset_id}')
 
 
 def require_user(user):

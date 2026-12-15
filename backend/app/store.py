@@ -33,6 +33,16 @@ class UnsupportedTripContent(Exception):
 STANDARD_SECTIONS = ("itinerary", "people", "expenses", "hotel", "transit", "favourite")
 
 
+def open_connection(dsn):
+    """Open Postgres without prepared statements.
+
+    Supabase's transaction pooler raises DuplicatePreparedStatement when psycopg 3
+    caches PREPARE names on backends that PgBouncer later reassigns.
+    """
+    import psycopg
+    return psycopg.connect(dsn, prepare_threshold=None)
+
+
 def _uuid(value):
     try:
         return UUID(str(value))
@@ -80,10 +90,7 @@ class TripStore:
 
     @classmethod
     def from_dsn(cls, dsn, asset_url=None):
-        def connect():
-            import psycopg
-            return psycopg.connect(dsn)
-        return cls(connect, asset_url)
+        return cls(lambda: open_connection(dsn), asset_url)
 
     @staticmethod
     def _locked_trip(cursor, trip_id, user_id, view_key=None, *, write=False):

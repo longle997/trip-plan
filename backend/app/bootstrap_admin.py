@@ -34,12 +34,12 @@ def bootstrap(connect, client, url, key):
 
 
 def main():
-    import psycopg
+    from .store import open_connection
     for name in ('DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY'):
         if not os.getenv(name):
             raise SystemExit(f'{name} is required')
     with httpx.Client() as client:
-        result = bootstrap(lambda: psycopg.connect(os.environ['DATABASE_URL']), client,
+        result = bootstrap(lambda: open_connection(os.environ['DATABASE_URL']), client,
                            os.environ['SUPABASE_URL'], os.environ['SUPABASE_SECRET_KEY'])
     print('Administrator created.' if result == 'created' else 'Account already exists; credentials and permissions unchanged.')
 

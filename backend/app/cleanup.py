@@ -3,8 +3,8 @@ import os
 import time
 from contextlib import closing
 import httpx
-import psycopg
 from .storage import StorageService
+from .store import open_connection
 
 
 def run_once():
@@ -12,7 +12,7 @@ def run_once():
     if any(not os.getenv(key) for key in required):
         raise SystemExit('Storage worker configuration is incomplete')
     with httpx.Client() as client:
-        service = StorageService(lambda: psycopg.connect(os.environ['DATABASE_URL']), client,
+        service = StorageService(lambda: open_connection(os.environ['DATABASE_URL']), client,
             supabase_url=os.environ['SUPABASE_URL'], service_key=os.environ['SUPABASE_SECRET_KEY'],
             bucket=os.environ['SUPABASE_STORAGE_BUCKET'], api_url=os.environ['API_PUBLIC_URL'],
             ticket_secret=os.environ['UPLOAD_TICKET_SECRET'].encode('utf-8'))
