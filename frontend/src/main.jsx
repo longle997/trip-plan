@@ -23,6 +23,19 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
   const { trip, role } = record
   const editable = role === 'owner' || role === 'editor'
   const visibleSection = section === 'vote' || importDraft || sectionList(trip).some(([id]) => id === section) ? section : 'itinerary'
+  const contentRef = useRef(null)
+  const previousSection = useRef(visibleSection)
+  function animateSubtab(event) {
+    const button = event.target.closest('.design-tabs button, .favourite-tabs button')
+    if (!button || button.getAttribute('aria-pressed') === 'true' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    contentRef.current?.animate?.([{ opacity: 0.45, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' })
+  }
+  useEffect(() => {
+    const changed = previousSection.current !== visibleSection
+    previousSection.current = visibleSection
+    if (!changed || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    contentRef.current?.animate?.([{ opacity: 0.45, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' })
+  }, [visibleSection])
   const viewTrip = importDraft && ['hotel', 'transit'].includes(visibleSection) ? restoreSection(trip, visibleSection) : trip
   const days = trip.days || []
   const dates = days.map(day => day.date).filter(Boolean)
@@ -95,7 +108,7 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="workspace-layout">
-        <section id="section-content" className="work-area" aria-label="Nội dung chuyến đi">
+        <section ref={contentRef} id="section-content" className="work-area" aria-label="Nội dung chuyến đi" onClick={animateSubtab}>
           {visibleSection === 'vote' ? <Vote trip={trip} role={role} user={user} busy={busy} modal={modal} pollAction={pollAction} onImport={(category, name) => {
             setImportDraft({ id: crypto.randomUUID(), category, name })
             setSection(category === 'activity' ? 'itinerary' : category === 'rentalVehicles' ? 'transit' : category)

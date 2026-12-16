@@ -570,6 +570,35 @@ h1 {
   font: inherit;
 }
 
+.section-search-suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.section-search-suggestions button {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.section-search-suggestions button:hover,
+.section-search-suggestions button:focus-visible {
+  background: var(--green-soft);
+}
+
 .favourite-section > .section-search {
   margin-bottom: 0;
 }
@@ -3726,6 +3755,8 @@ details.column-actions {
   }
 }
 
+@media (max-width: 1024px) { .section-search input { font-size: 16px; } }
+
 @media (max-width: 450px) {
   .trip-header {
     flex-wrap: wrap;
@@ -4934,6 +4965,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 @media (max-width: 700px) {
   .section-search { max-width: none; }
   .section-search input { height: 44px; min-height: 44px; }
+  .section-search-suggestions button { min-height: 44px; }
   .favourite-section { gap: 18px; }
   .favourite-heading { flex-direction: column; align-items: stretch; }
   .favourite-title h2 { font-size: 20px; }
@@ -4947,4 +4979,51 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .favourite-desktop-actions { display: none; }
   .favourite-mobile-actions, .favourite-mobile-actions .activity-actions-more { display: block; }
   .favourite-mobile-actions summary { min-width: 44px; min-height: 44px; }
+}
+
+/* Shared motion: keep controls immediately usable and honor reduced motion. */
+.itinerary-table .motion-new-activity > td,
+.mobile-card-table .motion-new-activity { background-color: #dcebdc; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes motion-appear {
+    from { opacity: .88; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes motion-fade {
+    from { opacity: .45; }
+    to { opacity: 1; }
+  }
+  @keyframes motion-backdrop {
+    from { opacity: .88; }
+    to { opacity: 1; }
+  }
+  @keyframes motion-highlight {
+    0%, 35% { background-color: #dcebdc; }
+    100% { background-color: transparent; }
+  }
+  .workspace-layout,
+  .home-trip-grid,
+  .motion-loaded-content {
+    animation: motion-fade 320ms ease-out both;
+  }
+  .app-dialog[open] .modal,
+  details[open] > .section-more-menu,
+  details[open] > .column-actions-menu,
+  details.mobile-card-details[open] > dl,
+  .row-menu-overlay {
+    animation: motion-appear 180ms ease-out both;
+  }
+  .app-dialog[open]::backdrop { animation: motion-backdrop 180ms ease-out both; }
+  .itinerary-note-disclosure .note-toggle .app-icon,
+  .participant-toggle .app-icon,
+  .poll-collapse .app-icon { transition: transform 160ms ease-out; }
+  .section-nav, .schedule-toggle button, .design-tabs button,
+  .favourite-tabs button, .more-button, .home-trip-card {
+    transition: color 150ms ease-out, background-color 150ms ease-out,
+      border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .itinerary-table .motion-new-activity > td,
+  .mobile-card-table .motion-new-activity {
+    animation: motion-highlight 1500ms ease-out both;
+  }
 }

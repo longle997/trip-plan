@@ -8,7 +8,7 @@ import { Fragment, useId, useState } from 'react'
 import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
 import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId } from './model.js'
-import { expenseSearchTexts, filterByQuery, SectionSearch, SectionSearchList, suggestionValues } from './search.js'
+import { expenseSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
 const dateField = { name: 'date', label: 'Ngày', type: 'date' }
@@ -373,7 +373,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
       <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
     </div>}
     {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} /> : <>
-    {expenses && onSearchQueryChange && <SectionSearch id={searchId} value={searchQuery} onChange={onSearchQueryChange} suggestions={expenseSuggestions} placeholder="Tìm khoản chi" listInline={false} />}
+    {expenses && onSearchQueryChange && <SectionSearch id={searchId} value={searchQuery} onChange={onSearchQueryChange} suggestions={expenseSuggestions} placeholder="Tìm khoản chi" />}
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal} menuLabel={expenses ? 'Tùy chọn bảng chi phí' : undefined}
         onChange={updateColumns} />
@@ -418,7 +418,6 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
       </table>
     </div>
     {expenses && <div className="expense-total" aria-live="polite">Tổng cộng <strong>{formatMoney(rows.reduce((sum, row) => sum + BigInt(row.amount), 0n))}</strong></div>}
-    {expenses && onSearchQueryChange && <SectionSearchList id={searchId} suggestions={expenseSuggestions} value={searchQuery} />}
     {sectionId === 'people' && <div className="work-footer"><span>Danh sách liên hệ của chuyến đi</span><span>{rows.length} thành viên</span></div>}
     </>}
   </>

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { formatMoney } from './model.js'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expenseSearchTexts, favouriteSearchTexts, filterByQuery, SectionSearch, suggestionValues, textMatches } from './search.js'
+import { readFileSync } from 'node:fs'
+import { expenseSearchTexts, favouriteSearchTexts, filterByQuery, matchingSuggestions, SectionSearch, suggestionValues, textMatches } from './search.js'
 
 const lunch = { name: 'Ăn trưa', notes: 'Mang theo voucher', payer: 'Long', amount: 60000, date: '2026-12-30' }
 const taxi = { name: 'Taxi', notes: '', payer: 'Nhi', amount: 25000, date: '' }
@@ -47,17 +48,33 @@ test('suggestions are unique, non-empty, and locale-sorted', () => {
   assert.ok(values.includes('Long'))
 })
 
-test('search datalist is empty until the query has text', () => {
+test('matching suggestions stay empty until the query has text', () => {
+  const values = ['Taxi', 'Ăn trưa']
+  assert.deepEqual(matchingSuggestions(values, ''), [])
+  assert.deepEqual(matchingSuggestions(values, '   '), [])
+  assert.deepEqual(matchingSuggestions(values, 'ta'), ['Taxi'])
+  assert.deepEqual(matchingSuggestions(values, 'ĂN'), ['Ăn trưa'])
+})
+
+test('search shows an in-app suggestion list after typing, not a datalist', () => {
   const values = ['Taxi', 'Ăn trưa']
   const empty = renderToStaticMarkup(createElement(SectionSearch, {
     id: 'q', value: '', onChange() {}, suggestions: values, placeholder: 'Tìm khoản chi',
   }))
   assert.doesNotMatch(empty, /list="/)
-  assert.doesNotMatch(empty, /<option/)
+  assert.doesNotMatch(empty, /<datalist/)
+  assert.doesNotMatch(empty, /role="listbox"/)
   const typed = renderToStaticMarkup(createElement(SectionSearch, {
     id: 'q', value: 'ta', onChange() {}, suggestions: values, placeholder: 'Tìm khoản chi',
   }))
-  assert.match(typed, /list="q-list"/)
-  assert.match(typed, /<option value="Taxi"/)
-  assert.match(typed, /<option value="Ăn trưa"/)
+  assert.doesNotMatch(typed, /<datalist/)
+  assert.doesNotMatch(typed, /list="/)
+  assert.match(typed, /role="listbox"/)
+  assert.match(typed, /<button type="button"[^>]*>Taxi<\/button>/)
+  assert.doesNotMatch(typed, />Ăn trưa</)
+})
+
+test('mobile search input uses 16px to avoid iOS focus zoom', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8')
+  assert.match(css, /@media \(max-width: 1024px\) \{ \.section-search input \{ font-size: 16px; \} \}/)
 })

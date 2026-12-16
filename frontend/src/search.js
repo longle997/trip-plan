@@ -52,29 +52,37 @@ export function favouriteSearchTexts(row, checkIn) {
   return checkIn ? [row?.place, row?.location] : [row?.name, row?.location]
 }
 
-export function searchListId(id) {
-  return `${id}-list`
+export function matchingSuggestions(suggestions, query) {
+  const needle = normalizeQuery(query)
+  if (!needle) return []
+  return suggestions.filter(value => String(value ?? '').toLocaleLowerCase('vi').includes(needle))
 }
 
-export function SectionSearchList({ id, suggestions, value }) {
-  const options = normalizeQuery(value) ? suggestions : []
-  return h('datalist', { id: searchListId(id) }, options.map(option => h('option', { key: option, value: option })))
-}
-
-export function SectionSearch({ id, value, onChange, suggestions, placeholder, listInline = true }) {
-  const listId = searchListId(id)
-  const hasQuery = Boolean(normalizeQuery(value))
+export function SectionSearch({ id, value, onChange, suggestions, placeholder }) {
+  const matches = matchingSuggestions(suggestions, value)
+  const listId = `${id}-suggestions`
   return h('div', { className: 'section-search' },
     h('label', { htmlFor: id }, 'Tìm kiếm'),
     h('input', {
       id,
       type: 'search',
       value,
-      list: hasQuery ? listId : undefined,
       autoComplete: 'off',
       placeholder,
+      role: 'combobox',
+      'aria-autocomplete': 'list',
+      'aria-expanded': matches.length ? 'true' : 'false',
+      'aria-controls': matches.length ? listId : undefined,
       onChange: event => onChange(event.target.value),
     }),
-    listInline ? SectionSearchList({ id, suggestions, value }) : null,
+    matches.length ? h('ul', { id: listId, className: 'section-search-suggestions', role: 'listbox' },
+      matches.map(option => h('li', { key: option, role: 'option' },
+        h('button', {
+          type: 'button',
+          onMouseDown: event => { event.preventDefault(); onChange(option) },
+          onClick: () => onChange(option),
+        }, option),
+      )),
+    ) : null,
   )
 }

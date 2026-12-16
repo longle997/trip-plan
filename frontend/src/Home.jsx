@@ -145,7 +145,7 @@ export default function Home({ user, openCreate, openTrip, openSample, signIn, s
               </span>
             </button>
           </li>)}</ul>
-          : <p>Bạn chưa có chuyến đi nào.</p>)}
+          : <p className="motion-loaded-content">Bạn chưa có chuyến đi nào.</p>)}
       </section>}
 
       <section id="open-trip" className={`home-open${signedIn ? ' home-open-compact' : ''}`} aria-labelledby="open-trip-heading">
