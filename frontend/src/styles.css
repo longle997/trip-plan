@@ -546,6 +546,34 @@ h1 {
   margin: -2px 0 10px;
 }
 
+.section-search {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+  margin: 0 0 12px;
+}
+
+.section-search label {
+  color: #647268;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.section-search input {
+  width: 100%;
+  height: 41px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+
+.favourite-section > .section-search {
+  margin-bottom: 0;
+}
+
 .column-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4075,6 +4103,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .expense-tabs { border:0; border-bottom:1px solid #d7dfd7; border-radius:0; background:transparent; padding:0; }
   .work-area .expense-tabs .button { min-width:0; padding:9px 16px; border-radius:0; color:#59665d; }
   .work-area .expense-tabs .button-primary { color:#17572c; background:transparent; border-bottom:3px solid #1e6534; }
+  .work-area .expense-tabs .button-primary:hover { color:#17572c; background:#e8f1e7; }
   .settlement-person { display:inline-flex; align-items:center; gap:9px; }
   .settlement-avatar { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:#dcefd7; color:#205e34; font-weight:700; }
   .settlement-calculate { margin:14px 0 0; }
@@ -4816,24 +4845,24 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   gap: 6px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #a9c0af;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--panel);
-  color: var(--green-deep);
+  color: #59695e;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   text-decoration: none;
 }
 .work-area .map-link:hover,
-.itinerary-note-disclosure > summary:hover { background: var(--green-soft); text-decoration: none; }
+.itinerary-note-disclosure > summary:hover { background: #f8faf6; border-color: #b7c6b9; text-decoration: none; }
 .work-area .map-link:focus-visible,
 .itinerary-note-disclosure > summary:focus-visible { outline: 3px solid #5c8367; outline-offset: 2px; }
 .itinerary-note-disclosure .note-toggle { width: auto; height: auto; border: 0; background: transparent; }
 .itinerary-mobile-actions { display: none; }
 @media (min-width: 1025px) {
-  .work-area .map-link { min-height: 32px; padding: 5px 9px; }
-  .itinerary-table .itinerary-note-disclosure > summary { min-height: 32px; padding: 5px 9px; }
+  .work-area .map-link { min-height: 28px; padding: 3px 7px; font-size: 12px; }
+  .itinerary-table .itinerary-note-disclosure > summary { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .itinerary-table .mobile-card-row > td { vertical-align: top; }
   .hotel-photo-cell .hotel-photos-empty { margin-right: 12px; }
   .hotel-table td > .table-location { display: block; }
@@ -4846,9 +4875,10 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .map-link::after { content: ''; position: absolute; inset: -4px 0; }
   .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; }
   .itinerary-table .mobile-card-row:has(> .row-action-cell) .itinerary-mobile-actions { width: calc(100% + 48px); }
-  .itinerary-mobile-actions .map-link { margin: 4px 0 0; }
+  .itinerary-mobile-actions .map-link { margin: 0; }
   .itinerary-mobile-actions .itinerary-mobile-note { margin-left: auto; width: calc(100% - 140px); min-width: 0; }
-  .itinerary-mobile-actions .itinerary-mobile-note > summary { align-self: flex-end; width: 102px; max-width: 100%; white-space: nowrap; }
+  .itinerary-mobile-actions .itinerary-mobile-note > summary { align-self: flex-end; position: relative; flex-wrap: nowrap; width: 96px; max-width: 100%; min-height: 36px; padding: 6px; white-space: nowrap; }
+  .itinerary-mobile-actions .itinerary-mobile-note > summary::after, .expense-table .mobile-card-details > summary::after { content: ''; position: absolute; inset: -4px 0; }
   .itinerary-mobile-actions .itinerary-mobile-note > span { width: calc(100% + 140px); margin-left: -140px; overflow-wrap: anywhere; }
   .mobile-card-table .hotel-table .mobile-card-row > .hotel-photo-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 6px; }
   .hotel-table .mobile-photo-label { margin-right: 0; }
@@ -4867,13 +4897,13 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .expense-table .mobile-card-details > summary, .expense-table .mobile-card-details > dl { pointer-events: auto; }
   .expense-table .mobile-card-main > .mobile-card-receipt { position: relative; z-index: 1; align-self: start; }
   .expense-table .mobile-card-receipt .expense-bill { max-width: none; white-space: nowrap; }
-  .expense-table .mobile-card-details > summary { width: 132px; max-width: 100%; min-height: 44px; margin-left: auto; padding: 8px 10px; white-space: nowrap; border: 1px solid #a9c0af; border-radius: 8px; background: var(--panel); color: var(--green-deep); }
-  .expense-table .mobile-card-details > summary:hover { background: var(--green-soft); }
+  .expense-table .mobile-card-details > summary { position: relative; width: 120px; max-width: 100%; min-height: 36px; margin: 4px 0 0 auto; padding: 6px 8px; white-space: nowrap; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: #59695e; font-weight: 600; }
+  .expense-table .mobile-card-details > summary:hover { background: #f8faf6; border-color: #b7c6b9; }
   .expense-table .mobile-card-details > summary:focus-visible { outline: 3px solid #5c8367; outline-offset: 2px; }
 }
 @media (max-width: 360px) {
   .itinerary-mobile-actions { gap: 4px !important; }
-  .itinerary-mobile-actions .map-link, .itinerary-mobile-actions .itinerary-mobile-note > summary { padding-inline: 10px; }
+  .itinerary-mobile-actions .map-link { padding-inline: 10px; }
 }
 .favourite-card .hotel-gallery { width: 100%; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
 .favourite-card .hotel-photo { width: 100%; }
@@ -4882,8 +4912,28 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-hours .field { min-width: 0; }
 .favourite-form-checkbox { display: inline-flex; align-items: center; gap: 8px; color: #52675b; font-weight: 600; }
 .favourite-form-checkbox input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #205b38; }
+
+/* Shared semantic colors for trip information, progress and balances. */
+.people-table tbody tr:nth-child(even) .member-initial,
+.poll-member:nth-child(even) .poll-member-avatar { background: #e9f4f4; color: #285e66; }
+.hotel-photos-empty { display: inline-block; padding: 4px 7px; border-radius: 6px; color: #52665b; background: #eaf2ec; }
+.work-area .transit-table .transit-journey-detail,
+.work-area .rental-table .rental-date-detail { background: #e9f4f4; }
+.work-area .settlement-member-title { background: #e9f4f4; color: #285e66; }
+.work-area .fund-stat.fund-balance { background: #eaf2ec; }
+.work-area .fund-stat.fund-balance-negative { background: #fef1ee; }
+.work-area .fund-balance .fund-negative { color: #a83228; }
+.work-area .settlement-table .settlement-result-positive { color: #194d3a; background: #eaf2ec; }
+.work-area .settlement-table .settlement-result-negative { color: #a83228; background: #fef1ee; }
+.favourite-eaten { color: #52665b; background: #f4f6f4; }
+.favourite-eaten.is-eaten { color: #194d3a; background: #e1f0e4; border-color: #b8d5bf; }
+.poll-bar > span { background: #285e66; }
+.poll-option-leading .poll-bar > span { background: #194d3a; }
+.poll-member-pending, .poll-members p { color: #52665b; }
 @media (max-width: 1100px) { .favourite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
+  .section-search { max-width: none; }
+  .section-search input { height: 44px; min-height: 44px; }
   .favourite-section { gap: 18px; }
   .favourite-heading { flex-direction: column; align-items: stretch; }
   .favourite-title h2 { font-size: 20px; }

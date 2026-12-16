@@ -4,10 +4,11 @@ import Fund from './Fund.jsx'
 import SettlementPanel, { openContributionDialog } from './SettlementPanel.jsx'
 import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
-import { Fragment, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
 import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId } from './model.js'
+import { expenseSearchTexts, filterByQuery, SectionSearch, SectionSearchList, suggestionValues } from './search.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
 const dateField = { name: 'date', label: 'Ngày', type: 'date' }
@@ -32,6 +33,7 @@ const sectionFields = {
       { name: 'amount', label: 'Số tiền', type: 'number', required: true },
       { name: 'payer', label: 'Người thanh toán', required: true, maxLength: 120 },
       dateField,
+      { name: 'time', label: 'Giờ', type: 'time' },
       { name: 'notes', label: 'Ghi chú', maxLength: 500 },
     ],
   },
@@ -179,6 +181,8 @@ function SectionRowActions({ name, editLabel, busy, onEdit, onRemove }) {
   </>
 }
 
+export const allMembersLabel = 'Tất cả thành viên'
+
 export function expenseParticipantNames(trip, expenseId) {
   const current = trip.people || []
   const choice = trip.settlement?.expenses?.[expenseId]
@@ -187,13 +191,30 @@ export function expenseParticipantNames(trip, expenseId) {
   return (choice.participantIds || []).map(id => people.get(id) || 'Không rõ thành viên')
 }
 
-function ParticipantSummary({ names }) {
+export function expenseIncludesAllMembers(trip, expenseId) {
+  const current = trip.people || []
+  if (!current.length) return false
+  const choice = trip.settlement?.expenses?.[expenseId]
+  if (!choice || choice.mode !== 'selected') return true
+  const ids = new Set(choice.participantIds || [])
+  return current.length === ids.size && current.every(person => ids.has(person.id))
+}
+
+export function expenseParticipantDisplay(trip, expenseId) {
+  if (expenseIncludesAllMembers(trip, expenseId)) return allMembersLabel
+  const names = expenseParticipantNames(trip, expenseId)
+  return names.length ? names.join(', ') : 'Chưa có thành viên'
+}
+
+function ParticipantSummary({ trip, expenseId }) {
+  if (expenseIncludesAllMembers(trip, expenseId)) return <span>{allMembersLabel}</span>
+  const names = expenseParticipantNames(trip, expenseId)
   if (!names.length) return <span>Chưa có thành viên</span>
   if (names.length <= 2) return <span>{names.join(', ')}</span>
   return <details className="expense-participants"><summary aria-label={`Xem người tham gia: ${names.slice(0, 2).join(', ')}`}><span>{names.slice(0, 2).join(', ')}</span><span className="participant-toggle"><Icon name="caretSquare" /></span></summary><span>{names.slice(2).join(', ')}</span></details>
 }
 
-export function TableSection({ trip, sectionId, editable, role, addEditor, busy, save, modal, importDraft, expenseView = 'expenses', setExpenseView, sectionTabs }) {
+export function TableSection({ trip, sectionId, editable, role, addEditor, busy, save, modal, importDraft, expenseView = 'expenses', setExpenseView, sectionTabs, searchQuery = '', onSearchQueryChange, searchId }) {
   const custom = trip.customSections?.find(section => section.id === sectionId)
   const definition = sectionFields[sectionId] ?? {
     title: custom?.name, description: 'Bảng tùy chỉnh để nhóm lưu những điều cần nhớ.',
@@ -205,7 +226,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
   const expenses = sectionId === 'expenses'
   const mobileCards = ['people', 'expenses', 'transit', 'rentalVehicles'].includes(sectionId)
   const MobileDetails = expenses ? 'details' : 'div'
-  const tableFields = sectionId === 'transit' ? fields.filter(field => !['date', 'arrivalDate'].includes(field.name)) : fields
+  const tableFields = sectionId === 'transit' ? fields.filter(field => !['date', 'arrivalDate'].includes(field.name)) : expenses ? fields.filter(field => field.name !== 'time') : fields
   const tableClass = { people: 'people-table', expenses: 'expense-table', transit: 'transit-table', rentalVehicles: 'rental-table' }[sectionId] ?? 'custom-table'
   const numbered = sectionId === 'people'
   const baseWidth = { people: 480, expenses: 1050, transit: 900, rentalVehicles: 950 }[sectionId] ?? 480
@@ -215,12 +236,14 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     if (!b.date) return -1
     return a.date.localeCompare(b.date)
   }) : rows
-  const rowGroups = expenses ? displayRows.reduce((groups, row) => {
+  const visibleRows = expenses ? filterByQuery(displayRows, searchQuery, expenseSearchTexts) : displayRows
+  const expenseSuggestions = expenses ? suggestionValues(rows, expenseSearchTexts) : []
+  const rowGroups = expenses ? visibleRows.reduce((groups, row) => {
     const date = row.date || ''
     if (!groups.length || groups[groups.length - 1].date !== date) groups.push({ date, rows: [] })
     groups[groups.length - 1].rows.push(row)
     return groups
-  }, []) : [{ rows: displayRows }]
+  }, []) : [{ rows: visibleRows }]
 
   function persist(nextRows, nextColumns, message) {
     const sectionData = custom
@@ -246,6 +269,9 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
 
   function openRow(row, draftName) {
     const heading = row ? editLabel : addLabel
+    const now = new Date()
+    const pad = number => String(number).padStart(2, '0')
+    const expenseDefaults = expenses && !row ? { date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, time: `${pad(now.getHours())}:${pad(now.getMinutes())}` } : {}
     if (sectionId === 'people' && !row) {
       modal.open(heading, <AddMemberForm role={role} people={rows} columns={columns} close={modal.close} onEditor={addEditor}
         onGuest={candidate => saveRow(null, candidate, 'Đã thêm thành viên.')} />)
@@ -282,7 +308,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     }}>
       {fields.map(field => expenses && field.name === 'payer' ? <Field key="payer" label="Người thanh toán"><select name="payerId" required defaultValue={defaultPayer}>
         <option value="" disabled>Chọn thành viên</option>{selectablePeople.map(person => <option key={person.id} value={person.id}>{person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</option>)}
-      </select></Field> : <TextField key={field.name} field={field} value={row?.[field.name] || (field.name === 'name' ? draftName : '')} />)}
+      </select></Field> : <TextField key={field.name} field={field} value={row?.[field.name] ?? expenseDefaults[field.name] ?? (field.name === 'name' ? draftName : '')} />)}
       {expenses && <ParticipantPicker people={selectablePeople} choice={oldChoice} currentIds={currentIds} />}
       {expenses && <Field label={row?.bill ? 'Thay ảnh hóa đơn (không bắt buộc)' : 'Ảnh hóa đơn (không bắt buộc)'}>
         <input type="file" name="bill" accept={imageTypes} />
@@ -326,6 +352,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     if (((sectionId === 'transit' && field.name === 'pickup') || (sectionId === 'rentalVehicles' && field.name === 'location')) && value) {
       return <><span className="table-location">{value}</span><a className="map-link" href={mapUrl(value)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${value}`}><Icon name="pin" /> Xem bản đồ</a></>
     }
+    if (expenses && field.name === 'date') return <>{value ? formatDate(value) : '—'}{row.time && <span className="expense-time"> · {row.time}</span>}</>
     if (field.type === 'date') return value ? formatDate(value) : '—'
     if (field.name === 'start') return <><time className="transport-time">{value}</time>{row.date && <span className="activity-note transport-date">{formatDate(row.date)}</span>}</>
     if (field.name === 'arrival') return <><span className="transport-time">{value || '—'}</span>{row.arrivalDate && <span className="activity-note transport-date">{formatDate(row.arrivalDate)}</span>}</>
@@ -340,12 +367,13 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     {editable && <ImportTrigger draft={importDraft} category={sectionId} onImport={name => openRow(null, name)} />}
     <SectionHeading title={title} description={description} editable={editable} busy={busy || (expenses && expenseView === 'settlement' && !trip.people.length)} addLabel={expenses && expenseView === 'settlement' ? 'Thêm đóng góp' : addLabel} onAdd={() => expenses && expenseView === 'settlement' ? openContributionDialog({ trip, save, modal }) : openRow()} expense={expenses} icon={{ people: 'people', expenses: 'expenses', transit: 'transit', rentalVehicles: 'transit' }[sectionId]} />
     {sectionTabs}
-    {expenses && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
+    {expenses && trip.fund && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
     {expenses && setExpenseView && <div className="transit-subtabs design-tabs expense-tabs" aria-label="Thông tin chi phí">
       <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
       <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
     </div>}
     {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} /> : <>
+    {expenses && onSearchQueryChange && <SectionSearch id={searchId} value={searchQuery} onChange={onSearchQueryChange} suggestions={expenseSuggestions} placeholder="Tìm khoản chi" listInline={false} />}
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal} menuLabel={expenses ? 'Tùy chọn bảng chi phí' : undefined}
         onChange={updateColumns} />
@@ -360,7 +388,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
           <CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />
           {editable && <th className="row-actions-heading" scope="col"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}
         </tr></thead>
-        {displayRows.length ? rowGroups.map((group, index) => <tbody key={expenses ? group.date : index}>
+        {visibleRows.length ? rowGroups.map((group, index) => <tbody key={expenses ? group.date : index}>
           {expenses && <tr className="expense-date-heading"><th scope="rowgroup" colSpan={columnCount}>{group.date ? formatDate(group.date) : 'Chưa có ngày'}</th></tr>}
           {group.rows.map((row, rowIndex) => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
             {numbered && <td className="row-number">{rowIndex + 1}</td>}
@@ -377,18 +405,20 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
                   {tableFields.filter(item => ['pickupDate', 'returnDate'].includes(item.name)).map(item => <div className="mobile-detail rental-date-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                   {['location', 'phone'].map(name => tableFields.find(item => item.name === name)).filter(Boolean).map(item => <div className="mobile-detail rental-info-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
                 </> : tableFields.slice(1).filter(item => !expenses || !['date', 'amount'].includes(item.name)).map(item => <div className="mobile-detail" key={item.name}><dt>{item.label}</dt><dd>{renderValue(row, item)}</dd></div>)}
-                {expenses && <div className="mobile-detail"><dt>Người tham gia</dt><dd>{expenseParticipantNames(trip, row.id).join(', ') || 'Chưa có thành viên'}</dd></div>}
+                {expenses && row.time && <div className="mobile-detail"><dt>Giờ</dt><dd>{row.time}</dd></div>}
+                {expenses && <div className="mobile-detail"><dt>Người tham gia</dt><dd>{expenseParticipantDisplay(trip, row.id)}</dd></div>}
                 <MobileCustomDetails columns={columns} row={row} />
               </dl></MobileDetails>}
-            </td>{expenses && field.name === 'payer' && <td><ParticipantSummary names={expenseParticipantNames(trip, row.id)} /></td>}</Fragment>)}
+            </td>{expenses && field.name === 'payer' && <td><ParticipantSummary trip={trip} expenseId={row.id} /></td>}</Fragment>)}
             {expenses && <td>{renderBill(row)}</td>}
             <CustomCells columns={columns} row={row} editable={editable} onEdit={() => openRow(row)} />
             {editable && <td className="row-action-cell"><SectionRowActions name={row.name || row.pickup || 'mục này'} editLabel={`Sửa ${row.name || row.pickup}`} busy={busy} onEdit={() => openRow(row)} onRemove={() => removeRow(row)} /></td>}
           </tr>)}
-        </tbody>) : <tbody><tr><td colSpan={columnCount} className="empty-table-message">{editable ? 'Chưa có dữ liệu. Hãy thêm một dòng.' : 'Chưa có dữ liệu.'}</td></tr></tbody>}
+        </tbody>) : <tbody><tr><td colSpan={columnCount} className="empty-table-message">{!rows.length ? (editable ? 'Chưa có dữ liệu. Hãy thêm một dòng.' : 'Chưa có dữ liệu.') : 'Không tìm thấy khoản chi.'}</td></tr></tbody>}
       </table>
     </div>
     {expenses && <div className="expense-total" aria-live="polite">Tổng cộng <strong>{formatMoney(rows.reduce((sum, row) => sum + BigInt(row.amount), 0n))}</strong></div>}
+    {expenses && onSearchQueryChange && <SectionSearchList id={searchId} suggestions={expenseSuggestions} value={searchQuery} />}
     {sectionId === 'people' && <div className="work-footer"><span>Danh sách liên hệ của chuyến đi</span><span>{rows.length} thành viên</span></div>}
     </>}
   </>
@@ -497,7 +527,9 @@ function TransitSection(props) {
 
 function ExpenseSection(props) {
   const [view, setView] = useState('expenses')
-  return <TableSection {...props} expenseView={view} setExpenseView={setView} />
+  const [query, setQuery] = useState(props.initialSearch ?? '')
+  const searchId = useId()
+  return <TableSection {...props} expenseView={view} setExpenseView={setView} searchQuery={query} onSearchQueryChange={setQuery} searchId={searchId} />
 }
 
 export default function Sections(props) {

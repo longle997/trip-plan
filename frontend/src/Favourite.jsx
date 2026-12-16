@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import Icon from './Icons.jsx'
 import SecureImage from './SecureImage.jsx'
 import { EditorForm, Field, RowMoreMenu } from './ui.jsx'
 import { formatMoney, mapUrl, newId } from './model.js'
+import { favouriteSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 
 const imageTypes = 'image/jpeg,image/png,image/webp,image/gif'
@@ -104,8 +105,10 @@ function FavouriteActions({ name, busy, onEdit, onRemove }) {
   </div>
 }
 
-export default function Favourite({ trip, editable, busy, save, modal, initialList = 'checkIn' }) {
+export default function Favourite({ trip, editable, busy, save, modal, initialList = 'checkIn', initialSearch = '' }) {
   const [list, setList] = useState(initialList)
+  const [query, setQuery] = useState(initialSearch)
+  const searchId = useId()
   const checkIns = trip.checkIns ?? []
   const foodPlaces = trip.foodPlaces ?? []
   const checkIn = list === 'checkIn'
@@ -194,6 +197,8 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
   }
 
   const rows = checkIn ? checkIns : foodPlaces
+  const visibleRows = filterByQuery(rows, query, row => favouriteSearchTexts(row, checkIn))
+  const suggestions = suggestionValues(rows, row => favouriteSearchTexts(row, checkIn))
   return <div className="favourite-section">
     <div className="favourite-heading">
       <div><div className="favourite-title"><h2>Địa điểm yêu thích</h2><span className="favourite-count">{rows.length} {checkIn ? 'nơi' : 'quán'}</span></div>
@@ -204,8 +209,11 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       <button type="button" aria-pressed={checkIn} onClick={() => setList('checkIn')}><Icon name="image" />Check-in <span>{checkIns.length}</span></button>
       <button type="button" aria-pressed={!checkIn} onClick={() => setList('food')}><Icon name="favourite" />Ăn uống <span>{foodPlaces.length}</span></button>
     </div>
-    {!rows.length ? <p className="empty-table-message">{checkIn ? 'Chưa có địa điểm check-in.' : 'Chưa có quán ăn uống.'}</p> : <div className="favourite-grid">
-      {rows.map((row, index) => {
+    <SectionSearch id={searchId} value={query} onChange={setQuery} suggestions={suggestions} placeholder={checkIn ? 'Tìm địa điểm' : 'Tìm quán ăn'} />
+    {!rows.length ? <p className="empty-table-message">{checkIn ? 'Chưa có địa điểm check-in.' : 'Chưa có quán ăn uống.'}</p>
+      : !visibleRows.length ? <p className="empty-table-message">{checkIn ? 'Không tìm thấy địa điểm check-in.' : 'Không tìm thấy quán ăn uống.'}</p>
+      : <div className="favourite-grid">
+      {visibleRows.map((row, index) => {
         const name = checkIn ? row.place : row.name
         return <article className={`favourite-card${checkIn ? '' : ' favourite-food-card'}`} key={row.id}>
           <div className="favourite-card-top"><span className="favourite-card-icon"><Icon name={checkIn ? 'pin' : 'favourite'} /></span>
@@ -213,7 +221,7 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
               {editable && <FavouriteActions name={name} busy={busy} onEdit={() => checkIn ? openCheckIn(row) : openFood(row)} onRemove={() => removeRow(row)} />}</div>
           </div>
           <div className="favourite-card-content"><div className="favourite-name-row"><h3>{name}</h3>
-            {!checkIn && (editable ? <label className="favourite-eaten"><input type="checkbox" aria-label={`Đã ăn ${row.name}`} checked={Boolean(row.eaten)} disabled={busy} onChange={() => toggleEaten(row)} /><span>{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span></label> : <span className="favourite-eaten">{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span>)}</div>
+            {!checkIn && (editable ? <label className={`favourite-eaten${row.eaten ? ' is-eaten' : ''}`}><input type="checkbox" aria-label={`Đã ăn ${row.name}`} checked={Boolean(row.eaten)} disabled={busy} onChange={() => toggleEaten(row)} /><span>{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span></label> : <span className={`favourite-eaten${row.eaten ? ' is-eaten' : ''}`}>{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span>)}</div>
             {row.location && <p>{row.location}</p>}
             {!checkIn && <div className="favourite-meta"><span><Icon name="expenses" />{displayPrice(row.priceText) || 'Chưa có giá'}</span><span><Icon name="clock" />{displayHours(row.hours) || 'Chưa có giờ hoạt động'}</span></div>}
             {!checkIn && <MenuImages photos={row.photos} onOpen={index => modal.open(`Ảnh thực đơn ${row.name}`, <MenuViewer photos={row.photos} initialIndex={index} name={row.name} onDelete={editable ? photo => removePhoto(row, photo) : undefined} busy={busy} />)} />}

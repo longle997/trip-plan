@@ -68,3 +68,66 @@ test('favourite columns, map links, price images, and viewer access', async () =
     assert.doesNotMatch(viewer, /Thêm quán|Xóa ảnh|type="checkbox"|Sửa/)
   } finally { await server.close() }
 })
+
+test('favourite search filters the current list and keeps tab counts', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Favourite } = await server.ssrLoadModule('/src/Favourite.jsx')
+    const trip = {
+      checkIns: [
+        { id: 'c1', place: 'Langbiang', location: 'Lạc Dương', fee: '50k' },
+        { id: 'c2', place: 'Hồ Xuân Hương', location: 'Đà Lạt', fee: '' },
+      ],
+      foodPlaces: [food],
+    }
+    const viewer = renderToStaticMarkup(React.createElement(Favourite, {
+      trip, editable: false, busy: false, save() {}, modal: { open() {} }, initialSearch: 'lang',
+    }))
+    assert.match(viewer, /<label for="[^"]+">Tìm kiếm<\/label>/)
+    assert.match(viewer, /type="search"/)
+    assert.match(viewer, /autoComplete="off"/i)
+    assert.match(viewer, /placeholder="Tìm địa điểm"/)
+    const favouriteListId = viewer.match(/type="search"[^>]*list="([^"]+)"/)?.[1]
+    assert.ok(favouriteListId)
+    assert.match(viewer, new RegExp(`<datalist id="${favouriteListId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`))
+    assert.match(viewer, /value="Langbiang"/)
+    assert.match(viewer, /value="Hồ Xuân Hương"/)
+    assert.match(viewer, /Langbiang/)
+    assert.doesNotMatch(viewer, /Hồ Xuân Hương</)
+    assert.match(viewer, /Check-in <span>2<\/span>/)
+    assert.match(viewer, /Ăn uống <span>1<\/span>/)
+
+    const noMatch = renderToStaticMarkup(React.createElement(Favourite, {
+      trip, editable: true, busy: false, save() {}, modal: { open() {} }, initialSearch: 'không có địa điểm',
+    }))
+    assert.match(noMatch, /Không tìm thấy địa điểm check-in/)
+    assert.doesNotMatch(noMatch, /Chưa có địa điểm check-in/)
+    assert.match(noMatch, /Thêm địa điểm/)
+
+    const foodList = renderToStaticMarkup(React.createElement(Favourite, {
+      trip, initialList: 'food', editable: false, busy: false, save() {}, modal: { open() {} }, initialSearch: 'béo',
+    }))
+    assert.match(foodList, /Tư Béo/)
+    assert.match(foodList, /placeholder="Tìm quán ăn"/)
+    assert.match(foodList, /Ăn uống <span>1<\/span>/)
+
+    const foodMiss = renderToStaticMarkup(React.createElement(Favourite, {
+      trip, initialList: 'food', editable: false, busy: false, save() {}, modal: { open() {} }, initialSearch: 'langbiang',
+    }))
+    assert.match(foodMiss, /Không tìm thấy quán ăn uống/)
+
+    const emptyList = renderToStaticMarkup(React.createElement(Favourite, {
+      trip: { checkIns: [], foodPlaces: [] }, editable: false, busy: false, save() {}, modal: { open() {} },
+    }))
+    assert.match(emptyList, /Chưa có địa điểm check-in/)
+    assert.doesNotMatch(emptyList, /Không tìm thấy địa điểm check-in/)
+    assert.doesNotMatch(emptyList, /<option/)
+    assert.doesNotMatch(emptyList, /list="/)
+
+    const filledList = renderToStaticMarkup(React.createElement(Favourite, {
+      trip, editable: false, busy: false, save() {}, modal: { open() {} },
+    }))
+    assert.doesNotMatch(filledList, /<option/)
+    assert.doesNotMatch(filledList, /list="/)
+  } finally { await server.close() }
+})

@@ -4,13 +4,14 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-test('expense section offers a trip fund to editors', async () => {
+test('expense section hides the empty fund but preserves an existing fund', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
     const html = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [], columns: {} }, editable: true, busy: false, modal: {} }))
-    assert.match(html, /Quỹ chuyến đi/)
-    assert.match(html, /Tạo quỹ/)
+    assert.doesNotMatch(html, /Quỹ chuyến đi/)
+    const withFund = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [], columns: {}, fund: { initial: 1000, contributions: [] } }, editable: true, busy: false, modal: {} }))
+    assert.match(withFund, /Quỹ chuyến đi/)
   } finally { await server.close() }
 })
 

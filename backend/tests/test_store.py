@@ -26,7 +26,7 @@ class AccessTests(unittest.TestCase):
         image_id = uuid4()
         cursor.fetchall.side_effect = [
             [(image_id, 'receipt')], [], [], [], [], [], [],
-            [(uuid4(), 'Dinner', 5, 'A', None, '', image_id, {})],
+            [(uuid4(), 'Dinner', 5, 'A', None, None, '', image_id, {})],
         ]
         with self.assertRaises(UnsupportedTripContent):
             TripStore(lambda: None)._snapshot(cursor, uuid4(), (uuid4(), 'Trip', 'parts', 1), 'viewer')
@@ -82,6 +82,23 @@ class PostgresRoundTripTests(unittest.TestCase):
         self.store = TripStore(lambda: self.psycopg.connect(self.url), lambda trip, asset: f'/trips/{trip}/assets/{asset}')
         self.created = self.store.create_trip(self.owner, 'Đà Lạt', 'parts', '2026-12-30')
         self.trip_id = self.created['trip']['id']
+
+    def test_expense_time_roundtrip_clear_and_legacy_save(self):
+        trip = deepcopy(self.created['trip'])
+        expense_id = str(uuid4())
+        trip['expenses'] = [{'id': expense_id, 'name': 'Meal', 'amount': 60, 'payer': 'An', 'date': '2026-12-16', 'time': '14:35', 'notes': '', 'values': {}}]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual(saved['expenses'][0]['time'], '14:35')
+        legacy = deepcopy(saved)
+        legacy['expenses'][0].pop('time')
+        saved = self.store.save_trip(self.trip_id, self.owner, 2, legacy)['trip']
+        self.assertEqual(saved['expenses'][0]['time'], '14:35')
+        saved['expenses'][0]['time'] = ''
+        saved = self.store.save_trip(self.trip_id, self.owner, 3, saved)['trip']
+        self.assertEqual(saved['expenses'][0]['time'], '')
+        saved['expenses'][0]['time'] = '25:00'
+        with self.assertRaises(ValueError):
+            self.store.save_trip(self.trip_id, self.owner, 4, saved)
 
     def test_settlement_roundtrip_preserves_history_and_rejects_legacy_write(self):
         trip = deepcopy(self.created['trip'])

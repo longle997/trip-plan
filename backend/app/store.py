@@ -156,8 +156,8 @@ class TripStore:
         custom_sections = [{'id': key, 'name': name, 'rows': custom_rows.get(str(sid), [])} for sid, key, name, custom in sections if custom]
         people = [{'id': str(pid), 'name': name, 'phone': phone, 'values': values} for pid, name, phone, values in query('SELECT id,name,phone,custom_values FROM trip_plan.people WHERE trip_id=%s ORDER BY position')]
         expenses = []
-        for eid, name, amount, payer, expense_date, notes, receipt, values in query('SELECT id,name,amount,payer,expense_date,notes,receipt_asset_id,custom_values FROM trip_plan.expenses WHERE trip_id=%s ORDER BY position'):
-            entry = {'id': str(eid), 'name': name, 'amount': amount, 'payer': payer, 'date': text_date(expense_date), 'notes': notes, 'values': values}
+        for eid, name, amount, payer, expense_date, expense_time, notes, receipt, values in query('SELECT id,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values FROM trip_plan.expenses WHERE trip_id=%s ORDER BY position'):
+            entry = {'id': str(eid), 'name': name, 'amount': amount, 'payer': payer, 'date': text_date(expense_date), 'time': text_time(expense_time), 'notes': notes, 'values': values}
             if receipt:
                 entry['bill'] = asset(receipt)
             expenses.append(entry)
@@ -442,6 +442,8 @@ class TripStore:
                 for place in food_places:
                     if not isinstance(place, dict) or not isinstance(place.get('photos', []), list): raise ValueError('Invalid food place')
                     for photo in place.get('photos', []): image(photo)
+                cur.execute('SELECT id,expense_time FROM trip_plan.expenses WHERE trip_id=%s', (trip_id,))
+                expense_times = {str(row_id): value for row_id, value in cur.fetchall()}
                 cur.execute('SELECT id,name,arrival_date FROM trip_plan.transit WHERE trip_id=%s', (trip_id,))
                 transit_existing = {str(row_id): (name, arrival_date.isoformat() if arrival_date else '') for row_id, name, arrival_date in cur.fetchall()}
                 cur.execute('SELECT trip_plan.claim_trip_revision(%s,%s)', (trip_id, revision))
@@ -487,7 +489,8 @@ class TripStore:
                 for pos,item in enumerate(content['people']):
                     cur.execute('INSERT INTO trip_plan.people(id,trip_id,position,name,phone,custom_values) VALUES (%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),string(item.get('phone',''),40),values(item,'people')))
                 for pos,item in enumerate(content['expenses']):
-                    cur.execute('INSERT INTO trip_plan.expenses(id,trip_id,position,name,amount,payer,expense_date,notes,receipt_asset_id,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),money(item.get('amount')),string(item.get('payer'),120,True),optional_date(item.get('date')),string(item.get('notes',''),500),image(item.get('bill')),values(item,'expenses')))
+                    expense_time = optional_time(item['time']) if 'time' in item else expense_times.get(record_id(item['id']))
+                    cur.execute('INSERT INTO trip_plan.expenses(id,trip_id,position,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),money(item.get('amount')),string(item.get('payer'),120,True),optional_date(item.get('date')),expense_time,string(item.get('notes',''),500),image(item.get('bill')),values(item,'expenses')))
                 hotel_ids = set()
                 for pos,item in enumerate(content['hotels']):
                     hid=record_id(item['id']); hotel_ids.add(hid)

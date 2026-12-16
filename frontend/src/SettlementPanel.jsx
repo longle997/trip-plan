@@ -80,7 +80,7 @@ export default function SettlementPanel({ trip, editable, busy, save, modal }) {
         : <div className="settlement-table-wrap"><table className="settlement-table settlement-result-table"><thead><tr><th scope="col">Thành viên</th><th scope="col">Đã góp</th><th scope="col">Phần chi</th><th scope="col">Kết quả</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.id}>
           <td data-label="Thành viên"><span className="settlement-person"><span className="settlement-avatar" aria-hidden="true">{Array.from(row.name)[0]?.toLocaleUpperCase()}</span><strong>{row.name}</strong></span></td>
           <td data-label="Đã góp">{formatMoney(row.contributed)}</td><td data-label="Phần chi">{formatMoney(row.spent)}</td>
-          <td data-label="Kết quả"><span className="settlement-result-balance"><span>{row.balance > 0n ? 'Chủ quỹ trả lại' : row.balance < 0n ? 'Còn phải góp' : 'Cân bằng'}</span>{row.balance !== 0n && <strong>{formatMoney(row.balance < 0n ? -row.balance : row.balance)}</strong>}</span></td>
+          <td data-label="Kết quả"><span className={`settlement-result-balance${row.balance < 0n ? ' settlement-result-negative' : row.balance > 0n ? ' settlement-result-positive' : ''}`}><span>{row.balance > 0n ? 'Chủ quỹ trả lại' : row.balance < 0n ? 'Còn phải góp' : 'Cân bằng'}</span>{row.balance !== 0n && <strong>{formatMoney(row.balance < 0n ? -row.balance : row.balance)}</strong>}</span></td>
         </tr>)}</tbody></table></div>}
     </div>}
   </section>
