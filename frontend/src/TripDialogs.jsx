@@ -123,7 +123,7 @@ export function SharePanel({ initial, keyFromLink, onRotate, onMember, makeLink,
       {managing && <>
         <ul className="member-list">
           {(trip.members || []).map(email => <li key={email}>
-            <span>{email}</span><button type="button" className="button button-small" onClick={() => { changeMember(email, true).catch(() => {}) }}>Gỡ quyền</button>
+            <span>{email}</span><button type="button" className="button button-small button-danger" onClick={() => { changeMember(email, true).catch(() => {}) }}>Gỡ quyền</button>
           </li>)}
         </ul>
       </>}
@@ -160,7 +160,7 @@ export function AddSection({ trip, save, selectSection, close }) {
       }, 'Đã thêm mục.')
       selectSection(section.id)
     }}>
-      <Field label="Tên mục trống"><input name="name" maxLength="60" required /></Field>
+      <Field label="Tên mục trống" required><input name="name" maxLength="60" required /></Field>
     </EditorForm>
   </>
 }

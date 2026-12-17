@@ -98,15 +98,50 @@ export function ImportTrigger({ draft, category, onImport }) {
   return null
 }
 
-export function Field({ label, children }) {
-  return <label className="field"><span>{label}</span>{children}</label>
+export function Field({ label, required, optional, children }) {
+  return <label className="field"><span>{label}{required ? <span className="field-required"> *</span> : optional ? <span className="field-optional"> · tuỳ chọn</span> : null}</span>{children}</label>
+}
+
+export function FieldGroup({ title, children }) {
+  return <fieldset className="field-group"><legend className="field-group-title">{title}</legend>{children}</fieldset>
+}
+
+export function FilePicker({ name, accept, multiple, required, buttonLabel = 'Chọn ảnh' }) {
+  const [names, setNames] = useState('')
+  return <span className="file-picker">
+    <input className="visually-hidden" type="file" name={name} accept={accept} multiple={multiple} required={required}
+      onChange={event => setNames([...event.target.files].map(file => file.name).join(', '))} />
+    <span className="file-picker-button">{buttonLabel}</span>
+    {names ? <span className="file-picker-name">{names}</span> : null}
+  </span>
+}
+
+export function flashNewRow(id, duration = 800) {
+  if (!id || typeof document === 'undefined') return
+  window.setTimeout(() => {
+    const el = document.querySelector(`[data-flash-id="${CSS.escape(String(id))}"]`)
+    if (!el) return
+    el.classList.add('motion-new-row')
+    window.setTimeout(() => el.classList.remove('motion-new-row'), duration)
+  }, 0)
+}
+
+export function useFlashRow(duration = 800) {
+  const [id, setId] = useState(null)
+  useEffect(() => {
+    if (!id) return undefined
+    const timer = window.setTimeout(() => setId(null), duration)
+    return () => window.clearTimeout(timer)
+  }, [id, duration])
+  return [id, setId]
 }
 
 export function EditorForm({ onSave, children, submitLabel = 'Lưu', close, onCancel, className, submitIcon, cancelIcon }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const setDialogBusy = useContext(DialogBusy)
-  const actionIcon = submitIcon || (/^(Thêm|Tạo)\b/u.test(submitLabel) ? 'add' : /^Xóa\b/u.test(submitLabel) ? 'delete' : undefined)
+  const destructive = /^(Xóa|Xác nhận xóa)\b/u.test(submitLabel)
+  const actionIcon = submitIcon || (/^(Thêm|Tạo)\b/u.test(submitLabel) ? 'add' : destructive ? 'delete' : undefined)
   async function submit(event) {
     event.preventDefault()
     if (saving) return
@@ -129,7 +164,7 @@ export function EditorForm({ onSave, children, submitLabel = 'Lưu', close, onCa
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className="modal-actions">
       {(close || onCancel) && <button type="button" className="button" onClick={onCancel || close} disabled={saving}>{cancelIcon && <Icon name={cancelIcon} />}Hủy</button>}
-      <button type="submit" className="button button-primary" disabled={saving}>{actionIcon && <Icon name={actionIcon} />}{saving ? 'Đang xử lý…' : submitLabel}</button>
+      <button type="submit" className={`button ${destructive ? 'button-danger' : 'button-primary'}`} disabled={saving}>{actionIcon && <Icon name={actionIcon} />}{saving ? 'Đang xử lý…' : submitLabel}</button>
     </div>
   </form>
 }

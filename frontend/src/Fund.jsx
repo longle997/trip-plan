@@ -1,4 +1,4 @@
-import { EditorForm, Field } from './ui.jsx'
+import { EditorForm, Field, FieldGroup } from './ui.jsx'
 import { formatDate, formatMoney, newId } from './model.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import Icon from './Icons.jsx'
@@ -32,8 +32,10 @@ export default function Fund({ trip, editable, busy, save, modal, onCreateContri
       const nextFund = initial ? { initial: amount, contributions: [] } : { ...fund, contributions: [...(fund.contributions || []), { id: newId(), amount, date: data.get('date') }] }
       return save({ ...trip, fund: nextFund }, initial ? 'Đã tạo quỹ chuyến đi.' : 'Đã thêm tiền vào quỹ.', { strictRevision: true, conflictMessage: 'Chuyến đi đã thay đổi. Đóng hộp thoại và kiểm tra lại quỹ trước khi lưu.' })
     }}>
-      <Field label={initial ? 'Số tiền ban đầu (VND)' : 'Số tiền thêm (VND)'}><NumberInput name="amount" required /></Field>
-      {!initial && <Field label="Ngày thêm tiền"><input name="date" type="date" defaultValue={today()} max="9999-12-31" required /></Field>}
+      <FieldGroup title="GÌ">
+        <Field label={initial ? 'Số tiền ban đầu (VND)' : 'Số tiền thêm (VND)'} required><NumberInput name="amount" required /></Field>
+      </FieldGroup>
+      {!initial && <FieldGroup title="KHI NÀO"><Field label="Ngày thêm tiền" required><input name="date" type="date" defaultValue={today()} max="9999-12-31" required /></Field></FieldGroup>}
       {initial && <p className="field-help">Tất cả khoản chi, bao gồm khoản đã có, được trừ khỏi quỹ.</p>}
     </EditorForm>)
   }
@@ -44,8 +46,10 @@ export default function Fund({ trip, editable, busy, save, modal, onCreateContri
       const nextFund = initial ? { ...fund, initial: amount } : { ...fund, contributions: fund.contributions.map(item => item.id === entry.id ? { ...item, amount, date: data.get('date') || '' } : item) }
       return save({ ...trip, fund: nextFund }, 'Đã cập nhật quỹ chuyến đi.', { strictRevision: true, conflictMessage: 'Chuyến đi đã thay đổi. Đóng hộp thoại và kiểm tra lại quỹ trước khi lưu.' })
     }}>
-      <Field label={initial ? 'Số tiền ban đầu (VND)' : 'Số tiền thêm (VND)'}><NumberInput name="amount" defaultValue={initial ? fund.initial : entry.amount} required /></Field>
-      {!initial && <Field label="Ngày thêm tiền"><input name="date" type="date" defaultValue={entry.date || ''} max="9999-12-31" /></Field>}
+      <FieldGroup title="GÌ">
+        <Field label={initial ? 'Số tiền ban đầu (VND)' : 'Số tiền thêm (VND)'} required><NumberInput name="amount" defaultValue={initial ? fund.initial : entry.amount} required /></Field>
+      </FieldGroup>
+      {!initial && <FieldGroup title="KHI NÀO"><Field label="Ngày thêm tiền" optional><input name="date" type="date" defaultValue={entry.date || ''} max="9999-12-31" /></Field></FieldGroup>}
     </EditorForm>)
   }
   function editContributions() {

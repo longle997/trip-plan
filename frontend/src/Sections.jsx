@@ -5,13 +5,13 @@ import SettlementPanel, { openContributionDialog } from './SettlementPanel.jsx'
 import { prepareSettlement } from './settlement.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useId, useState } from 'react'
-import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues } from './ui.jsx'
+import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, FieldGroup, FilePicker, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues, flashNewRow } from './ui.jsx'
 import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId } from './model.js'
 import { expenseSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 
-const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40 }
-const dateField = { name: 'date', label: 'Ngày', type: 'date' }
+const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40, optional: true }
+const dateField = { name: 'date', label: 'Ngày', type: 'date', optional: true }
 const nameField = { name: 'name', label: 'Tên', required: true, maxLength: 120 }
 const transitModes = { Plane: 'Máy bay', Car: 'Ô tô' }
 const fieldIcons = { name: 'people', phone: 'phone', amount: 'expenses', payer: 'people', date: 'itinerary', notes: 'custom', mode: 'transit', start: 'clock', arrival: 'clock', pickup: 'pin', location: 'pin', pickupDate: 'itinerary', returnDate: 'itinerary' }
@@ -22,6 +22,7 @@ const sectionFields = {
     addLabel: 'Thêm thành viên',
     editLabel: 'Sửa thông tin thành viên',
     fields: [nameField, contactField],
+    groups: [{ title: 'AI', names: ['name', 'phone'] }],
   },
   expenses: {
     title: 'Chi phí chuyến đi',
@@ -33,8 +34,14 @@ const sectionFields = {
       { name: 'amount', label: 'Số tiền', type: 'number', required: true },
       { name: 'payer', label: 'Người thanh toán', required: true, maxLength: 120 },
       dateField,
-      { name: 'time', label: 'Giờ', type: 'time' },
-      { name: 'notes', label: 'Ghi chú', maxLength: 500 },
+      { name: 'time', label: 'Giờ', type: 'time', optional: true },
+      { name: 'notes', label: 'Ghi chú', maxLength: 500, optional: true },
+    ],
+    groups: [
+      { title: 'GÌ', names: ['name', 'amount'] },
+      { title: 'AI', names: ['payer', 'participants'] },
+      { title: 'KHI NÀO', names: ['date', 'time'] },
+      { title: 'CHỨNG TỪ', names: ['bill', 'notes'] },
     ],
   },
   transit: {
@@ -47,10 +54,15 @@ const sectionFields = {
       { name: 'mode', label: 'Loại phương tiện', options: transitModes },
       { name: 'start', label: 'Giờ khởi hành', type: 'time', required: true },
       { ...dateField, label: 'Ngày khởi hành' },
-      { name: 'arrival', label: 'Giờ đến', type: 'time' },
-      { name: 'arrivalDate', label: 'Ngày đến', type: 'date' },
+      { name: 'arrival', label: 'Giờ đến', type: 'time', optional: true },
+      { name: 'arrivalDate', label: 'Ngày đến', type: 'date', optional: true },
       { name: 'pickup', label: 'Điểm đón', required: true, maxLength: 160 },
       contactField,
+    ],
+    groups: [
+      { title: 'XE GÌ', names: ['name', 'mode'] },
+      { title: 'KHI NÀO', names: ['start', 'date', 'arrival', 'arrivalDate'] },
+      { title: 'Ở ĐÂU', names: ['pickup', 'phone'] },
     ],
   },
   rentalVehicles: {
@@ -58,10 +70,15 @@ const sectionFields = {
     addLabel: 'Thêm xe thuê', editLabel: 'Sửa xe thuê',
     fields: [
       { ...nameField, label: 'Tên' },
-      { name: 'pickupDate', label: 'Ngày nhận xe', type: 'date' },
-      { name: 'returnDate', label: 'Ngày trả xe', type: 'date' },
-      { name: 'location', label: 'Địa điểm', maxLength: 160 },
+      { name: 'pickupDate', label: 'Ngày nhận xe', type: 'date', optional: true },
+      { name: 'returnDate', label: 'Ngày trả xe', type: 'date', optional: true },
+      { name: 'location', label: 'Địa điểm', maxLength: 160, optional: true },
       contactField,
+    ],
+    groups: [
+      { title: 'XE GÌ', names: ['name'] },
+      { title: 'KHI NÀO', names: ['pickupDate', 'returnDate'] },
+      { title: 'Ở ĐÂU', names: ['location', 'phone'] },
     ],
   },
 }
@@ -69,8 +86,8 @@ const sectionFields = {
 const imageTypes = 'image/jpeg,image/png,image/webp,image/gif'
 
 function TextField({ field, value }) {
-  const { name, label, type = 'text', required, options, maxLength } = field
-  return <Field label={type === 'number' ? 'Số tiền (VND)' : label}>
+  const { name, label, type = 'text', required, optional, options, maxLength } = field
+  return <Field label={type === 'number' ? 'Số tiền (VND)' : label} required={required} optional={optional}>
     {options
       ? <select name={name} defaultValue={value}>{Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select>
       : type === 'number' ? <NumberInput name={name} defaultValue={value ?? ''} required={required} />
@@ -85,19 +102,21 @@ function AddMemberForm({ role, people, columns, close, onGuest, onEditor }) {
     if (kind === 'editor') return onEditor(String(data.get('email') || '').trim(), String(data.get('personId') || ''))
     return onGuest({ ...readFields(data, sectionFields.people.fields), id: newId(), values: readCustomValues(data, columns) })
   }}>
-    {role === 'owner' && <div className="member-kind" role="group" aria-label="Loại thành viên">
-      <button type="button" className={kind === 'guest' ? 'selected' : ''} aria-pressed={kind === 'guest'} onClick={() => setKind('guest')}><Icon name="people" />Khách</button>
-      <button type="button" className={kind === 'editor' ? 'selected' : ''} aria-pressed={kind === 'editor'} onClick={() => setKind('editor')}><Icon name="edit" />Người chỉnh sửa</button>
-    </div>}
-    <p className="member-kind-description">{kind === 'editor' ? 'Có thể chỉnh sửa và bình chọn sau khi kích hoạt quyền truy cập.' : 'Tham gia chuyến đi, không có quyền chỉnh sửa.'}</p>
-    {kind === 'editor' ? <><Field label="Email"><input name="email" type="email" required placeholder="ten@example.com" /></Field><p className="field-help">Tên sẽ được lấy từ tài khoản TripPlan.</p>
-      {!!people.length && <Field label="Liên kết thành viên hiện có (không bắt buộc)"><select name="personId" defaultValue=""><option value="">Tạo thành viên mới</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>}
-      {!!people.length && <p className="field-help">Nếu người này đã có trong danh sách, hãy chọn họ để tránh thêm trùng.</p>}
-    </> : <>
-      <TextField field={sectionFields.people.fields[0]} />
-      <TextField field={{ ...contactField, label: 'Số điện thoại (không bắt buộc)' }} />
-      <CustomFields columns={columns} values={{}} />
-    </>}
+    <FieldGroup title="AI">
+      {role === 'owner' && <div className="member-kind" role="group" aria-label="Loại thành viên">
+        <button type="button" className={kind === 'guest' ? 'selected' : ''} aria-pressed={kind === 'guest'} onClick={() => setKind('guest')}><Icon name="people" />Khách</button>
+        <button type="button" className={kind === 'editor' ? 'selected' : ''} aria-pressed={kind === 'editor'} onClick={() => setKind('editor')}><Icon name="edit" />Người chỉnh sửa</button>
+      </div>}
+      <p className="member-kind-description">{kind === 'editor' ? 'Có thể chỉnh sửa và bình chọn sau khi kích hoạt quyền truy cập.' : 'Tham gia chuyến đi, không có quyền chỉnh sửa.'}</p>
+      {kind === 'editor' ? <><Field label="Email" required><input name="email" type="email" required placeholder="ten@example.com" /></Field><p className="field-help">Tên sẽ được lấy từ tài khoản TripPlan.</p>
+        {!!people.length && <Field label="Liên kết thành viên hiện có" optional><select name="personId" defaultValue=""><option value="">Tạo thành viên mới</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>}
+        {!!people.length && <p className="field-help">Nếu người này đã có trong danh sách, hãy chọn họ để tránh thêm trùng.</p>}
+      </> : <>
+        <TextField field={sectionFields.people.fields[0]} />
+        <TextField field={contactField} />
+        <CustomFields columns={columns} values={{}} />
+      </>}
+    </FieldGroup>
   </EditorForm>
 }
 
@@ -157,14 +176,14 @@ export function HotelPhotoViewer({ photos, initialIndex, hotelName, onDelete, bu
   </div>
 }
 
-function AddAction({ label, onClick, busy }) {
-  return <button type="button" className="button button-primary button-small" disabled={busy} onClick={onClick}><Icon name="add" />{label}</button>
+function AddAction({ label, onClick, busy, primary = true }) {
+  return <button type="button" className={`button button-small${primary ? ' button-primary' : ''}`} disabled={busy} onClick={onClick}><Icon name="add" />{label}</button>
 }
 
-function SectionHeading({ title, description, editable, busy, addLabel, onAdd, expense, icon }) {
+function SectionHeading({ title, description, editable, busy, addLabel, onAdd, addPrimary = true, extraActions, expense, icon }) {
   return <div className={`work-heading${expense ? ' expense-heading' : ''}`}>
     <div><h2 className="work-title">{icon && <Icon name={icon} className="section-title-icon" />}{title}</h2><p className="work-subtitle">{description}</p></div>
-    {editable && <div className="heading-actions"><AddAction label={addLabel} onClick={onAdd} busy={busy} /></div>}
+    {(editable || extraActions) && <div className="heading-actions sticky-add">{editable && <AddAction label={addLabel} onClick={onAdd} busy={busy} primary={addPrimary} />}{extraActions}</div>}
   </div>
 }
 
@@ -214,7 +233,7 @@ function ParticipantSummary({ trip, expenseId }) {
   return <details className="expense-participants"><summary aria-label={`Xem người tham gia: ${names.slice(0, 2).join(', ')}`}><span>{names.slice(0, 2).join(', ')}</span><span className="participant-toggle"><Icon name="caretSquare" /></span></summary><span>{names.slice(2).join(', ')}</span></details>
 }
 
-export function TableSection({ trip, sectionId, editable, role, addEditor, busy, save, modal, importDraft, expenseView = 'expenses', setExpenseView, sectionTabs, searchQuery = '', onSearchQueryChange, searchId }) {
+export function TableSection({ trip, sectionId, editable, role, addEditor, busy, save, modal, importDraft, expenseView = 'expenses', setExpenseView, sectionTabs, searchQuery = '', onSearchQueryChange, searchId, showSettlement = false, onShowSettlement }) {
   const custom = trip.customSections?.find(section => section.id === sectionId)
   const definition = sectionFields[sectionId] ?? {
     title: custom?.name, description: 'Bảng tùy chỉnh để nhóm lưu những điều cần nhớ.',
@@ -260,7 +279,9 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
 
   function saveRow(row, candidate, message) {
     const nextRows = row ? rows.map(item => item.id === row.id ? candidate : item) : [...rows, candidate]
-    return persist(nextRows, columns, message)
+    const result = persist(nextRows, columns, message)
+    if (!row) flashNewRow(candidate.id)
+    return result
   }
 
   function updateColumns(nextColumns, transformRow) {
@@ -304,15 +325,24 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
       if (expenses) {
         const nextRows = row ? rows.map(item => item.id === row.id ? candidate : item) : [...rows, candidate]
         await save({ ...trip, expenses: nextRows, settlement }, row ? 'Đã lưu thay đổi.' : 'Đã thêm thông tin.', { strictRevision: true })
+        if (!row) flashNewRow(candidate.id)
       } else await saveRow(row, candidate, row ? 'Đã lưu thay đổi.' : 'Đã thêm thông tin.')
     }}>
-      {fields.map(field => expenses && field.name === 'payer' ? <Field key="payer" label="Người thanh toán"><select name="payerId" required defaultValue={defaultPayer}>
-        <option value="" disabled>Chọn thành viên</option>{selectablePeople.map(person => <option key={person.id} value={person.id}>{person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</option>)}
-      </select></Field> : <TextField key={field.name} field={field} value={row?.[field.name] ?? expenseDefaults[field.name] ?? (field.name === 'name' ? draftName : '')} />)}
-      {expenses && <ParticipantPicker people={selectablePeople} choice={oldChoice} currentIds={currentIds} />}
-      {expenses && <Field label={row?.bill ? 'Thay ảnh hóa đơn (không bắt buộc)' : 'Ảnh hóa đơn (không bắt buộc)'}>
-        <input type="file" name="bill" accept={imageTypes} />
-      </Field>}
+      {(definition.groups || [{ names: fields.map(field => field.name) }]).map(group => {
+        const items = group.names.map(name => {
+          if (name === 'participants') return expenses ? <ParticipantPicker key="participants" people={selectablePeople} choice={oldChoice} currentIds={currentIds} /> : null
+          if (name === 'bill') return expenses ? <Field key="bill" label={row?.bill ? 'Thay ảnh hóa đơn' : 'Ảnh'} optional>
+            <FilePicker name="bill" accept={imageTypes} />
+          </Field> : null
+          const field = fields.find(item => item.name === name)
+          if (!field) return null
+          if (expenses && field.name === 'payer') return <Field key="payer" label="Người thanh toán" required><select name="payerId" required defaultValue={defaultPayer}>
+            <option value="" disabled>Chọn thành viên</option>{selectablePeople.map(person => <option key={person.id} value={person.id}>{person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</option>)}
+          </select></Field>
+          return <TextField key={field.name} field={field} value={row?.[field.name] ?? expenseDefaults[field.name] ?? (field.name === 'name' ? draftName : '')} />
+        })
+        return group.title ? <FieldGroup title={group.title} key={group.title}>{items}</FieldGroup> : items
+      })}
       <CustomFields columns={columns} values={row?.values ?? {}} />
     </EditorForm>)
   }
@@ -327,7 +357,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
         const bill = await modal.upload(file)
         await saveRow(row, { ...row, bill }, row.bill ? 'Đã thay ảnh hóa đơn.' : 'Đã lưu hóa đơn.')
       }}>
-        <Field label={row.bill ? 'Ảnh thay thế' : 'Ảnh hóa đơn'}><input type="file" name="bill" accept={imageTypes} required /></Field>
+        <Field label={row.bill ? 'Ảnh thay thế' : 'Ảnh hóa đơn'} required><FilePicker name="bill" accept={imageTypes} required /></Field>
       </EditorForm>}
     </>, row.name)
   }
@@ -365,14 +395,14 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
 
   return <>
     {editable && <ImportTrigger draft={importDraft} category={sectionId} onImport={name => openRow(null, name)} />}
-    <SectionHeading title={title} description={description} editable={editable} busy={busy || (expenses && expenseView === 'settlement' && !trip.people.length)} addLabel={expenses && expenseView === 'settlement' ? 'Thêm đóng góp' : addLabel} onAdd={() => expenses && expenseView === 'settlement' ? openContributionDialog({ trip, save, modal }) : openRow()} expense={expenses} icon={{ people: 'people', expenses: 'expenses', transit: 'transit', rentalVehicles: 'transit' }[sectionId]} />
+    <SectionHeading title={title} description={description} editable={editable} busy={busy || (expenses && expenseView === 'settlement' && !trip.people.length)} addLabel={expenses && expenseView === 'settlement' ? 'Thêm đóng góp' : addLabel} addPrimary={!(expenses && expenseView === 'settlement')} extraActions={expenses && expenseView === 'settlement' ? <button type="button" className="button button-primary button-small" disabled={busy} onClick={onShowSettlement}>Chia tiền cuối chuyến</button> : null} onAdd={() => expenses && expenseView === 'settlement' ? openContributionDialog({ trip, save, modal }) : openRow()} expense={expenses} icon={{ people: 'people', expenses: 'expenses', transit: 'transit', rentalVehicles: 'transit' }[sectionId]} />
     {sectionTabs}
     {expenses && trip.fund && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
     {expenses && setExpenseView && <div className="transit-subtabs design-tabs expense-tabs" aria-label="Thông tin chi phí">
       <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
       <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
     </div>}
-    {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} /> : <>
+    {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} showResult={showSettlement} /> : <>
     {expenses && onSearchQueryChange && <SectionSearch id={searchId} value={searchQuery} onChange={onSearchQueryChange} suggestions={expenseSuggestions} placeholder="Tìm khoản chi" />}
     {editable && <div className="column-toolbar">
       <ColumnControls columns={columns} rows={rows} editable={editable} busy={busy} modal={modal} menuLabel={expenses ? 'Tùy chọn bảng chi phí' : undefined}
@@ -390,7 +420,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
         </tr></thead>
         {visibleRows.length ? rowGroups.map((group, index) => <tbody key={expenses ? group.date : index}>
           {expenses && <tr className="expense-date-heading"><th scope="rowgroup" colSpan={columnCount}>{group.date ? formatDate(group.date) : 'Chưa có ngày'}</th></tr>}
-          {group.rows.map((row, rowIndex) => <tr key={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
+          {group.rows.map((row, rowIndex) => <tr key={row.id} data-flash-id={row.id} className={mobileCards ? 'mobile-card-row' : undefined}>
             {numbered && <td className="row-number">{rowIndex + 1}</td>}
             {tableFields.map((field, index) => <Fragment key={field.name}><td className={`${index === 0 && mobileCards ? 'mobile-card-main ' : ''}field-${field.name}`}>{renderValue(row, field)}
               {index === 0 && expenses && <div className="mobile-card-preview">{renderValue(row, tableFields[1])}</div>}
@@ -439,11 +469,18 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
       const candidate = { ...hotel, id: hotel?.id ?? newId(), name, location, phone, photos: [...(hotel?.photos ?? []), ...photos], values: readCustomValues(data, columns) }
       const nextHotels = editing ? hotels.map(item => item.id === hotel.id ? candidate : item) : [...hotels, candidate]
       await save({ ...trip, hotels: nextHotels }, editing ? 'Đã lưu khách sạn.' : 'Đã thêm khách sạn.')
+      if (!editing) flashNewRow(candidate.id)
     }}>
-      <Field label="Tên khách sạn"><input name="name" defaultValue={hotel?.name || draftName || ''} required maxLength={120} /></Field>
-      <Field label="Địa điểm"><input name="location" defaultValue={hotel?.location} required maxLength={160} /></Field>
-      <Field label="Số điện thoại (không bắt buộc)"><input name="phone" type="tel" defaultValue={hotel?.phone} maxLength={40} /></Field>
-      <Field label="Ảnh khách sạn (không bắt buộc)"><input name="images" type="file" accept={imageTypes} multiple /></Field>
+      <FieldGroup title="Ở ĐÂU">
+        <Field label="Tên khách sạn" required><input name="name" defaultValue={hotel?.name || draftName || ''} required maxLength={120} /></Field>
+        <Field label="Địa điểm" required><input name="location" defaultValue={hotel?.location} required maxLength={160} /></Field>
+      </FieldGroup>
+      <FieldGroup title="LIÊN HỆ">
+        <Field label="Số điện thoại" optional><input name="phone" type="tel" defaultValue={hotel?.phone} maxLength={40} /></Field>
+      </FieldGroup>
+      <FieldGroup title="ẢNH">
+        <Field label="Ảnh khách sạn" optional><FilePicker name="images" accept={imageTypes} multiple /></Field>
+      </FieldGroup>
       <CustomFields columns={columns} values={hotel?.values ?? {}} />
     </EditorForm>)
   }
@@ -456,7 +493,7 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
       const nextHotels = hotels.map(item => item.id === hotel.id ? { ...item, photos: [...item.photos, ...photos] } : item)
       await save({ ...trip, hotels: nextHotels }, 'Đã thêm ảnh khách sạn.')
     }}>
-      <Field label="Ảnh khách sạn"><input type="file" name="images" accept={imageTypes} multiple required /></Field>
+      <Field label="Ảnh khách sạn" required><FilePicker name="images" accept={imageTypes} multiple required /></Field>
     </EditorForm>, hotel.name)
   }
 
@@ -484,7 +521,7 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
       <table className="hotel-table" style={{ minWidth: 1000 + columns.length * 160 }}>
         <thead><tr><th scope="col" className="row-number" aria-label="Thứ tự">#</th><th scope="col"><ColumnLabel icon="hotel">Khách sạn</ColumnLabel></th><th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th><th scope="col"><ColumnLabel icon="phone">Số điện thoại</ColumnLabel></th><th scope="col"><ColumnLabel icon="image">Ảnh</ColumnLabel></th><CustomHeaders columns={columns} editable={editable} busy={busy} modal={modal} onChange={updateColumns} />{editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}</tr></thead>
         <tbody>{hotels.map((hotel, index) => {
-          return <tr key={hotel.id} className="mobile-card-row">
+          return <tr key={hotel.id} data-flash-id={hotel.id} className="mobile-card-row">
             <td className="row-number">{index + 1}</td>
             <td className="mobile-card-main"><div className="hotel-name-title">{hotel.photos?.length > 0 && <button type="button" className="hotel-name-preview" aria-label={`Xem ảnh của ${hotel.name}`} onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={0} hotelName={hotel.name} onDelete={editable ? selected => removePhoto(hotel, selected) : undefined} busy={busy} />)}><SecureImage src={hotel.photos[0].url} alt="" loading="lazy" /></button>}<strong className="activity-name">{hotel.name}</strong></div>
               <div className="mobile-card-details"><dl>
@@ -527,8 +564,9 @@ function TransitSection(props) {
 function ExpenseSection(props) {
   const [view, setView] = useState('expenses')
   const [query, setQuery] = useState(props.initialSearch ?? '')
+  const [showSettlement, setShowSettlement] = useState(false)
   const searchId = useId()
-  return <TableSection {...props} expenseView={view} setExpenseView={setView} searchQuery={query} onSearchQueryChange={setQuery} searchId={searchId} />
+  return <TableSection {...props} expenseView={view} setExpenseView={setView} searchQuery={query} onSearchQueryChange={setQuery} searchId={searchId} showSettlement={showSettlement} onShowSettlement={() => setShowSettlement(true)} />
 }
 
 export default function Sections(props) {

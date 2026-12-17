@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import Icon from './Icons.jsx'
 import SecureImage from './SecureImage.jsx'
-import { EditorForm, Field, RowMoreMenu } from './ui.jsx'
+import { EditorForm, Field, FilePicker, RowMoreMenu, useFlashRow } from './ui.jsx'
 import { formatMoney, mapUrl, newId } from './model.js'
 import { favouriteSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
@@ -108,6 +108,7 @@ function FavouriteActions({ name, busy, onEdit, onRemove }) {
 export default function Favourite({ trip, editable, busy, save, modal, initialList = 'checkIn', initialSearch = '' }) {
   const [list, setList] = useState(initialList)
   const [query, setQuery] = useState(initialSearch)
+  const [newRowId, markRow] = useFlashRow()
   const searchId = useId()
   const checkIns = trip.checkIns ?? []
   const foodPlaces = trip.foodPlaces ?? []
@@ -128,11 +129,12 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       const fee = rawFee ? String(amount) : legacyFee
       const next = { ...row, id: row?.id ?? newId(), place, location, fee }
       const checkInsNext = row ? checkIns.map(item => item.id === row.id ? next : item) : [...checkIns, next]
+      if (!row) markRow(next.id)
       return persist({ checkIns: checkInsNext }, row ? 'Đã lưu địa điểm.' : 'Đã thêm địa điểm.')
     }}>
-      <Field label="Tên"><input name="place" defaultValue={row?.place ?? ''} required maxLength={160} /></Field>
-      <Field label="Địa điểm"><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
-      <Field label="Giá (VND)"><NumberInput name="fee" defaultValue={legacyFee ? '' : row?.fee ?? ''} /></Field>
+      <Field label="Tên" required><input name="place" defaultValue={row?.place ?? ''} required maxLength={160} /></Field>
+      <Field label="Địa điểm" optional><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
+      <Field label="Giá (VND)" optional><NumberInput name="fee" defaultValue={legacyFee ? '' : row?.fee ?? ''} /></Field>
       {legacyFee && <p className="field-help">Giá trước đây: {legacyFee}. Để trống để giữ nguyên.</p>}
     </EditorForm>)
   }
@@ -156,14 +158,15 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       const added = await Promise.all(selectedFiles(data, 'images').map(file => modal.upload(file)))
       const next = withFoodPrice({ ...(row ?? { id: newId(), photos: [] }), name, location, hours, eaten }, { priceText, addPhotos: added })
       const foodNext = row ? foodPlaces.map(item => item.id === row.id ? next : item) : [...foodPlaces, next]
+      if (!row) markRow(next.id)
       return persist({ foodPlaces: foodNext }, row ? 'Đã lưu quán.' : 'Đã thêm quán.')
     }}>
-      <Field label="Tên"><input name="name" defaultValue={row?.name ?? ''} required maxLength={120} /></Field>
-      <Field label="Địa điểm"><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
-      <Field label="Giá (VND)"><NumberInput name="priceText" defaultValue={legacyPrice ? '' : row?.priceText ?? ''} /></Field>
+      <Field label="Tên" required><input name="name" defaultValue={row?.name ?? ''} required maxLength={120} /></Field>
+      <Field label="Địa điểm" optional><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
+      <Field label="Giá (VND)" optional><NumberInput name="priceText" defaultValue={legacyPrice ? '' : row?.priceText ?? ''} /></Field>
       {legacyPrice && <p className="field-help">Giá trước đây: {legacyPrice}. Để trống để giữ nguyên.</p>}
-      <Field label="Ảnh thực đơn"><input name="images" type="file" accept={imageTypes} multiple /></Field>
-      <div className="favourite-hours"><Field label="Giờ mở cửa"><input name="opening" type="time" defaultValue={opening} /></Field><Field label="Giờ đóng cửa"><input name="closing" type="time" defaultValue={closing} /></Field></div>
+      <Field label="Ảnh thực đơn" optional><FilePicker name="images" accept={imageTypes} multiple /></Field>
+      <div className="favourite-hours"><Field label="Giờ mở cửa" optional><input name="opening" type="time" defaultValue={opening} /></Field><Field label="Giờ đóng cửa" optional><input name="closing" type="time" defaultValue={closing} /></Field></div>
       {legacyHours && <p className="field-help">Giờ trước đây: {legacyHours}. Để trống để giữ nguyên.</p>}
       <label className="favourite-form-checkbox"><input name="eaten" type="checkbox" defaultChecked={Boolean(row?.eaten)} /> Đã ăn</label>
     </EditorForm>)
@@ -189,7 +192,7 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       if (!files.length) throw new Error('Chọn ít nhất một ảnh.')
       const photos = await Promise.all(files.map(file => modal.upload(file)))
       return save({ ...trip, foodPlaces: foodPlaces.map(item => item.id === row.id ? withFoodPrice(item, { addPhotos: photos }) : item) }, 'Đã thêm ảnh thực đơn.', { strictRevision: true })
-    }}><Field label="Ảnh thực đơn"><input type="file" name="images" accept={imageTypes} multiple required /></Field></EditorForm>, row.name)
+    }}><Field label="Ảnh thực đơn" required><FilePicker name="images" accept={imageTypes} multiple required /></Field></EditorForm>, row.name)
   }
 
   function toggleEaten(row) {
@@ -203,7 +206,7 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
     <div className="favourite-heading">
       <div><div className="favourite-title"><h2>Địa điểm yêu thích</h2><span className="favourite-count">{rows.length} {checkIn ? 'nơi' : 'quán'}</span></div>
         <p>Lưu lại những nơi cả nhóm muốn khám phá và trải nghiệm.</p></div>
-      {editable && <button type="button" className="button button-primary favourite-add" disabled={busy} onClick={() => checkIn ? openCheckIn() : openFood()}><Icon name="add" />{checkIn ? 'Thêm địa điểm' : 'Thêm quán'}</button>}
+      {editable && <div className="heading-actions sticky-add"><button type="button" className="button button-primary favourite-add" disabled={busy} onClick={() => checkIn ? openCheckIn() : openFood()}><Icon name="add" />{checkIn ? 'Thêm địa điểm' : 'Thêm quán'}</button></div>}
     </div>
     <div className="favourite-tabs" role="group" aria-label="Danh sách yêu thích">
       <button type="button" aria-pressed={checkIn} onClick={() => setList('checkIn')}><Icon name="image" />Check-in <span>{checkIns.length}</span></button>
@@ -215,7 +218,7 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       : <div className="favourite-grid">
       {visibleRows.map((row, index) => {
         const name = checkIn ? row.place : row.name
-        return <article className={`favourite-card${checkIn ? '' : ' favourite-food-card'}`} key={row.id}>
+        return <article className={`favourite-card${checkIn ? '' : ' favourite-food-card'}${newRowId === row.id ? ' motion-new-row' : ''}`} key={row.id}>
           <div className="favourite-card-top"><span className="favourite-card-icon"><Icon name={checkIn ? 'pin' : 'favourite'} /></span>
             <div className="favourite-card-controls"><span className="favourite-number">#{index + 1}</span>
               {editable && <FavouriteActions name={name} busy={busy} onEdit={() => checkIn ? openCheckIn(row) : openFood(row)} onRemove={() => removeRow(row)} />}</div>

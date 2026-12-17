@@ -8,6 +8,7 @@ import {
   CustomHeaders,
   EditorForm,
   Field,
+  FieldGroup,
   ImportTrigger,
   MobileCustomDetails,
   RowMoreMenu,
@@ -44,30 +45,36 @@ export function DayGroup({ day, index, allDays, columnCount, children }) {
 export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSave, close }) {
   return (
     <EditorForm onSave={onSave} close={close} submitLabel={activity ? 'Lưu hoạt động' : 'Thêm hoạt động'}>
-      <Field label="Ngày">
-        <select name="dayId" defaultValue={dayId} required>
-          {days.map((day, index) => <option key={day.id} value={day.id}>{dayLabel(day, index)}</option>)}
-        </select>
-      </Field>
-      <Field label="Hoạt động">
-        <input name="name" defaultValue={activity?.name || draftName || ''} required maxLength={120} />
-      </Field>
-      <Field label="Địa điểm">
-        <input name="location" defaultValue={activity?.location} maxLength={160} />
-      </Field>
-      {!hourly && (
-        <Field label="Buổi">
-          <select name="part" defaultValue={activity?.part || 'Morning'}>
-            {periods.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      <FieldGroup title="KHI NÀO">
+        <Field label="Ngày" required>
+          <select name="dayId" defaultValue={dayId} required>
+            {days.map((day, index) => <option key={day.id} value={day.id}>{dayLabel(day, index)}</option>)}
           </select>
         </Field>
-      )}
-      <Field label="Giờ bắt đầu">
-        <input name="time" type="time" defaultValue={activity?.time} />
-      </Field>
-      <Field label="Ghi chú">
-        <textarea name="note" defaultValue={activity?.note} rows={3} />
-      </Field>
+        {!hourly && (
+          <Field label="Buổi">
+            <select name="part" defaultValue={activity?.part || 'Morning'}>
+              {periods.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field label="Giờ bắt đầu" optional>
+          <input name="time" type="time" defaultValue={activity?.time} />
+        </Field>
+      </FieldGroup>
+      <FieldGroup title="Ở ĐÂU">
+        <Field label="Địa điểm">
+          <input name="location" defaultValue={activity?.location} maxLength={160} />
+        </Field>
+      </FieldGroup>
+      <FieldGroup title="LÀM GÌ">
+        <Field label="Hoạt động" required>
+          <input name="name" defaultValue={activity?.name || draftName || ''} required maxLength={120} />
+        </Field>
+        <Field label="Ghi chú" optional>
+          <textarea name="note" defaultValue={activity?.note} rows={3} />
+        </Field>
+      </FieldGroup>
       <CustomFields columns={columns} values={activity?.values || {}} />
     </EditorForm>
   );
@@ -109,7 +116,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
     const day = days.find(item => item.activities.some(row => row.id === newActivityId));
     const shownDay = days.find(item => item.id === selectedDay) || days[0];
     if (!day || (selectedDay !== 'all' && shownDay?.id !== day.id)) return undefined;
-    const timer = window.setTimeout(() => setNewActivityId(null), 1600);
+    const timer = window.setTimeout(() => setNewActivityId(null), 800);
     return () => window.clearTimeout(timer);
   }, [newActivityId, selectedDay, days]);
   const selectedIndex = days.findIndex(day => day.id === selectedDay);
@@ -199,7 +206,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         await saveDays([...days, day], 'Đã thêm ngày.');
         setSelectedDay(day.id);
       }}>
-        <Field label="Ngày (không bắt buộc)">
+        <Field label="Ngày" optional>
           <input name="date" type="date" max="9999-12-31" defaultValue={defaultDate || ''} />
         </Field>
       </EditorForm>,
@@ -264,7 +271,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           return (
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
-            <tr className={`mobile-card-row${newActivityId === activity.id ? ' motion-new-activity' : ''}`}>
+            <tr className={`mobile-card-row${newActivityId === activity.id ? ' motion-new-row' : ''}`}>
               <td className="itinerary-desktop-time"><span className="time-value">{activity.time || '—'}</span></td>
               <td className="mobile-card-main">
                 <span className="itinerary-mobile-time">{activity.time || 'Chưa đặt giờ'}</span>
@@ -338,7 +345,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           <p className="work-subtitle">Cả nhóm có thể bổ sung và điều chỉnh lịch trình khi cần.</p>
         </div>
         {editable && (
-          <div className="heading-actions">
+          <div className="heading-actions sticky-add">
             <button className="button button-small" type="button" disabled={busy} onClick={addDay}>
               <Icon name="add" /> Thêm ngày
             </button>

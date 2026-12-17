@@ -1,6 +1,5 @@
 import Icon from './Icons.jsx'
-import { useState } from 'react'
-import { EditorForm, Field, MoreMenu } from './ui.jsx'
+import { EditorForm, Field, FieldGroup, MoreMenu } from './ui.jsx'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { calculateSettlement, prepareSettlement } from './settlement.js'
 import { formatDate, formatMoney, newId } from './model.js'
@@ -27,15 +26,20 @@ export function openContributionDialog({ trip, save, modal }, existing = null) {
       const settlement = { ...data, deposits: existing ? data.deposits.map(item => item.id === id ? record : item) : [...data.deposits, record] }
       await save({ ...trip, fund: nextFund, settlement }, 'Đã thêm đóng góp.', { strictRevision: true, conflictMessage: 'Chuyến đi đã thay đổi. Kiểm tra lại đóng góp trước khi lưu.' })
     }}>
-    <Field label="Thành viên"><select name="personId" defaultValue={existing?.personId || ''} required><option value="" disabled>Chọn thành viên</option>{availablePeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
-      <Field label="Số tiền (VND)"><NumberInput name="amount" defaultValue={existing?.amount ?? ''} required /></Field>
+    <FieldGroup title="AI">
+      <Field label="Thành viên" required><select name="personId" defaultValue={existing?.personId || ''} required><option value="" disabled>Chọn thành viên</option>{availablePeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></Field>
+    </FieldGroup>
+    <FieldGroup title="GÌ">
+      <Field label="Số tiền (VND)" required><NumberInput name="amount" defaultValue={existing?.amount ?? ''} required /></Field>
       {!existing && <Field label="Loại đóng góp"><select name="kind" defaultValue="initial"><option value="initial">Quỹ ban đầu</option><option value="additional">Đóng góp thêm</option></select></Field>}
-      <Field label="Ngày (không bắt buộc)"><input type="date" name="date" defaultValue={existing?.date || ''} max="9999-12-31" /></Field>
+    </FieldGroup>
+    <FieldGroup title="KHI NÀO">
+      <Field label="Ngày" optional><input type="date" name="date" defaultValue={existing?.date || ''} max="9999-12-31" /></Field>
+    </FieldGroup>
     </EditorForm>)
   }
 
-export default function SettlementPanel({ trip, editable, busy, save, modal }) {
-  const [showResult, setShowResult] = useState(false)
+export default function SettlementPanel({ trip, editable, busy, save, modal, showResult = false }) {
   const data = prepareSettlement(trip)
   const result = calculateSettlement({ ...trip, settlement: data })
   const depositGroups = data.deposits.reduce((groups, deposit) => {
@@ -74,7 +78,6 @@ export default function SettlementPanel({ trip, editable, busy, save, modal }) {
         </tr>
       })}</tbody>
     </table></div> : <p>Chưa có đóng góp theo thành viên.</p>}
-    <button type="button" className="button button-primary settlement-calculate" onClick={() => setShowResult(true)}>Chia tiền cuối chuyến</button>
     {showResult && <div className="settlement-results" aria-live="polite"><h3>Kết quả quyết toán</h3>
       {result.issues.length ? <p role="alert">Chưa thể quyết toán đầy đủ. Kiểm tra khoản chi thiếu người tham gia, thành viên đã mất hoặc số tiền quỹ chưa xác định người đóng góp.</p>
         : <div className="settlement-table-wrap"><table className="settlement-table settlement-result-table"><thead><tr><th scope="col">Thành viên</th><th scope="col">Đã góp</th><th scope="col">Phần chi</th><th scope="col">Kết quả</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.id}>

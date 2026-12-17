@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icon from './Icons.jsx'
-import { EditorForm, Field } from './ui.jsx'
+import { EditorForm, Field, useFlashRow } from './ui.jsx'
 import { newId } from './model.js'
 import { pollCategories, validatePollDraft } from './polls.js'
 
@@ -20,9 +20,9 @@ function PollForm({ poll, close, onSave }) {
     const names = locked ? poll.options : String(data.get('options') || '').split('\n').map(name => ({ id: newId(), name }))
     return onSave(validatePollDraft({ title: data.get('title'), category, options: names }))
   }}>
-    <Field label="Tên bình chọn"><input name="title" defaultValue={poll?.title || ''} maxLength={120} required /></Field>
+    <Field label="Tên bình chọn" required><input name="title" defaultValue={poll?.title || ''} maxLength={120} required /></Field>
     <Field label="Loại bình chọn"><select name="category" defaultValue={poll?.category || 'activity'} disabled={locked}>{Object.entries(pollCategories).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></Field>
-    <Field label="Các lựa chọn (mỗi dòng một lựa chọn)"><textarea name="options" rows="5" disabled={locked} required={!locked} defaultValue={poll?.options.map(option => option.name).join('\n') || ''} /></Field>
+    <Field label="Các lựa chọn (mỗi dòng một lựa chọn)" required><textarea name="options" rows="5" disabled={locked} required={!locked} defaultValue={poll?.options.map(option => option.name).join('\n') || ''} /></Field>
     {locked && <p className="field-help">Không thể thay đổi loại và lựa chọn sau khi có phiếu.</p>}
   </EditorForm>
 }
@@ -44,6 +44,7 @@ function BallotForm({ poll, member, close, onVote }) {
 
 export default function Vote({ trip, role, user, busy, modal, pollAction, onImport }) {
   const [expandedPolls, setExpandedPolls] = useState(() => new Set())
+  const [newRowId, markRow] = useFlashRow()
   function togglePoll(id) {
     setExpandedPolls(previous => {
       const next = new Set(previous)
@@ -55,11 +56,14 @@ export default function Vote({ trip, role, user, busy, modal, pollAction, onImpo
   const editable = role === 'owner' || role === 'editor'
   const polls = trip.polls || []
   const categoryIcons = { activity: 'itinerary', hotel: 'hotel', transit: 'transit', rentalVehicles: 'transit' }
-  const showForm = poll => modal.open(poll ? 'Sửa bình chọn' : 'Thêm bình chọn', <PollForm poll={poll} close={modal.close} onSave={draft => pollAction(poll ? 'edit' : 'create', poll?.id, draft)} />)
+  const showForm = poll => modal.open(poll ? 'Sửa bình chọn' : 'Thêm bình chọn', <PollForm poll={poll} close={modal.close} onSave={async draft => {
+    await pollAction(poll ? 'edit' : 'create', poll?.id, draft)
+    if (!poll) markRow(draft.title)
+  }} />)
   const remove = poll => modal.open('Xóa bình chọn?', <EditorForm close={modal.close} submitLabel="Xóa bình chọn" onSave={() => pollAction('delete', poll.id)} />, `Xóa “${poll.title}” cùng các phiếu?`)
   const reset = (poll, member) => modal.open('Đặt lại phiếu?', <EditorForm close={modal.close} submitLabel="Đặt lại phiếu" onSave={() => pollAction('reset', poll.id, { memberId: member.id })} />, `Đặt lại phiếu của ${member.name}?`)
   return <>
-    <div className="work-heading"><div><h2 className="work-title"><Icon name="vote" className="section-title-icon" />Bình chọn</h2><p className="work-subtitle">Cùng chọn hoạt động, khách sạn và phương tiện cho chuyến đi.</p></div>{editable && <div className="heading-actions"><button className="button button-primary button-small" type="button" disabled={busy} onClick={() => showForm()}><Icon name="add" />Thêm bình chọn</button></div>}</div>
+    <div className="work-heading"><div><h2 className="work-title"><Icon name="vote" className="section-title-icon" />Bình chọn</h2><p className="work-subtitle">Cùng chọn hoạt động, khách sạn và phương tiện cho chuyến đi.</p></div>{editable && <div className="heading-actions sticky-add"><button className="button button-primary button-small" type="button" disabled={busy} onClick={() => showForm()}><Icon name="add" />Thêm bình chọn</button></div>}</div>
     {!polls.length && <p>Chưa có bình chọn nào.</p>}
     <div className="poll-list">{polls.map(poll => {
       const members = poll.members || [], options = poll.options || []
@@ -69,7 +73,7 @@ export default function Vote({ trip, role, user, busy, modal, pollAction, onImpo
       const max = Math.max(0, ...Object.values(counts))
       const collapsed = !expandedPolls.has(poll.id)
       const contentId = `poll-content-${poll.id}`
-      return <article key={poll.id} className={`poll-card${poll.completed ? ' poll-complete' : ''}`}>
+      return <article key={poll.id} className={`poll-card${poll.completed ? ' poll-complete' : ''}${newRowId === poll.title || newRowId === poll.id ? ' motion-new-row' : ''}`}>
         <div className="poll-heading">
           <div className="poll-heading-main"><span className="poll-category-icon">{poll.category === 'activity' ? <PollGlyph name="activity" /> : <Icon name={categoryIcons[poll.category]} />}</span><div><h3>{poll.title}</h3><span className="poll-category">{pollCategories[poll.category]}</span></div></div>
           <div className="poll-heading-actions">{poll.completed && <span className="poll-status">Hoàn tất</span>}{editable && <div className="poll-actions"><button type="button" className="button button-small" aria-label={`Sửa bình chọn ${poll.title}`} disabled={busy} onClick={() => showForm(poll)}><Icon name="edit" />Sửa</button><button type="button" className="button button-small poll-delete" aria-label={`Xóa bình chọn ${poll.title}`} disabled={busy} onClick={() => remove(poll)}><Icon name="delete" />Xóa</button></div>}<button type="button" className="button button-small poll-collapse" aria-label={`${collapsed ? 'Mở rộng' : 'Thu gọn'} bình chọn ${poll.title}`} aria-expanded={!collapsed} aria-controls={contentId} onClick={() => togglePoll(poll.id)}><Icon name="caretSquare" /></button></div>

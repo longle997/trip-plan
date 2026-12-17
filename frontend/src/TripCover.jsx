@@ -1,4 +1,4 @@
-import { EditorForm, Field } from './ui.jsx'
+import { EditorForm, Field, FilePicker } from './ui.jsx'
 import SecureImage from './SecureImage.jsx'
 import travelMap from './assets/travel-map.png'
 
@@ -11,7 +11,7 @@ export default function TripCover({ trip, editable, busy, modal, update }) {
       const coverImage = await modal.upload(file)
       await update({ ...trip, coverImage }, 'Đã cập nhật ảnh chuyến đi.')
     }}>
-      <Field label="Ảnh chuyến đi"><input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required /></Field>
+      <Field label="Ảnh chuyến đi" required><FilePicker name="image" accept="image/jpeg,image/png,image/webp,image/gif" required /></Field>
       <p className="field-help">Ảnh JPG, PNG, WebP hoặc GIF tối đa 4,5 MB.</p>
     </EditorForm>)
   }
