@@ -81,10 +81,12 @@ test('section and subtab panes fade in 180ms without transforming the work area'
   assert.doesNotMatch(source, /animateSubtab/)
 })
 
-test('form sheets rise in 240ms ease-out', async () => {
+test('form sheets rise in 300ms with a decelerating ease', async () => {
   const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
   assert.match(css, /@keyframes sheet-rise/)
-  assert.match(css, /\.app-dialog\[open\] \{\s*animation:\s*sheet-rise 240ms ease-out both/)
+  assert.match(css, /\.app-dialog\[open\] \{\s*animation:\s*sheet-rise 300ms cubic-bezier\(0\.22, 1, 0\.36, 1\) both/)
+  const source = await readFile(new URL('./ui.jsx', import.meta.url), 'utf8')
+  assert.match(source, /useLayoutEffect\(\(\) => \{\s*const dialog = element\.current\s*dialog\.showModal\(\)/)
 })
 
 test('new rows wash mint for 800ms and primary press scales 0.98 in 80ms', async () => {

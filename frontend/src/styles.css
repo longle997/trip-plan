@@ -5070,14 +5070,14 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
     animation: section-swap 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .app-dialog[open] {
-    animation: dialog-enter 240ms ease-out both;
+    animation: dialog-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .app-dialog[open] .modal {
     animation: none;
   }
   @media (max-width: 1024px) {
     .app-dialog[open] {
-      animation: sheet-rise 240ms ease-out both;
+      animation: sheet-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
   }
   details[open] > .section-more-menu,
@@ -5086,7 +5086,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .row-menu-overlay {
     animation: motion-appear 180ms ease-out both;
   }
-  .app-dialog[open]::backdrop { animation: motion-backdrop 240ms ease-out both; }
+  .app-dialog[open]::backdrop { animation: motion-backdrop 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .itinerary-note-disclosure .note-toggle .app-icon,
   .participant-toggle .app-icon,
   .poll-collapse .app-icon { transition: transform 160ms ease-out; }

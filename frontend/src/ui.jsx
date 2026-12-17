@@ -190,11 +190,10 @@ export function Dialog({ title, description, children, onClose }) {
       first.focus()
     }
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = element.current
     dialog.showModal()
-    const initial = dialog.querySelector('.icon-close')
-    initial?.focus({ preventScroll: true })
+    dialog.querySelector('.icon-close')?.focus({ preventScroll: true })
     return () => { if (dialog.open) dialog.close() }
   }, [])
   return <dialog ref={element} className="app-dialog" aria-labelledby={titleId}
