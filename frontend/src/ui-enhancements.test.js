@@ -25,8 +25,17 @@ test('trip hero shows the original mountain header without a color overlay', asy
 
 test('phone add actions stick above the section tabs', async () => {
   const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
-  assert.match(css, /\.sticky-add[\s\S]{0,200}position:\s*fixed/)
+  assert.match(css, /heading-actions\.sticky-add[\s\S]{0,280}position:\s*fixed/)
   assert.match(css, /bottom:\s*calc\(64px \+ env\(safe-area-inset-bottom\)\)/)
+  assert.match(css, /heading-actions\.sticky-add[\s\S]{0,400}width:\s*100%/)
+  assert.match(css, /heading-actions\.sticky-add \.button[\s\S]{0,120}flex:\s*1 1 0/)
+  assert.match(css, /heading-actions\.sticky-add \.button-primary[\s\S]{0,220}background:\s*var\(--green\)/)
+})
+
+test('section subtabs share a mint segmented control', async () => {
+  const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
+  assert.match(css, /\.schedule-toggle,\s*\n\.favourite-tabs,\s*\n\.work-area \.transit-subtabs \{/)
+  assert.match(css, /button\.active[\s\S]{0,200}background:\s*var\(--green-soft\)/)
 })
 
 test('add forms group fields, mark required and optional, and keep current submit labels', async () => {

@@ -346,10 +346,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         </div>
         {editable && (
           <div className="heading-actions sticky-add">
+            <button className="button button-small day-settings-button" type="button" disabled={busy || !days.length} onClick={openDaySettings}>Cài đặt ngày</button>
             <button className="button button-small" type="button" disabled={busy} onClick={addDay}>
               <Icon name="add" /> Thêm ngày
             </button>
-            <button className="button button-small day-settings-button" type="button" disabled={busy || !days.length} onClick={openDaySettings}>Cài đặt ngày</button>
             <button className="button button-primary button-small" type="button" disabled={busy} onClick={() => editActivity(days[effectiveIndex < 0 ? 0 : effectiveIndex])}>
               <Icon name="add" />Thêm hoạt động
             </button>

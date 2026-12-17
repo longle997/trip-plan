@@ -25,16 +25,22 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
   const visibleSection = section === 'vote' || importDraft || sectionList(trip).some(([id]) => id === section) ? section : 'itinerary'
   const contentRef = useRef(null)
   const previousSection = useRef(visibleSection)
+  function fadeSection() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    // Opacity only: a transform on .work-area makes position:fixed add buttons
+    // attach to the card and pop in after the content animation ends.
+    contentRef.current?.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' })
+  }
   function animateSubtab(event) {
-    const button = event.target.closest('.design-tabs button, .favourite-tabs button')
-    if (!button || button.getAttribute('aria-pressed') === 'true' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    contentRef.current?.animate?.([{ opacity: 0.45, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' })
+    const button = event.target.closest('.design-tabs button, .favourite-tabs button, .schedule-toggle button')
+    if (!button || button.getAttribute('aria-pressed') === 'true') return
+    fadeSection()
   }
   useEffect(() => {
     const changed = previousSection.current !== visibleSection
     previousSection.current = visibleSection
-    if (!changed || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    contentRef.current?.animate?.([{ opacity: 0.45, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' })
+    if (!changed) return
+    fadeSection()
   }, [visibleSection])
   const viewTrip = importDraft && ['hotel', 'transit'].includes(visibleSection) ? restoreSection(trip, visibleSection) : trip
   const days = trip.days || []
