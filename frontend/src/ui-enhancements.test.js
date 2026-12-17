@@ -73,7 +73,7 @@ test('add forms group fields, mark required and optional, and keep current submi
 test('form sheets rise in 240ms ease-out', async () => {
   const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
   assert.match(css, /@keyframes sheet-rise/)
-  assert.match(css, /animation:\s*sheet-rise 240ms ease-out/)
+  assert.match(css, /\.app-dialog\[open\] \{\s*animation:\s*sheet-rise 240ms ease-out both/)
 })
 
 test('new rows wash mint for 800ms and primary press scales 0.98 in 80ms', async () => {

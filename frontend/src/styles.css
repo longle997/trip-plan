@@ -2117,6 +2117,7 @@ td.day-cell {
   border-radius: 15px;
   color: var(--ink);
   background: transparent;
+  transition: none;
 }
 
 .app-dialog::backdrop {
@@ -3776,8 +3777,23 @@ details.column-actions {
   }
 
   .app-dialog {
-    overflow-y: auto;
+    width: 100%;
+    max-width: none;
+    max-height: min(92dvh, calc(100dvh - 8px));
+    inset: auto 0 0 0;
+    margin: 0;
+    overflow: hidden;
     overscroll-behavior: contain;
+    border-radius: 16px 16px 0 0;
+    background: var(--panel);
+  }
+  .app-dialog .modal {
+    max-height: min(92dvh, calc(100dvh - 8px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
   }
 
   .app-dialog .field input,
@@ -5024,8 +5040,12 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 /* Shared motion: keep controls immediately usable and honor reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes sheet-rise {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
+    from { transform: translate3d(0, 100%, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+  @keyframes dialog-enter {
+    from { opacity: 0; transform: translate3d(0, 16px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
   @keyframes motion-appear {
     from { opacity: .88; transform: translateY(4px); }
@@ -5054,8 +5074,16 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .motion-loaded-content {
     animation: motion-fade 320ms ease-out both;
   }
+  .app-dialog[open] {
+    animation: dialog-enter 240ms ease-out both;
+  }
   .app-dialog[open] .modal {
-    animation: sheet-rise 240ms ease-out both;
+    animation: none;
+  }
+  @media (max-width: 1024px) {
+    .app-dialog[open] {
+      animation: sheet-rise 240ms ease-out both;
+    }
   }
   details[open] > .section-more-menu,
   details[open] > .column-actions-menu,
