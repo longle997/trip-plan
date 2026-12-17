@@ -568,7 +568,12 @@ function ExpenseSection(props) {
   const [query, setQuery] = useState(props.initialSearch ?? '')
   const [showSettlement, setShowSettlement] = useState(false)
   const searchId = useId()
-  return <TableSection {...props} expenseView={view} setExpenseView={setView} searchQuery={query} onSearchQueryChange={setQuery} searchId={searchId} showSettlement={showSettlement} onShowSettlement={() => setShowSettlement(true)} />
+  function changeView(next) {
+    if (next === view) return
+    setQuery('')
+    setView(next)
+  }
+  return <TableSection {...props} expenseView={view} setExpenseView={changeView} searchQuery={query} onSearchQueryChange={setQuery} searchId={searchId} showSettlement={showSettlement} onShowSettlement={() => setShowSettlement(true)} />
 }
 
 export default function Sections(props) {

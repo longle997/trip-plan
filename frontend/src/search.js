@@ -1,4 +1,4 @@
-import { createElement as h } from 'react'
+import { createElement as h, useRef, useState } from 'react'
 import { formatDate, formatMoney } from './model.js'
 
 export function normalizeQuery(query) {
@@ -59,11 +59,15 @@ export function matchingSuggestions(suggestions, query) {
 }
 
 export function SectionSearch({ id, value, onChange, suggestions, placeholder }) {
+  const inputRef = useRef(null)
+  const [dismissed, setDismissed] = useState(false)
   const matches = matchingSuggestions(suggestions, value)
+  const showSuggestions = !dismissed && matches.length > 0
   const listId = `${id}-suggestions`
   return h('div', { className: 'section-search' },
     h('label', { htmlFor: id }, 'Tìm kiếm'),
-    h('input', {
+    h('div', { className: 'section-search-control' }, h('input', {
+      ref: inputRef,
       id,
       type: 'search',
       value,
@@ -71,16 +75,22 @@ export function SectionSearch({ id, value, onChange, suggestions, placeholder })
       placeholder,
       role: 'combobox',
       'aria-autocomplete': 'list',
-      'aria-expanded': matches.length ? 'true' : 'false',
-      'aria-controls': matches.length ? listId : undefined,
-      onChange: event => onChange(event.target.value),
-    }),
-    matches.length ? h('ul', { id: listId, className: 'section-search-suggestions', role: 'listbox' },
+      'aria-expanded': showSuggestions ? 'true' : 'false',
+      'aria-controls': showSuggestions ? listId : undefined,
+      onChange: event => { setDismissed(false); onChange(event.target.value) },
+    }), value ? h('button', {
+      type: 'button',
+      className: 'section-search-clear',
+      'aria-label': 'Xóa tìm kiếm',
+      onPointerDown: event => event.preventDefault(),
+      onClick: () => { onChange(''); inputRef.current?.focus() },
+    }, '×') : null),
+    showSuggestions ? h('ul', { id: listId, className: 'section-search-suggestions', role: 'listbox' },
       matches.map(option => h('li', { key: option, role: 'option' },
         h('button', {
           type: 'button',
-          onMouseDown: event => { event.preventDefault(); onChange(option) },
-          onClick: () => onChange(option),
+          onMouseDown: event => event.preventDefault(),
+          onClick: () => { setDismissed(true); onChange(option); inputRef.current?.focus() },
         }, option),
       )),
     ) : null,

@@ -114,6 +114,12 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
   const foodPlaces = trip.foodPlaces ?? []
   const checkIn = list === 'checkIn'
 
+  function selectList(next) {
+    if (next === list) return
+    setQuery('')
+    setList(next)
+  }
+
   function persist(next, message) {
     return save({ ...trip, checkIns: next.checkIns ?? checkIns, foodPlaces: next.foodPlaces ?? foodPlaces }, message)
   }
@@ -209,8 +215,8 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       {editable && <div className="heading-actions sticky-add"><button type="button" className="button button-primary favourite-add" disabled={busy} onClick={() => checkIn ? openCheckIn() : openFood()}><Icon name="add" />{checkIn ? 'Thêm địa điểm' : 'Thêm quán'}</button></div>}
     </div>
     <div className="favourite-tabs" role="group" aria-label="Danh sách yêu thích">
-      <button type="button" aria-pressed={checkIn} onClick={() => setList('checkIn')}><Icon name="image" />Check-in <span>{checkIns.length}</span></button>
-      <button type="button" aria-pressed={!checkIn} onClick={() => setList('food')}><Icon name="favourite" />Ăn uống <span>{foodPlaces.length}</span></button>
+      <button type="button" aria-pressed={checkIn} onClick={() => selectList('checkIn')}><Icon name="image" />Check-in <span>{checkIns.length}</span></button>
+      <button type="button" aria-pressed={!checkIn} onClick={() => selectList('food')}><Icon name="favourite" />Ăn uống <span>{foodPlaces.length}</span></button>
     </div>
     <div key={checkIn ? 'checkIn' : 'food'} className="section-swap">
     <SectionSearch id={searchId} value={query} onChange={setQuery} suggestions={suggestions} placeholder={checkIn ? 'Tìm địa điểm' : 'Tìm quán ăn'} />
