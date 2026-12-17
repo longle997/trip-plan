@@ -73,6 +73,14 @@ test('add forms group fields, mark required and optional, and keep current submi
   } finally { await server.close() }
 })
 
+test('section and subtab panes fade in 180ms without transforming the work area', async () => {
+  const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
+  assert.match(css, /\.section-swap \{\s*animation:\s*section-swap 180ms/)
+  const source = await readFile(new URL('./main.jsx', import.meta.url), 'utf8')
+  assert.match(source, /fill: 'backwards'/)
+  assert.doesNotMatch(source, /animateSubtab/)
+})
+
 test('form sheets rise in 240ms ease-out', async () => {
   const css = await readFile(new URL('./styles.css', import.meta.url), 'utf8')
   assert.match(css, /@keyframes sheet-rise/)

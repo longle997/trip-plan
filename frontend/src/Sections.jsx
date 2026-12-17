@@ -402,6 +402,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
       <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
       <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
     </div>}
+    <div key={expenses ? expenseView : sectionId} className="section-swap">
     {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} showResult={showSettlement} /> : <>
     {expenses && onSearchQueryChange && <SectionSearch id={searchId} value={searchQuery} onChange={onSearchQueryChange} suggestions={expenseSuggestions} placeholder="Tìm khoản chi" />}
     {editable && <div className="column-toolbar">
@@ -450,6 +451,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     {expenses && <div className="expense-total" aria-live="polite">Tổng cộng <strong>{formatMoney(rows.reduce((sum, row) => sum + BigInt(row.amount), 0n))}</strong></div>}
     {sectionId === 'people' && <div className="work-footer"><span>Danh sách liên hệ của chuyến đi</span><span>{rows.length} thành viên</span></div>}
     </>}
+    </div>
   </>
 }
 

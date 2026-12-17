@@ -1,5 +1,5 @@
 import Icon, { ColumnLabel } from './Icons.jsx'
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDate, formatDate, mapUrl, newId } from './model.js';
 import {
   ColumnControls,
@@ -104,12 +104,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [newActivityId, setNewActivityId] = useState(null);
   const tableRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = previousView.current;
     previousView.current = { selectedDay, displayMode };
     if (previous.selectedDay === selectedDay && previous.displayMode === displayMode) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    tableRef.current?.animate?.([{ opacity: 0.45, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' });
+    const table = tableRef.current;
+    if (!table?.animate) return;
+    table.getAnimations().forEach(animation => animation.cancel());
+    table.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'backwards',
+    });
   }, [selectedDay, displayMode]);
   useEffect(() => {
     if (!newActivityId) return undefined;

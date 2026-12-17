@@ -36,8 +36,8 @@ test('motion respects reduced motion, dialog dismissal and itinerary day selecti
       })
       if (reducedMotion === 'reduce') assert.equal(transition, null)
       else {
-        assert.ok(transition && transition.duration >= 300)
-        assert.ok(transition.opacity <= 0.5)
+        assert.ok(transition && transition.duration >= 150 && transition.duration <= 220)
+        assert.ok(transition.opacity === 0)
       }
       await page.close()
     }

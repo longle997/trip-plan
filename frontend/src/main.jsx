@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
 import Itinerary from './Itinerary.jsx'
@@ -27,16 +27,18 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
   const previousSection = useRef(visibleSection)
   function fadeSection() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    // Opacity only: a transform on .work-area makes position:fixed add buttons
-    // attach to the card and pop in after the content animation ends.
-    contentRef.current?.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' })
+    const pane = contentRef.current
+    if (!pane?.animate) return
+    // Opacity only, before paint: a transform on .work-area makes position:fixed
+    // add buttons attach to the card. fill backwards avoids a full-opacity flash.
+    pane.getAnimations().forEach(animation => animation.cancel())
+    pane.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'backwards',
+    })
   }
-  function animateSubtab(event) {
-    const button = event.target.closest('.design-tabs button, .favourite-tabs button, .schedule-toggle button')
-    if (!button || button.getAttribute('aria-pressed') === 'true') return
-    fadeSection()
-  }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const changed = previousSection.current !== visibleSection
     previousSection.current = visibleSection
     if (!changed) return
@@ -114,7 +116,7 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="workspace-layout">
-        <section ref={contentRef} id="section-content" className="work-area" aria-label="Nội dung chuyến đi" onClick={animateSubtab}>
+        <section ref={contentRef} id="section-content" className="work-area" aria-label="Nội dung chuyến đi">
           {visibleSection === 'vote' ? <Vote trip={trip} role={role} user={user} busy={busy} modal={modal} pollAction={pollAction} onImport={(category, name) => {
             setImportDraft({ id: crypto.randomUUID(), category, name })
             setSection(category === 'activity' ? 'itinerary' : category === 'rentalVehicles' ? 'transit' : category)

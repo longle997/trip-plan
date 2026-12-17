@@ -212,6 +212,7 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       <button type="button" aria-pressed={checkIn} onClick={() => setList('checkIn')}><Icon name="image" />Check-in <span>{checkIns.length}</span></button>
       <button type="button" aria-pressed={!checkIn} onClick={() => setList('food')}><Icon name="favourite" />Ăn uống <span>{foodPlaces.length}</span></button>
     </div>
+    <div key={checkIn ? 'checkIn' : 'food'} className="section-swap">
     <SectionSearch id={searchId} value={query} onChange={setQuery} suggestions={suggestions} placeholder={checkIn ? 'Tìm địa điểm' : 'Tìm quán ăn'} />
     {!rows.length ? <p className="empty-table-message">{checkIn ? 'Chưa có địa điểm check-in.' : 'Chưa có quán ăn uống.'}</p>
       : !visibleRows.length ? <p className="empty-table-message">{checkIn ? 'Không tìm thấy địa điểm check-in.' : 'Không tìm thấy quán ăn uống.'}</p>
@@ -237,5 +238,6 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
         </article>
       })}
     </div>}
+    </div>
   </div>
 }
