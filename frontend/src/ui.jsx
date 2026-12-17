@@ -102,8 +102,8 @@ export function Field({ label, required, optional, children }) {
   return <label className="field"><span>{label}{required ? <span className="field-required"> *</span> : optional ? <span className="field-optional"> · tuỳ chọn</span> : null}</span>{children}</label>
 }
 
-export function FieldGroup({ title, children }) {
-  return <fieldset className="field-group"><legend className="field-group-title">{title}</legend>{children}</fieldset>
+export function FieldGroup({ children }) {
+  return <fieldset className="field-group">{children}</fieldset>
 }
 
 export function FilePicker({ name, accept, multiple, required, buttonLabel = 'Chọn ảnh' }) {
