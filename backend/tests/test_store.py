@@ -173,6 +173,8 @@ class PostgresRoundTripTests(unittest.TestCase):
     def tearDown(self):
         with self.psycopg.connect(self.url) as db:
             db.execute('delete from trip_plan.hotel_photos where trip_id=%s', (self.trip_id,))
+            db.execute('delete from trip_plan.food_place_photos where trip_id=%s', (self.trip_id,))
+            db.execute('delete from trip_plan.check_in_photos where trip_id=%s', (self.trip_id,))
             db.execute('delete from trip_plan.trip_covers where trip_id=%s', (self.trip_id,))
             db.execute('delete from trip_plan.expenses where trip_id=%s', (self.trip_id,))
             db.execute('delete from trip_plan.trips where id=%s', (self.trip_id,))
@@ -317,6 +319,40 @@ class PostgresRoundTripTests(unittest.TestCase):
             cleared.pop(key, None)
         cleared['checkIns'][0]['location'] = ''
         self.assertEqual(self.store.save_trip(self.trip_id, self.owner, 3, cleared)['trip']['checkIns'][0]['location'], '')
+
+    def test_checkin_photos_roundtrip_legacy_preservation_and_cleanup(self):
+        trip = deepcopy(self.created['trip'])
+        first, second = str(uuid4()), str(uuid4())
+        with self.psycopg.connect(self.url) as db:
+            for asset_id in (first, second):
+                db.execute('insert into trip_plan.assets(id,trip_id,object_key,original_name,mime_type,size_bytes) values (%s,%s,%s,%s,%s,%s)',
+                           (asset_id, self.trip_id, f'test-{asset_id}', 'place.png', 'image/png', 10))
+        trip['checkIns'] = [{'id': str(uuid4()), 'place': 'Langbiang', 'location': 'Đà Lạt', 'fee': '', 'photos': [{'id': first}, {'id': second}]}]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual([photo['id'] for photo in saved['checkIns'][0]['photos']], [first, second])
+        self.assertTrue(saved['checkIns'][0]['photos'][0]['url'].endswith(first))
+        legacy = deepcopy(saved)
+        legacy['checkIns'][0].pop('photos')
+        kept = self.store.save_trip(self.trip_id, self.owner, 2, legacy)['trip']
+        self.assertEqual([photo['id'] for photo in kept['checkIns'][0]['photos']], [first, second])
+        import httpx
+        from backend.app.storage import StorageService
+        with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b'x' * 10))) as client:
+            storage = StorageService(lambda: self.psycopg.connect(self.url), client, supabase_url='http://localhost:54321',
+                                     service_key='test-key', bucket='images', api_url='http://localhost:8000', ticket_secret=b'x' * 32)
+            self.assertEqual(storage.read(self.trip_id, first, None, self.created['trip']['shareKey']), (b'x' * 10, 'image/png'))
+            with self.assertRaises(TripNotFound):
+                storage.read(self.trip_id, first, None, 'invalid')
+            with self.psycopg.connect(self.url) as db:
+                db.execute("update trip_plan.assets set created_at=now() - interval '3 hours' where id in (%s,%s)", (first, second))
+            self.assertFalse(storage.queue_abandoned_asset())
+        kept['checkIns'][0]['photos'] = [{'id': second}]
+        updated = self.store.save_trip(self.trip_id, self.owner, 3, kept)['trip']
+        self.assertEqual([photo['id'] for photo in updated['checkIns'][0]['photos']], [second])
+        with self.psycopg.connect(self.url) as db:
+            self.assertIsNone(db.execute('select id from trip_plan.assets where id=%s', (first,)).fetchone())
+            self.assertIsNotNone(db.execute('select id from trip_plan.assets where id=%s', (second,)).fetchone())
+            self.assertIsNotNone(db.execute('select object_key from trip_plan.storage_cleanup_queue where object_key=%s', (f'test-{first}',)).fetchone())
 
     def test_favourite_text_and_images_stay_independent(self):
         trip = deepcopy(self.created['trip'])

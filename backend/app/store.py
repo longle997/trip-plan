@@ -169,7 +169,10 @@ class TripStore:
         votes = {}
         transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'arrivalDate': text_date(arrival_date), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, arrival_date, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,arrival_date,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
         rentals = [{'id': str(rid), 'name': name, 'phone': phone, 'location': location, 'pickupDate': text_date(pickup), 'returnDate': text_date(ret), 'values': values} for rid, name, phone, location, pickup, ret, values in query('SELECT id,name,phone,location,pickup_date,return_date,custom_values FROM trip_plan.rental_vehicles WHERE trip_id=%s ORDER BY position')]
-        check_ins = [{'id': str(cid), 'place': place, 'location': location, 'fee': fee} for cid, place, location, fee in query('SELECT id,place,location,fee FROM trip_plan.check_ins WHERE trip_id=%s ORDER BY position')]
+        checkin_photos = {}
+        for checkin_id, aid in query('SELECT check_in_id,asset_id FROM trip_plan.check_in_photos WHERE trip_id=%s ORDER BY position'):
+            checkin_photos.setdefault(str(checkin_id), []).append(asset(aid))
+        check_ins = [{'id': str(cid), 'place': place, 'location': location, 'fee': fee, 'photos': checkin_photos.get(str(cid), [])} for cid, place, location, fee in query('SELECT id,place,location,fee FROM trip_plan.check_ins WHERE trip_id=%s ORDER BY position')]
         menu_photos = {}
         for food_id, aid in query('SELECT food_place_id,asset_id FROM trip_plan.food_place_photos WHERE trip_id=%s ORDER BY position'):
             menu_photos.setdefault(str(food_id), []).append(asset(aid))
@@ -374,11 +377,16 @@ class TripStore:
                 # Older clients do not send check-in locations; retain them by id.
                 cur.execute('SELECT id,location FROM trip_plan.check_ins WHERE trip_id=%s', (trip_id,))
                 old_checkin_locations = {str(cid): location for cid, location in cur.fetchall()}
+                cur.execute('SELECT check_in_id,asset_id FROM trip_plan.check_in_photos WHERE trip_id=%s ORDER BY position', (trip_id,))
+                old_checkin_photos = {}
+                for checkin_id, asset_id in cur.fetchall():
+                    old_checkin_photos.setdefault(str(checkin_id), []).append({'id': str(asset_id)})
                 # Capture previously referenced objects, without touching pending uploads.
                 cur.execute('''SELECT asset_id FROM trip_plan.trip_covers WHERE trip_id=%s
                     UNION SELECT receipt_asset_id FROM trip_plan.expenses WHERE trip_id=%s AND receipt_asset_id IS NOT NULL
                     UNION SELECT asset_id FROM trip_plan.hotel_photos WHERE trip_id=%s
-                    UNION SELECT asset_id FROM trip_plan.food_place_photos WHERE trip_id=%s''', (trip_id, trip_id, trip_id, trip_id))
+                    UNION SELECT asset_id FROM trip_plan.food_place_photos WHERE trip_id=%s
+                    UNION SELECT asset_id FROM trip_plan.check_in_photos WHERE trip_id=%s''', (trip_id, trip_id, trip_id, trip_id, trip_id))
                 old_assets = {str(aid) for (aid,) in cur.fetchall()}
                 cur.execute('SELECT id FROM trip_plan.assets WHERE trip_id=%s', (trip_id,))
                 available_assets = {str(aid) for (aid,) in cur.fetchall()}
@@ -442,6 +450,11 @@ class TripStore:
                 for place in food_places:
                     if not isinstance(place, dict) or not isinstance(place.get('photos', []), list): raise ValueError('Invalid food place')
                     for photo in place.get('photos', []): image(photo)
+                for place in check_ins:
+                    if not isinstance(place, dict): raise ValueError('Invalid check-in')
+                    photos = place.get('photos', old_checkin_photos.get(record_id(place.get('id')), []))
+                    if not isinstance(photos, list): raise ValueError('Invalid check-in photos')
+                    for photo in photos: image(photo)
                 cur.execute('SELECT id,expense_time FROM trip_plan.expenses WHERE trip_id=%s', (trip_id,))
                 expense_times = {str(row_id): value for row_id, value in cur.fetchall()}
                 cur.execute('SELECT id,name,arrival_date FROM trip_plan.transit WHERE trip_id=%s', (trip_id,))
@@ -449,7 +462,7 @@ class TripStore:
                 cur.execute('SELECT trip_plan.claim_trip_revision(%s,%s)', (trip_id, revision))
                 next_revision = cur.fetchone()[0]
                 cur.execute('UPDATE trip_plan.trips SET title=%s,schedule_mode=%s WHERE id=%s', (title.strip(), mode, trip_id))
-                for table in ('trip_covers', 'days', 'people', 'expenses', 'hotels', 'food_place_photos', 'food_places', 'check_ins', 'transit', 'rental_vehicles', 'sections'):
+                for table in ('trip_covers', 'days', 'people', 'expenses', 'hotels', 'food_place_photos', 'food_places', 'check_in_photos', 'check_ins', 'transit', 'rental_vehicles', 'sections'):
                     cur.execute(f'DELETE FROM trip_plan.{table} WHERE trip_id=%s', (trip_id,))
                 section_ids = {}
                 for position, key in enumerate(order + (['rentalVehicles'] if content['columns'].get('rentalVehicles') else [])):
@@ -507,6 +520,8 @@ class TripStore:
                     checkin_id = record_id(item.get('id'))
                     location = item.get('location', old_checkin_locations.get(str(checkin_id), ''))
                     cur.execute('INSERT INTO trip_plan.check_ins(id,trip_id,position,place,location,fee) VALUES (%s,%s,%s,%s,%s,%s)', (checkin_id, trip_id, pos, trimmed(item.get('place'), 160, True), trimmed(location, 160), trimmed(item.get('fee', ''), 160)))
+                    for photo_pos, photo in enumerate(item.get('photos', old_checkin_photos.get(str(checkin_id), []))):
+                        cur.execute('INSERT INTO trip_plan.check_in_photos(trip_id,check_in_id,asset_id,position) VALUES (%s,%s,%s,%s)', (trip_id, checkin_id, image(photo), photo_pos))
                 for pos, item in enumerate(food_places):
                     if not isinstance(item, dict) or not isinstance(item.get('eaten', False), bool): raise ValueError('Invalid food place')
                     fid = record_id(item.get('id'))
@@ -554,6 +569,7 @@ class TripStore:
                 # asset trigger queues each object for storage cleanup.
                 cur.execute("DELETE FROM trip_plan.hotel_photos WHERE trip_id=%s", (trip_id,))
                 cur.execute("DELETE FROM trip_plan.food_place_photos WHERE trip_id=%s", (trip_id,))
+                cur.execute("DELETE FROM trip_plan.check_in_photos WHERE trip_id=%s", (trip_id,))
                 cur.execute("DELETE FROM trip_plan.trip_covers WHERE trip_id=%s", (trip_id,))
                 cur.execute("DELETE FROM trip_plan.expenses WHERE trip_id=%s", (trip_id,))
                 cur.execute("DELETE FROM trip_plan.trips WHERE id=%s", (trip_id,))

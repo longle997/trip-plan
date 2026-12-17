@@ -103,6 +103,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [selectedDay, setSelectedDay] = useState(() => days[0]?.id || 'all');
   const [newActivityId, setNewActivityId] = useState(null);
   const tableRef = useRef(null);
+  const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
   useLayoutEffect(() => {
     const previous = previousView.current;
@@ -129,6 +130,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const selectedIndex = days.findIndex(day => day.id === selectedDay);
   const effectiveIndex = selectedDay === 'all' ? -1 : Math.max(0, selectedIndex);
   const visibleDays = effectiveIndex < 0 ? days : days.slice(effectiveIndex, effectiveIndex + 1);
+  useLayoutEffect(() => {
+    const centerSelected = () => {
+      const strip = dayStripRef.current;
+      const selected = strip?.querySelector('[aria-pressed="true"]');
+      if (!strip || !selected || !strip.clientWidth) return;
+      const viewport = strip.getBoundingClientRect();
+      const button = selected.getBoundingClientRect();
+      strip.scrollLeft += (button.left + button.right - viewport.left - viewport.right) / 2;
+    };
+    centerSelected();
+    window.addEventListener('resize', centerSelected);
+    return () => window.removeEventListener('resize', centerSelected);
+  }, [effectiveIndex, selectedDay, days.length]);
 
   const saveDays = (nextDays, message) => save({ ...trip, days: nextDays }, message);
 
@@ -372,7 +386,15 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
             <span className="day-current" aria-live="polite">{effectiveIndex < 0 ? 'Tất cả ngày' : <>{`Ngày ${effectiveIndex + 1}`}{days[effectiveIndex]?.date && <small>{formatDate(days[effectiveIndex].date)}</small>}</>}</span>
             <button className="button button-small day-arrow" type="button" aria-label="Ngày tiếp theo" disabled={effectiveIndex < 0 || effectiveIndex >= days.length - 1} onClick={() => setSelectedDay(days[effectiveIndex + 1].id)}>›</button>
             </div>
-            <button className="button button-small" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay(effectiveIndex < 0 ? days[0].id : 'all')}>{effectiveIndex < 0 ? 'Chọn ngày đầu' : 'Tất cả ngày'}</button>
+            <button className="button button-small day-desktop-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay(effectiveIndex < 0 ? days[0].id : 'all')}>{effectiveIndex < 0 ? 'Chọn ngày đầu' : 'Tất cả ngày'}</button>
+            <div className="mobile-day-navigation">
+              <button className="button button-small mobile-day-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay('all')}>Tất cả ngày</button>
+              <div ref={dayStripRef} className={`mobile-day-strip${effectiveIndex >= 0 ? ' has-selected-day' : ''}`} role="group" aria-label="Chọn ngày lịch trình">
+                {days.map((day, index) => <button className="mobile-day-button" key={day.id} type="button" aria-pressed={effectiveIndex === index} onClick={() => setSelectedDay(day.id)}>
+                  <span>Ngày {index + 1}</span>{day.date && <small>{formatDate(day.date)}</small>}
+                </button>)}
+              </div>
+            </div>
           </div> : <span className="day-range">Chưa có ngày</span>}
           <div className="schedule-toggle" role="group" aria-label="Kiểu lịch trình">
             {[['parts', 'Theo buổi'], ['hourly', 'Theo giờ']].map(([mode, name]) => (
@@ -383,7 +405,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                 aria-pressed={displayMode === mode}
                 onClick={() => setLayout({ tripId: trip.id, mode })}
               >
-                {name}
+                <Icon name={mode === 'parts' ? 'morning' : 'clock'} />{name}
               </button>
             ))}
           </div>

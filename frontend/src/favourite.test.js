@@ -11,6 +11,22 @@ const food = {
   photos: [{ id: 'a', url: '/a.png', name: 'menu-a' }, { id: 'b', url: '/b.png', name: 'menu-b' }],
 }
 
+test('check-in cards expose photos to viewers and image actions only to editors', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Favourite } = await server.ssrLoadModule('/src/Favourite.jsx')
+    const trip = { checkIns: [{ id: 'c', place: 'Langbiang', location: 'Đà Lạt', photos: [{ id: 'p', url: '/photo.png' }] }], foodPlaces: [] }
+    const props = { trip, busy: false, save() {}, modal: { open() {} } }
+    const editor = renderToStaticMarkup(React.createElement(Favourite, { ...props, editable: true }))
+    const viewer = renderToStaticMarkup(React.createElement(Favourite, { ...props, editable: false }))
+    assert.match(editor, /Xem ảnh địa điểm 1/)
+    assert.match(editor, /Thêm ảnh/)
+    assert.match(viewer, /Xem ảnh địa điểm 1/)
+    assert.doesNotMatch(viewer, /Thêm ảnh/)
+    assert.doesNotMatch(editor, /favourite-number/)
+  } finally { await server.close() }
+})
+
 test('favourite columns, map links, price images, and viewer access', async () => {
   assert.deepEqual(sheets.map(sheet => sheet.name), ['Lịch trình', 'Thành viên', 'Chi phí', 'Khách sạn', 'Di chuyển', 'Xe thuê', 'Check-in', 'Ăn uống'])
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })

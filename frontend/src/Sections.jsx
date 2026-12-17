@@ -399,8 +399,8 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     {sectionTabs}
     {expenses && trip.fund && <Fund trip={trip} editable={editable && !trip.settlement} busy={busy} save={save} modal={modal} onCreateContribution={setExpenseView ? () => setExpenseView('settlement') : undefined} />}
     {expenses && setExpenseView && <div className="transit-subtabs design-tabs expense-tabs" aria-label="Thông tin chi phí">
-      <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}>Khoản chi</button>
-      <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}>Đóng góp &amp; quyết toán</button>
+      <button type="button" className={`button button-small${expenseView === 'expenses' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'expenses'} onClick={() => setExpenseView('expenses')}><Icon name="expenses" />Khoản chi</button>
+      <button type="button" className={`button button-small${expenseView === 'settlement' ? ' button-primary' : ''}`} aria-pressed={expenseView === 'settlement'} onClick={() => setExpenseView('settlement')}><Icon name="people" />Đóng góp &amp; quyết toán</button>
     </div>}
     <div key={expenses ? expenseView : sectionId} className="section-swap">
     {expenses && expenseView === 'settlement' ? <SettlementPanel trip={trip} editable={editable} busy={busy} save={save} modal={modal} showResult={showSettlement} /> : <>
@@ -557,8 +557,8 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
 function TransitSection(props) {
   const [view, setView] = useState(() => props.importDraft?.category === 'rentalVehicles' ? 'rentalVehicles' : 'transit')
   const tabs = <div className="transit-subtabs design-tabs transport-tabs" aria-label="Loại thông tin di chuyển">
-      <button type="button" className={`button button-small${view === 'transit' ? ' button-primary' : ''}`} aria-pressed={view === 'transit'} onClick={() => setView('transit')}>Phương tiện</button>
-      <button type="button" className={`button button-small${view === 'rentalVehicles' ? ' button-primary' : ''}`} aria-pressed={view === 'rentalVehicles'} onClick={() => setView('rentalVehicles')}>Xe thuê</button>
+      <button type="button" className={`button button-small${view === 'transit' ? ' button-primary' : ''}`} aria-pressed={view === 'transit'} onClick={() => setView('transit')}><Icon name="transit" />Phương tiện</button>
+      <button type="button" className={`button button-small${view === 'rentalVehicles' ? ' button-primary' : ''}`} aria-pressed={view === 'rentalVehicles'} onClick={() => setView('rentalVehicles')}><Icon name="car" />Xe thuê</button>
     </div>
   return <TableSection {...props} sectionId={view} sectionTabs={tabs} />
 }

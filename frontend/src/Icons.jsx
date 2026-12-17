@@ -4,6 +4,7 @@ const paths = {
   expenses: <><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3s6-1.3 6-3V6M3 11v5c0 1.7 2.7 3 6 3 1.4 0 2.7-.2 3.7-.7"/><ellipse cx="17" cy="14" rx="4" ry="2"/><path d="M13 14v4c0 1.1 1.8 2 4 2s4-.9 4-2v-4"/></>,
   hotel: <><path d="M3 5v15M21 11v9M3 17h18M3 11h15a3 3 0 0 1 3 3v3H3z"/><path d="M7 11V8h5a2 2 0 0 1 2 2v1"/></>,
   transit: <><path d="m5 16 1-7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3l1 7M4 16h16v3H4zM7 19v2M17 19v2M6 12h12"/><circle cx="8" cy="16" r=".5"/><circle cx="16" cy="16" r=".5"/></>,
+  car: <><path d="m5 16 1-5 2-4h8l2 4 1 5v3h-2v-2H7v2H5zM6 11h12"/><circle cx="8" cy="15" r=".7"/><circle cx="16" cy="15" r=".7"/></>,
   vote: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 2 2 4-4M8 16h8"/></>,
   favourite: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9z"/>,
   custom: <><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></>,

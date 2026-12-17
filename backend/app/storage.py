@@ -189,7 +189,7 @@ class StorageService:
             with closing(self._connect()) as conn, conn.transaction(), conn.cursor() as cur:
                 _, role = TripStore._locked_trip(cur, trip_id, user_id, view_key)
                 if role == 'viewer':
-                    cur.execute('SELECT EXISTS (SELECT 1 FROM trip_plan.trip_covers WHERE trip_id=%s AND asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.expenses WHERE trip_id=%s AND receipt_asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.hotel_photos WHERE trip_id=%s AND asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.food_place_photos WHERE trip_id=%s AND asset_id=%s)', (trip_id, asset_id, trip_id, asset_id, trip_id, asset_id, trip_id, asset_id))
+                    cur.execute('SELECT EXISTS (SELECT 1 FROM trip_plan.trip_covers WHERE trip_id=%s AND asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.expenses WHERE trip_id=%s AND receipt_asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.hotel_photos WHERE trip_id=%s AND asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.food_place_photos WHERE trip_id=%s AND asset_id=%s) OR EXISTS (SELECT 1 FROM trip_plan.check_in_photos WHERE trip_id=%s AND asset_id=%s)', (trip_id, asset_id, trip_id, asset_id, trip_id, asset_id, trip_id, asset_id, trip_id, asset_id))
                     if not cur.fetchone()[0]: raise TripNotFound()
                 cur.execute('SELECT object_key,mime_type,size_bytes FROM trip_plan.assets WHERE trip_id=%s AND id=%s', (trip_id, asset_id))
                 row = cur.fetchone()
@@ -222,6 +222,7 @@ class StorageService:
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.expenses e WHERE e.trip_id=a.trip_id AND e.receipt_asset_id=a.id)
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.hotel_photos h WHERE h.trip_id=a.trip_id AND h.asset_id=a.id)
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.food_place_photos f WHERE f.trip_id=a.trip_id AND f.asset_id=a.id)
+                  AND NOT EXISTS (SELECT 1 FROM trip_plan.check_in_photos c WHERE c.trip_id=a.trip_id AND c.asset_id=a.id)
                 ORDER BY a.created_at LIMIT 1""", (grace_seconds,))
             row = cur.fetchone()
             if not row: return False
@@ -234,6 +235,7 @@ class StorageService:
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.expenses e WHERE e.trip_id=a.trip_id AND e.receipt_asset_id=a.id)
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.hotel_photos h WHERE h.trip_id=a.trip_id AND h.asset_id=a.id)
                   AND NOT EXISTS (SELECT 1 FROM trip_plan.food_place_photos f WHERE f.trip_id=a.trip_id AND f.asset_id=a.id)
+                  AND NOT EXISTS (SELECT 1 FROM trip_plan.check_in_photos c WHERE c.trip_id=a.trip_id AND c.asset_id=a.id)
                 RETURNING a.id""", (trip_id, asset_id, grace_seconds))
             return bool(cur.fetchone())
 

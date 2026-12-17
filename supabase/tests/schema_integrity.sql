@@ -68,6 +68,22 @@ begin
   end;
 end $$;
 -- The cleanup outbox survives trip/asset deletion and transactional rollback.
+insert into trip_plan.check_ins(id, trip_id, position, place) values
+ ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',0,'First location');
+do $$ begin
+  if not (select relrowsecurity from pg_class where oid='trip_plan.check_in_photos'::regclass) then
+    raise exception 'check-in photo RLS is disabled';
+  end if;
+  if has_table_privilege('anon', 'trip_plan.check_in_photos', 'SELECT') or has_table_privilege('authenticated', 'trip_plan.check_in_photos', 'SELECT') then
+    raise exception 'check-in photos are directly accessible to clients';
+  end if;
+  begin
+    insert into trip_plan.check_in_photos(trip_id,check_in_id,asset_id,position) values
+      ('10000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002',0);
+    raise exception 'cross-trip check-in image was accepted';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
 insert into trip_plan.assets(id, trip_id, object_key, original_name, mime_type, size_bytes) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','test-unique-key','cover','image/png',2);
 insert into trip_plan.trip_covers(trip_id, asset_id) values

@@ -4919,7 +4919,6 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-card-top, .favourite-card-footer { justify-content: space-between; }
 .favourite-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; background: var(--green-soft); color: var(--green); }
 .favourite-card-icon .app-icon { width: 20px; height: 20px; }
-.favourite-number { color: #68796c; font-size: 12px; }
 .favourite-desktop-actions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; }
 .favourite-delete { color: var(--delete); }
 .favourite-mobile-actions { display: none; }
@@ -4929,8 +4928,8 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-meta { display: flex; flex-wrap: wrap; gap: 10px 16px; color: #53685c; min-width: 0; max-width: 100%; }
 .favourite-meta span, .favourite-fee, .favourite-fee-plain { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
 .favourite-fee-plain { color: #263e32; font-variant-numeric: tabular-nums; }
-.favourite-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.favourite-food-card .favourite-card-icon, .favourite-food-card .favourite-number { display: none; }
+.favourite-name-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.favourite-food-card .favourite-card-icon { display: none; }
 .favourite-food-card { position: relative; }
 .favourite-food-card .favourite-card-top { position: absolute; top: 18px; right: 18px; justify-content: flex-end; }
 .favourite-food-card .favourite-name-row { padding-right: 86px; }
@@ -4938,8 +4937,10 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .favourite-meta .app-icon { width: 15px; height: 15px; flex: none; }
 .favourite-name-row .favourite-eaten { min-height: 26px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
-.favourite-card-footer { flex-wrap: wrap; padding-top: 14px; border-top: 1px solid #e4ebe3; }
-.favourite-card-footer .map-link { margin-left: 0; min-height: 44px; }
+.favourite-card-footer { flex-direction: column; align-items: stretch; padding-top: 14px; border-top: 1px solid #e4ebe3; }
+.favourite-card-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.favourite-card-links .map-link { margin-left: auto; }
+.favourite-card-footer .map-link { margin-left: auto; min-height: 44px; }
 .favourite-eaten { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid #d9e5d8; border-radius: 999px; color: #28523a; background: #f0f6ee; }
 .favourite-eaten input { accent-color: var(--green); }
 .work-area .map-link,
@@ -5010,7 +5011,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .itinerary-mobile-actions { gap: 4px !important; }
   .itinerary-mobile-actions .map-link { padding-inline: 10px; }
 }
-.favourite-card .hotel-gallery { width: 100%; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+.favourite-card .hotel-gallery { width: 100%; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
 .favourite-card .hotel-photo { width: 100%; }
 .favourite-card .hotel-photo-item { min-width: 0; }
 .favourite-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -5230,4 +5231,30 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .work-area .transit-subtabs .button-primary:hover {
   color: var(--green-deep);
   background: var(--green-soft);
+}
+
+/* Mobile-only itinerary day strip and selected subtabs. */
+.mobile-day-navigation { display: none; }
+@media (max-width: 1024px) {
+  .table-tools-left { min-width: 0; width: 100%; max-width: 100%; }
+  .day-navigation { flex: 1 1 100%; min-width: 0; width: 100%; max-width: 100%; }
+  .day-navigation .day-stepper,
+  .day-navigation .day-desktop-all { display: none; }
+  .mobile-day-navigation { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .mobile-day-all { flex: 0 0 auto; min-height: 44px; }
+  .mobile-day-strip { display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .mobile-day-strip::before, .mobile-day-strip::after { content: ''; flex: 0 0 max(0px, calc(50% - 42px)); }
+  .mobile-day-button { flex: 0 0 72px; display: grid; align-content: center; min-height: 44px; min-width: 72px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--green-deep); font-weight: 700; line-height: 1.2; }
+  .mobile-day-strip.has-selected-day .mobile-day-button[aria-pressed='false'] { opacity: .6; }
+  .mobile-day-button small { font-size: 11px; font-weight: 500; }
+  .mobile-day-button[aria-pressed='true'],
+  .mobile-day-all[aria-pressed='true'],
+  .work-area .schedule-toggle button.active,
+  .favourite-tabs button[aria-pressed='true'],
+  .work-area .transit-subtabs .button[aria-pressed='true'],
+  .work-area .transit-subtabs .button-primary:hover { background: var(--green); color: #fff; }
+  .favourite-tabs button[aria-pressed='true'] span { background: rgba(255, 255, 255, .2); color: #fff; }
+  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { justify-content: flex-end; gap: 12px 24px !important; }
+  .itinerary-mobile-actions .itinerary-mobile-note { flex: 0 0 96px; width: 96px; margin-left: 0; }
+  .itinerary-mobile-actions .itinerary-mobile-note > span { width: calc(100% + 120px); margin-left: -120px; }
 }
