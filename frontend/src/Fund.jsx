@@ -55,15 +55,16 @@ export default function Fund({ trip, editable, busy, save, modal, onCreateContri
   function editContributions() {
     modal.open('Sửa khoản tiền đã thêm', <div className="fund-contributions"><ul>{fund.contributions.map((item, index) => <li key={item.id}><span>{formatMoney(item.amount)} · {item.date ? formatDate(item.date) : 'Chưa có ngày'}</span><button type="button" className="button button-small fund-edit" disabled={busy} aria-label={`Sửa khoản thêm ${index + 1}`} onClick={() => editAmount(item)}><Icon name="edit" /></button></li>)}</ul></div>)
   }
-  const totals = fund ? fundTotals(fund, trip.expenses || []) : null
+  const totals = fundTotals(fund || { initial: 0, contributions: [] }, trip.expenses || [])
   return <section className="fund-card" aria-labelledby="fund-title">
-    <div className="fund-card-heading"><div><h3 id="fund-title">Quỹ chuyến đi</h3>{!fund && <p>Khởi tạo quỹ để theo dõi số dư sau các khoản chi.</p>}</div>
+    <div className="fund-card-heading"><div><h3 id="fund-title">Quỹ chuyến đi</h3>{!fund && <p>Chưa tạo quỹ; tổng quỹ hiện là 0 ₫.</p>}</div>
       {editable && <button type="button" className="button button-small" disabled={busy} onClick={!fund && onCreateContribution ? onCreateContribution : openAmount}><Icon name="add" />{fund ? 'Thêm tiền' : 'Tạo quỹ'}</button>}</div>
-    {totals && <div className="fund-values" aria-live="polite">
-      <div className="fund-stat"><span className="fund-stat-icon"><Icon name="people" /></span><div className="fund-stat-content"><span>Quỹ ban đầu</span><div className="fund-initial-value"><strong>{formatMoney(totals.initial)}</strong>{editable && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label="Sửa quỹ ban đầu" onClick={() => editAmount(null)}><Icon name="edit" /></button>}</div></div></div>
-      <div className="fund-stat"><span className="fund-stat-icon"><Icon name="add" /></span><div className="fund-stat-content"><span>Đã thêm</span><div className="fund-initial-value"><strong>{formatMoney(totals.contributions)}</strong>{editable && fund.contributions?.length > 0 && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label="Sửa khoản tiền đã thêm" onClick={editContributions}><Icon name="edit" /></button>}</div></div></div>
+    <div className="fund-values" aria-live="polite">
+      <div className="fund-stat"><span className="fund-stat-icon"><Icon name="people" /></span><div className="fund-stat-content"><span>Tổng quỹ</span><strong>{formatMoney(totals.initial + totals.contributions)}</strong></div></div>
+      {fund && <div className="fund-stat"><span className="fund-stat-icon"><Icon name="people" /></span><div className="fund-stat-content"><span>Quỹ ban đầu</span><div className="fund-initial-value"><strong>{formatMoney(totals.initial)}</strong>{editable && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label="Sửa quỹ ban đầu" onClick={() => editAmount(null)}><Icon name="edit" /></button>}</div></div></div>}
+      {fund && <div className="fund-stat"><span className="fund-stat-icon"><Icon name="add" /></span><div className="fund-stat-content"><span>Đã thêm</span><div className="fund-initial-value"><strong>{formatMoney(totals.contributions)}</strong>{editable && fund.contributions?.length > 0 && <button type="button" className="button button-small fund-edit" disabled={busy} aria-label="Sửa khoản tiền đã thêm" onClick={editContributions}><Icon name="edit" /></button>}</div></div></div>}
       <div className="fund-stat"><span className="fund-stat-icon"><Icon name="expenses" /></span><div className="fund-stat-content"><span>Đã chi</span><strong>{formatMoney(totals.spending)}</strong></div></div>
       <div className={`fund-stat fund-balance${totals.balance < 0n ? ' fund-balance-negative' : ''}`}><span className="fund-stat-icon"><Icon name="expenses" /></span><div className="fund-stat-content"><span>Số dư hiện tại</span><strong className={totals.balance < 0n ? 'fund-negative' : ''}>{formatMoney(totals.balance)}</strong></div></div>
-    </div>}
+    </div>
   </section>
 }

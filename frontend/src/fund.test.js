@@ -4,14 +4,18 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-test('expense section hides the empty fund but preserves an existing fund', async () => {
+test('expense section shows fund, spending and balance with and without a fund', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { default: Sections } = await server.ssrLoadModule('/src/Sections.jsx')
-    const html = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [], columns: {} }, editable: true, busy: false, modal: {} }))
-    assert.doesNotMatch(html, /Quỹ chuyến đi/)
-    const withFund = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [], columns: {}, fund: { initial: 1000, contributions: [] } }, editable: true, busy: false, modal: {} }))
-    assert.match(withFund, /Quỹ chuyến đi/)
+    const html = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [{ id: 'e', amount: 500 }], columns: {} }, editable: true, busy: false, modal: {} }))
+    assert.match(html, /Chưa tạo quỹ/)
+    assert.match(html, /Tổng quỹ<\/span><strong>0/)
+    assert.match(html, /Đã chi<\/span><strong>500/)
+    assert.match(html, /Số dư hiện tại<\/span><strong class="fund-negative">-500/)
+    const withFund = renderToStaticMarkup(React.createElement(Sections, { sectionId: 'expenses', trip: { expenses: [{ id: 'e', amount: 500 }], columns: {}, fund: { initial: 1000, contributions: [{ id: 'c', amount: 250 }] } }, editable: true, busy: false, modal: {} }))
+    assert.match(withFund, /Tổng quỹ<\/span><strong>1\.250/)
+    assert.match(withFund, /Số dư hiện tại<\/span><strong class="">750/)
   } finally { await server.close() }
 })
 

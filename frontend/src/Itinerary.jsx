@@ -378,7 +378,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         )}
       </div>
 
-      <div className="table-tools">
+      <div className="table-tools itinerary-tools">
         <div className="table-tools-left">
           {days.length ? <div className="day-navigation" aria-label="Chọn ngày lịch trình">
             <div className="day-stepper">
@@ -386,7 +386,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
             <span className="day-current" aria-live="polite">{effectiveIndex < 0 ? 'Tất cả ngày' : <>{`Ngày ${effectiveIndex + 1}`}{days[effectiveIndex]?.date && <small>{formatDate(days[effectiveIndex].date)}</small>}</>}</span>
             <button className="button button-small day-arrow" type="button" aria-label="Ngày tiếp theo" disabled={effectiveIndex < 0 || effectiveIndex >= days.length - 1} onClick={() => setSelectedDay(days[effectiveIndex + 1].id)}>›</button>
             </div>
-            <button className="button button-small day-desktop-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay(effectiveIndex < 0 ? days[0].id : 'all')}>{effectiveIndex < 0 ? 'Chọn ngày đầu' : 'Tất cả ngày'}</button>
+            <button className="button button-small day-desktop-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay(effectiveIndex < 0 ? days[0].id : 'all')}><Icon name="itinerary" />{effectiveIndex < 0 ? 'Chọn ngày đầu' : 'Tất cả ngày'}</button>
             <div className="mobile-day-navigation">
               <button className="button button-small mobile-day-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay('all')}>Tất cả ngày</button>
               <div ref={dayStripRef} className={`mobile-day-strip${effectiveIndex >= 0 ? ' has-selected-day' : ''}`} role="group" aria-label="Chọn ngày lịch trình">

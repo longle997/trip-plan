@@ -5235,16 +5235,31 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 
 /* Mobile-only itinerary day strip and selected subtabs. */
 .mobile-day-navigation { display: none; }
+@media (min-width: 1025px) {
+  .itinerary-tools .table-tools-left { flex-wrap: wrap; align-items: center; }
+  .itinerary-tools .column-actions-wrap { flex: 0 0 auto; }
+  .itinerary-tools .day-navigation { flex-wrap: nowrap; gap: 10px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: #f2f5ef; }
+  .itinerary-tools .day-stepper { gap: 4px; padding-right: 10px; border-right: 1px solid var(--line-strong); }
+  .itinerary-tools .day-navigation .day-arrow { min-height: 44px; border: 0; border-radius: 8px; background: var(--green-soft); }
+  .itinerary-tools .day-current { min-height: 44px; color: var(--green-deep); background: transparent; }
+  .itinerary-tools .day-desktop-all { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; white-space: nowrap; }
+  .itinerary-tools .day-desktop-all .app-icon { width: 16px; height: 16px; }
+  .itinerary-tools .schedule-toggle { width: auto; min-width: 250px; margin: 0; }
+  .itinerary-tools .schedule-toggle button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .itinerary-tools .schedule-toggle button.active { color: #fff; background: var(--green); }
+}
 @media (max-width: 1024px) {
   .table-tools-left { min-width: 0; width: 100%; max-width: 100%; }
   .day-navigation { flex: 1 1 100%; min-width: 0; width: 100%; max-width: 100%; }
   .day-navigation .day-stepper,
   .day-navigation .day-desktop-all { display: none; }
   .mobile-day-navigation { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-  .mobile-day-all { flex: 0 0 auto; min-height: 44px; }
-  .mobile-day-strip { display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .mobile-day-all { flex: 0 0 auto; min-height: 44px; background: #f6f7f0; border-color: var(--line-strong); }
+  .mobile-day-strip { display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; padding-block: 4px; border: 2px solid #fff; border-radius: 14px; background: #e9f0e5; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .mobile-day-strip::-webkit-scrollbar { display: none; }
   .mobile-day-strip::before, .mobile-day-strip::after { content: ''; flex: 0 0 max(0px, calc(50% - 42px)); }
-  .mobile-day-button { flex: 0 0 72px; display: grid; align-content: center; min-height: 44px; min-width: 72px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--green-deep); font-weight: 700; line-height: 1.2; }
+  .mobile-day-button { flex: 0 0 72px; display: grid; align-content: center; min-height: 44px; min-width: 72px; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: #f4f7f0; color: var(--green-deep); font-weight: 700; line-height: 1.2; }
+  .mobile-day-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .mobile-day-strip.has-selected-day .mobile-day-button[aria-pressed='false'] { opacity: .6; }
   .mobile-day-button small { font-size: 11px; font-weight: 500; }
   .mobile-day-button[aria-pressed='true'],
