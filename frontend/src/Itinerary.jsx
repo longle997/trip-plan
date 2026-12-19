@@ -405,7 +405,6 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                 </div>
                 {(locationUrl || activity.note || spend > 0) && <div className="itinerary-mobile-actions">
                   {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Xem bản đồ</a>}
-                  {activity.note && <NoteDisclosure note={activity.note} className="itinerary-mobile-note" />}
                   {showMore && <MoreDisclosure note={activity.note} spend={spend} />}
                 </div>}
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}

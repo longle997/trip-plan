@@ -154,7 +154,7 @@ test('activity cards show linked money, outline chips, combined Xem thêm, and a
     assert.match(html, />Số tiền</)
     assert.match(html, /<th scope="col">[\s\S]*Giờ bắt đầu[\s\S]*Hoạt động[\s\S]*Địa điểm[\s\S]*Số tiền[\s\S]*Ghi chú/)
     assert.match(html, /Xem bản đồ/)
-    assert.match(html, /itinerary-note-disclosure[\s\S]*Ghi chú/)
+    assert.match(html, /<td class="notes-value">[\s\S]*itinerary-note-disclosure[\s\S]*Ghi chú/)
     assert.match(html, />Xem thêm</)
     const more = html.match(/<details class="[^"]*itinerary-more-disclosure[\s\S]*?<\/details>/)?.[0] || ''
     assert.match(more, /Ghi chú · Nhận phòng/)
@@ -162,9 +162,11 @@ test('activity cards show linked money, outline chips, combined Xem thêm, and a
     const actions = html.match(/class="itinerary-mobile-actions">[\s\S]*?<\/div>/)?.[0] || ''
     assert.doesNotMatch(actions, /Thêm chi phí/)
     assert.doesNotMatch(actions, /button-primary/)
+    assert.doesNotMatch(actions, /itinerary-mobile-note|itinerary-note-disclosure|>Ghi chú</)
     assert.match(actions, /class="map-link"/)
-    assert.match(actions, /itinerary-note-disclosure/)
     assert.match(actions, /itinerary-more-disclosure/)
+    assert.equal((actions.match(/Xem bản đồ/g) || []).length, 1)
+    assert.equal((actions.match(/Xem thêm/g) || []).length, 1)
     const viewer = renderToStaticMarkup(React.createElement(Itinerary, { trip: view, editable: false, busy: false, modal: {} }))
     assert.match(viewer, new RegExp(money.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     assert.match(viewer, />Xem thêm</)

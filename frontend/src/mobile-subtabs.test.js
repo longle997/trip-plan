@@ -52,11 +52,10 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     await mobileDays.getByRole('button', { name: /Ngày 1/ }).click()
     const actions = page.locator('.itinerary-mobile-actions:visible').first()
     const map = await actions.locator('.map-link').boundingBox()
-    const note = await actions.locator('.itinerary-mobile-note > summary').boundingBox()
     const more = await actions.locator('.itinerary-more-disclosure > summary').boundingBox()
-    assert.ok(map && note && more)
-    assert.ok(note.x >= map.x + map.width)
-    assert.ok(more.x >= note.x || more.y > note.y)
+    assert.equal(await actions.locator('.itinerary-mobile-note').count(), 0)
+    assert.ok(map && more)
+    assert.ok(more.x >= map.x + map.width || more.y >= map.y)
     const green = 'rgb(25, 77, 58)'
     const assertGreen = async locator => {
       await locator.evaluate(async element => {
