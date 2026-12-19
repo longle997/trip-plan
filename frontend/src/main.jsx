@@ -8,6 +8,7 @@ import { AddSection, CreateForm, ManageSections, SharePanel, SignInForm, section
 import { Dialog, EditorForm, Field } from './ui.jsx'
 import { formatDate, mergePolledTrip, parseTripRoute, rebaseTrip, restoreSection, tripRoute } from './model.js'
 import * as service from './service.js'
+import { forgetSelectedDay } from './itineraryDay.js'
 import Icon from './Icons.jsx'
 import SectionNav, { SectionMore, tripNavigationActions } from './SectionNav.jsx'
 import ExcelImport from './ExcelImport.jsx'
@@ -212,6 +213,10 @@ function App() {
   const identity = route && JSON.stringify([route.id, route.key, user?.id, refresh])
   const current = record?.identity === identity ? record : null
   latestRecord.current = current
+  useEffect(() => {
+    const tripId = route?.id
+    return () => { if (tripId) forgetSelectedDay(tripId) }
+  }, [route?.id])
   useEffect(() => {
     if (!current || !user || current.role === 'viewer') return
     const previous = readRecent(user.id)

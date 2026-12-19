@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
+import { initialSelectedDayId, rememberSelectedDay } from './itineraryDay.js';
 import {
   ColumnControls,
   CustomCells,
@@ -152,11 +153,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [layout, setLayout] = useState(() => ({ tripId: trip.id, mode: trip.mode }));
   const displayMode = layout.tripId === trip.id ? layout.mode : trip.mode;
   const hourly = displayMode === 'hourly';
-  const [selectedDay, setSelectedDay] = useState(() => days[0]?.id || 'all');
+  const [selectedDay, setSelectedDay] = useState(() => initialSelectedDayId(days, { tripId: trip.id }));
+  const [dayTripId, setDayTripId] = useState(trip.id);
+  if (dayTripId !== trip.id) {
+    setDayTripId(trip.id);
+    setSelectedDay(initialSelectedDayId(days, { tripId: trip.id }));
+  }
   const [newActivityId, setNewActivityId] = useState(null);
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
+  useEffect(() => {
+    rememberSelectedDay(trip.id, selectedDay);
+  }, [trip.id, selectedDay]);
   useLayoutEffect(() => {
     const previous = previousView.current;
     previousView.current = { selectedDay, displayMode };

@@ -17,6 +17,11 @@ test('read-only visitors can choose either itinerary layout', async () => {
   } finally { await server.close() }
 })
 
+function localToday() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 test('itinerary offers day navigation and retains all-days view', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
@@ -31,6 +36,30 @@ test('itinerary offers day navigation and retains all-days view', async () => {
     assert.doesNotMatch(html, /class="day-cell"/)
     assert.doesNotMatch(html, /class="block-cell"/)
     assert.doesNotMatch(html, /Second/)
+  } finally { await server.close() }
+})
+
+test('itinerary opens on the day whose date is today', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const today = localToday()
+    const trip = {
+      id: 'today-trip',
+      mode: 'parts',
+      columns: {},
+      days: [
+        { id: 'd1', date: '1999-01-01', activities: [{ id: 'a', name: 'OldDay' }] },
+        { id: 'd2', date: today, activities: [{ id: 'b', name: 'TodayAct' }] },
+        { id: 'd3', date: '2099-01-01', activities: [{ id: 'c', name: 'FutureDay' }] },
+      ],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.match(html, /TodayAct/)
+    assert.doesNotMatch(html, /OldDay/)
+    assert.doesNotMatch(html, /FutureDay/)
+    assert.match(html, /aria-pressed="true"[^>]*>[\s\S]*?Ngày 2/)
+    assert.match(html, /class="day-current"[^>]*>Ngày 2/)
   } finally { await server.close() }
 })
 
