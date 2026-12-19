@@ -44,9 +44,29 @@ export function DayGroup({ day, index, allDays, columnCount, children }) {
   </tbody>
 }
 
-export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, people = [], linkedExpense, onSave, close }) {
+function ParticipantPicker({ people, choice, currentIds }) {
+  const [mode, setMode] = useState(choice?.mode || 'all')
+  return <>
+    <Field label="Người tham gia">
+      <select name="participantMode" value={mode} onChange={event => setMode(event.target.value)}>
+        <option value="all">Tất cả thành viên</option>
+        <option value="selected">Chọn thành viên</option>
+      </select>
+    </Field>
+    {mode === 'selected' && <fieldset className="participant-choices">
+      <legend>Chọn ít nhất một người</legend>
+      {people.map(person => <label key={person.id}>
+        <input type="checkbox" name="participantIds" value={person.id} defaultChecked={choice?.participantIds?.includes(person.id) || false} />
+        {person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}
+      </label>)}
+    </fieldset>}
+  </>
+}
+
+export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, people = [], currentIds, linkedExpense, participantChoice, onSave, close }) {
   const payerMatches = people.filter(person => person.name === linkedExpense?.payer)
-  const defaultPayer = payerMatches.length === 1 ? payerMatches[0].id : ''
+  const defaultPayer = participantChoice?.payerId || (payerMatches.length === 1 ? payerMatches[0].id : '')
+  const memberIds = currentIds || new Set(people.map(person => person.id))
   return (
     <EditorForm onSave={onSave} close={close} submitLabel={activity ? 'Lưu hoạt động' : 'Thêm hoạt động'}>
       <FieldGroup title="KHI NÀO">
@@ -89,6 +109,7 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
             {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select>
         </Field>
+        <ParticipantPicker people={people} choice={participantChoice} currentIds={memberIds} />
       </FieldGroup>
       <CustomFields columns={columns} values={activity?.values || {}} />
     </EditorForm>
@@ -188,6 +209,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   function editActivity(day, activity, draftName) {
     const availableDays = days.length ? days : [{ id: newId(), date: '', activities: [] }];
     const linkedExpense = expensesForActivity(trip.expenses, activity?.id)[0];
+    const oldChoice = trip.settlement?.expenses?.[linkedExpense?.id]
+    const currentIds = new Set((trip.people || []).map(person => person.id))
+    const historical = (trip.settlement?.people || []).filter(person => !currentIds.has(person.id) && (oldChoice?.participantIds?.includes(person.id) || oldChoice?.payerId === person.id))
+    const selectablePeople = [...(trip.people || []), ...historical]
 
     async function submit(data) {
       const name = data.get('name').trim();
@@ -226,6 +251,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         time,
         amountText: data.get('amount'),
         payerId: data.get('payerId'),
+        participantMode: data.get('participantMode'),
+        participantIds: data.getAll('participantIds'),
+        members: selectablePeople,
       });
       await save(nextTrip, activity ? 'Đã lưu hoạt động.' : 'Đã thêm hoạt động.', nextTrip.settlement ? { strictRevision: true } : undefined);
       if (!activity) {
@@ -242,8 +270,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         draftName={draftName}
         columns={columns}
         hourly={trip.mode === 'hourly'}
-        people={trip.people || []}
+        people={selectablePeople}
+        currentIds={currentIds}
         linkedExpense={linkedExpense}
+        participantChoice={oldChoice}
         onSave={submit}
         close={modal.close}
       />,

@@ -43,7 +43,19 @@ export function unlinkActivityExpenses(trip, activityId) {
   }
 }
 
-export function syncActivityExpense(trip, { activityId, name, date, time, amountText, payerId }) {
+function participantChoice(people, mode, participantIds) {
+  const choiceMode = String(mode || 'all')
+  const ids = choiceMode === 'selected' ? [...participantIds || []].map(String) : []
+  if ((choiceMode === 'all' && !people.length) || (choiceMode === 'selected' && !ids.length)) {
+    throw new Error('Chọn ít nhất một người tham gia.')
+  }
+  if (!['all', 'selected'].includes(choiceMode) || ids.some(id => !people.some(person => person.id === id))) {
+    throw new Error('Người tham gia không hợp lệ.')
+  }
+  return { mode: choiceMode, participantIds: ids }
+}
+
+export function syncActivityExpense(trip, { activityId, name, date, time, amountText, payerId, participantMode, participantIds, members }) {
   const amount = parseOptionalAmount(amountText)
   const expenses = [...(trip.expenses || [])]
   const linked = expenses.filter(expense => expense.activityId === activityId)
@@ -58,8 +70,10 @@ export function syncActivityExpense(trip, { activityId, name, date, time, amount
     }
   }
 
-  const payer = (trip.people || []).find(person => person.id === payerId)
+  const people = members || trip.people || []
+  const payer = people.find(person => person.id === payerId)
   if (!payer) throw new Error('Chọn người thanh toán trong danh sách thành viên.')
+  const choice = participantChoice(people, participantMode, participantIds)
 
   const existing = linked[0]
   const row = existing
@@ -90,7 +104,7 @@ export function syncActivityExpense(trip, { activityId, name, date, time, amount
   const settlement = prepareSettlement({ ...trip, expenses: nextExpenses })
   settlement.expenses = {
     ...settlement.expenses,
-    [row.id]: { mode: 'all', participantIds: [], payerId: payer.id },
+    [row.id]: { ...choice, payerId: payer.id },
   }
   return { ...trip, expenses: nextExpenses, settlement }
 }

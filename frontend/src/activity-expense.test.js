@@ -43,6 +43,8 @@ test('adding spend from an activity writes one expense counted in the total', ()
     time: '10:30',
     amountText: '150000',
     payerId: 'p1',
+    participantMode: 'all',
+    participantIds: [],
   })
   assert.equal(next.expenses.length, 2)
   const linked = next.expenses.find(item => item.activityId === 'a1')
@@ -52,6 +54,7 @@ test('adding spend from an activity writes one expense counted in the total', ()
   assert.equal(linked.date, '2026-07-18')
   assert.equal(linked.time, '10:30')
   assert.equal(next.settlement.expenses[linked.id].mode, 'all')
+  assert.equal(next.settlement.expenses[linked.id].participantIds.length, 0)
   assert.equal(next.settlement.expenses[linked.id].payerId, 'p1')
   assert.equal(activitySpendTotal(next.expenses, 'a1'), 150000)
   assert.equal(next.expenses.reduce((sum, item) => sum + item.amount, 0), 175000)
@@ -70,6 +73,21 @@ test('adding spend without a payer is rejected and empty amount unlinks without 
   assert.equal(cleared.expenses.length, 2)
   assert.equal(cleared.expenses.some(item => item.activityId === 'a1'), false)
   assert.equal(cleared.expenses.reduce((sum, item) => sum + item.amount, 0), 175000)
+})
+
+test('activity spend can split among selected members and rejects an empty selection', () => {
+  assert.throws(() => syncActivityExpense(trip, {
+    activityId: 'a1', name: 'Đến nơi', date: '2026-07-18', time: '10:30', amountText: '150000', payerId: 'p1',
+    participantMode: 'selected', participantIds: [],
+  }), /tham gia/)
+  const next = syncActivityExpense(trip, {
+    activityId: 'a1', name: 'Đến nơi và nhận phòng', date: '2026-07-18', time: '10:30', amountText: '150000', payerId: 'p1',
+    participantMode: 'selected', participantIds: ['p1'],
+  })
+  const linked = next.expenses.find(item => item.activityId === 'a1')
+  assert.equal(next.settlement.expenses[linked.id].mode, 'selected')
+  assert.deepEqual(next.settlement.expenses[linked.id].participantIds, ['p1'])
+  assert.equal(next.settlement.expenses[linked.id].payerId, 'p1')
 })
 
 test('Chi phí can attach an existing row to an activity and deleting the activity only unlinks', () => {
@@ -101,11 +119,14 @@ test('activity form adds optional Số tiền and payer and keeps current labels
     assert.match(html, /Ghi chú/)
     assert.match(html, /Số tiền \(VND\)/)
     assert.match(html, /Người thanh toán/)
+    assert.match(html, /Người tham gia/)
     assert.match(html, /name="amount"/)
     assert.match(html, /name="payerId"/)
+    assert.match(html, /name="participantMode"/)
+    assert.match(html, /Tất cả thành viên/)
+    assert.match(html, /Chọn thành viên/)
     assert.doesNotMatch(html, /name="bill"/)
     assert.doesNotMatch(html, /Chọn ảnh/)
-    assert.doesNotMatch(html, /Người tham gia/)
     assert.doesNotMatch(html, /field-group-title|KHI NÀO|GÌ|AI/)
     assert.match(html, /tuỳ chọn/)
     assert.match(html, /Thêm hoạt động/)
