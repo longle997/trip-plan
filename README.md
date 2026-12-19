@@ -1,8 +1,10 @@
-﻿# trip-plan
+# TripPlan
+
+TripPlan is a shared trip-planning application. Start with the [project knowledge index](docs/knowledge/README.md); see the [frontend](frontend/README.md), [backend](backend/README.md), and [database](supabase/README.md) documentation for development and operational details.
 
 ## Local AI SDLC skills
 
-This repository uses the v2.19 kit from [ai-sdlc-workflow](https://github.com/longle997/ai-sdlc-workflow) (`a6b9a087`). Canonical skills and workflow files live under `.agents/`. Cursor is the primary host in Grok Build; the older Codex `$sdlc-work` harness is preserved and is not deleted.
+This repository uses the v2.19 kit from [ai-sdlc-workflow](https://github.com/longle997/ai-sdlc-workflow) (`a6b9a087`). Canonical skills and workflow files live under `.agents/`. Cursor is the daily host. The older Codex `$sdlc-work` snapshot was removed on `main`.
 
 ### Cursor (v2.19)
 
@@ -22,26 +24,4 @@ If native `/skill` discovery fails, open `.agents/skills/<name>/SKILL.md` and fo
 
 Stack: Vite SPA + FastAPI + Supabase + Vercel. Production Vercel project is **go-mates**, not tripplan-blond. Figma source of truth: fileKey `tuoI2lJLWpT4p3o6GWWhmM`.
 
-### Codex (preserved)
-
-This project still has editable Codex SDLC skills under `.agents/skills/sdlc-*`. Open the project in Codex and start a new session to discover them. Invoke the main workflow explicitly with a task type, mode, and request:
-
-```text
-$sdlc-work feature standard Add trip sharing by link
-$sdlc-work bug quick Fix the itinerary date picker
-$sdlc-work spike standard Compare offline storage approaches
-```
-
-Choose `quick` for a small, clear task, `standard` for normal engineering work, `extended` for approval at each applicable stage, or `auto` to let the workflow select a mode. Task types are `feature`, `bug`, and `spike`.
-
-Check the setup with:
-
-```text
-$sdlc-doctor codex /home/long/trip_plan/trip-plan
-```
-
-The workflow is a skill, not a separately selectable agent. Customize its instructions and role references in `.agents/skills/sdlc-work/`; its model-routing policy is in `.agents/skills/sdlc-work/config/model-routing.json`. The local files are a snapshot and do not automatically update when the source checkout changes.
-
-For live SDLC progress and optional diagnostic tracing, see [observability](.agents/skills/sdlc-work/references/practices/observability.md). Request `debug` to include detailed observed events; request a `trace.jsonl` to persist them in an existing authorized task directory. Traces do not replace task state or runtime evidence.
-
-Older AI SDLC plugins may still be installed globally. The project configuration disables them, but their effective status has not been verified in a fresh session. If there is ambiguity, explicitly ask Codex to use `.agents/skills/sdlc-work/SKILL.md` from this project.
+If you still need Codex-specific `$sdlc-work` instructions, they are not in this tree; use the Cursor commands above.

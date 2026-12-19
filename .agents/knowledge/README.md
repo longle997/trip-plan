@@ -2,6 +2,8 @@
 
 Generated during SDLC kit setup v2.19. Not a substitute for live source. Status values: VERIFIED (content read and version matched), LOCAL_ONLY (project files only), UNVERIFIED (link not retrieved this run), STALE (known outdated).
 
+Product knowledge (source-grounded, landed on main): [docs/knowledge/README.md](../../docs/knowledge/README.md). Use that index for features, bugs, UI, API, data and onboarding. This file is the kit/setup overlay only.
+
 Canonical runtime resolver: `.agents/workflow/project-knowledge.md`.
 Refresh: explicit setup / knowledge maintenance only (Stop 0). No runtime download.
 
@@ -13,7 +15,7 @@ Refresh: explicit setup / knowledge maintenance only (Stop 0). No runtime downlo
 | TP-SQL | Supabase schema boundary | `supabase/` | LOCAL_ONLY |
 | TP-DEPLOY | Vercel production identity | deploy | LOCAL_ONLY |
 | TP-DESIGN | Design source of truth | UI | LOCAL_ONLY |
-| TP-REQ | Product requirements | docs | LOCAL_ONLY |
+| TP-REQ | Product requirements | `docs/knowledge/` | LOCAL_ONLY |
 | TP-CTX | Old context bundle | `.ai-sdlc/context/` | STALE |
 
 ## TP-STACK — Confirmed stack
@@ -64,7 +66,7 @@ Refresh: explicit setup / knowledge maintenance only (Stop 0). No runtime downlo
 ## TP-REQ — Product requirements
 
 - Scope: behavior and access model
-- Source: `docs/superpowers/requirements/` (phases 02–07). Current source and owner decisions take precedence over stale Sites/D1 text in older specs.
+- Source: [docs/knowledge/README.md](../../docs/knowledge/README.md) (authoritative loading matrix after main's knowledge PR). Historical tickets remain in `docs/superpowers/requirements/`. Current source and owner decisions take precedence over stale Sites/D1 text.
 - Status: LOCAL_ONLY
 
 ## TP-CTX — Old context bundle
@@ -74,7 +76,7 @@ Refresh: explicit setup / knowledge maintenance only (Stop 0). No runtime downlo
 
 ## Business routing
 
-Deferred: no generated business-guide library. Use `docs/superpowers/requirements/` and live source. B0–B3 routing still applies via `.agents/workflow/project-knowledge.md`.
+Use `docs/knowledge/` (especially `business-rules.md` and `domain-model.md`) plus live source. B0–B3 routing still applies via `.agents/workflow/project-knowledge.md`.
 
 ## Design routing
 

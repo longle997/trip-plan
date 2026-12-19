@@ -17,6 +17,11 @@ test('read-only visitors can choose either itinerary layout', async () => {
   } finally { await server.close() }
 })
 
+function localToday() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 test('itinerary offers day navigation and retains all-days view', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
@@ -31,6 +36,30 @@ test('itinerary offers day navigation and retains all-days view', async () => {
     assert.doesNotMatch(html, /class="day-cell"/)
     assert.doesNotMatch(html, /class="block-cell"/)
     assert.doesNotMatch(html, /Second/)
+  } finally { await server.close() }
+})
+
+test('itinerary opens on the day whose date is today', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const today = localToday()
+    const trip = {
+      id: 'today-trip',
+      mode: 'parts',
+      columns: {},
+      days: [
+        { id: 'd1', date: '1999-01-01', activities: [{ id: 'a', name: 'OldDay' }] },
+        { id: 'd2', date: today, activities: [{ id: 'b', name: 'TodayAct' }] },
+        { id: 'd3', date: '2099-01-01', activities: [{ id: 'c', name: 'FutureDay' }] },
+      ],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.match(html, /TodayAct/)
+    assert.doesNotMatch(html, /OldDay/)
+    assert.doesNotMatch(html, /FutureDay/)
+    assert.match(html, /aria-pressed="true"[^>]*>[\s\S]*?Ngày 2/)
+    assert.match(html, /class="day-current"[^>]*>Ngày 2/)
   } finally { await server.close() }
 })
 
@@ -78,9 +107,11 @@ test('mobile activity cards show custom fields without a notes disclosure', asyn
     assert.doesNotMatch(fields, /Ghi chú riêng|Đà Lạt|06:00/)
     assert.doesNotMatch(html, /<details class="mobile-card-details">/)
     assert.match(html, /class="notes-value"/)
-    assert.match(html, /itinerary-mobile-note/)
-    assert.match(html, /itinerary-note-disclosure/)
-    assert.equal((html.match(/<details class="itinerary-note-disclosure/g) || []).length, 2)
+    assert.doesNotMatch(html, /itinerary-mobile-note/)
+    assert.match(html, /<td class="notes-value">[\s\S]*itinerary-note-disclosure[\s\S]*Ghi chú/)
+    assert.equal((html.match(/<details class="itinerary-note-disclosure/g) || []).length, 1)
+    assert.match(html, /itinerary-more-disclosure/)
+    assert.match(html, /Ghi chú · Ghi chú riêng/)
     assert.doesNotMatch(html, /<details[^>]*\sopen/)
     assert.match(html, /Ghi chú riêng/)
     const menu = html.match(/<details class="activity-actions-more">[\s\S]*?<\/details>/)?.[0] || ''
@@ -142,5 +173,43 @@ test('activity list hides detail, derives map from location, and hides empty mob
     assert.match(html, /class="notes-value">—/)
     assert.doesNotMatch(html, /class="itinerary-mobile-note"/)
     assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)
+  } finally { await server.close() }
+})
+
+test('past activity rows are marked so they can be greyed without changing chips', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { rememberSelectedDay, resetSelectedDays } = await server.ssrLoadModule('/src/itineraryDay.js')
+    resetSelectedDays()
+    rememberSelectedDay('grey-trip', 'all')
+    const today = localToday()
+    const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+    const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+    const trip = {
+      id: 'grey-trip',
+      mode: 'parts',
+      columns: {},
+      days: [
+        { id: 'd1', date: yesterday, activities: [{ id: 'a1', name: 'YesterdayAct', time: '10:30', location: 'Shibuya', note: 'x' }] },
+        { id: 'd2', date: today, activities: [{ id: 'a2', name: 'UntimedToday', location: '' }, { id: 'a3', name: 'MorningToday', time: '00:00', location: '' }] },
+        { id: 'd3', date: tomorrow, activities: [{ id: 'a4', name: 'TomorrowAct', time: '08:00', location: '' }] },
+      ],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: true, busy: false, save() {}, modal: {} }))
+    const rowFor = name => html.split(/<tr class="mobile-card-row/).slice(1)
+      .map(chunk => `<tr class="mobile-card-row${chunk.split('</tr>')[0]}</tr>`)
+      .find(row => row.includes(name)) || ''
+    const yesterdayRow = rowFor('YesterdayAct')
+    const untimedRow = rowFor('UntimedToday')
+    const tomorrowRow = rowFor('TomorrowAct')
+    assert.match(yesterdayRow, /class="mobile-card-row activity-past/)
+    assert.match(yesterdayRow, /Xem bản đồ/)
+    assert.match(yesterdayRow, /Xem thêm/)
+    assert.doesNotMatch(yesterdayRow, /itinerary-mobile-note/)
+    assert.match(yesterdayRow, /Sửa hoạt động/)
+    assert.doesNotMatch(untimedRow, /activity-past/)
+    assert.doesNotMatch(tomorrowRow, /activity-past/)
+    assert.doesNotMatch(html, /<tr class="period-heading activity-past/)
   } finally { await server.close() }
 })
