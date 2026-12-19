@@ -59,6 +59,11 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     assert.equal(await actions.locator('.itinerary-mobile-note').count(), 0)
     assert.ok(map && more)
     assert.ok(more.x >= map.x + map.width || more.y >= map.y)
+    const cardBox = await card.boundingBox()
+    const rightGap = cardBox.x + cardBox.width - (more.x + more.width)
+    const leftGap = map.x - cardBox.x
+    assert.ok(rightGap < 16, `Xem thêm is ${rightGap}px from the card’s right edge`)
+    assert.ok(leftGap > rightGap + 16, 'chip pair should sit on the right, not the left')
     const offset = async (chip, root) => {
       const [chipBox, rootBox] = await Promise.all([chip.boundingBox(), root.boundingBox()])
       return chipBox && rootBox ? { x: chipBox.x - rootBox.x, y: chipBox.y - rootBox.y } : null

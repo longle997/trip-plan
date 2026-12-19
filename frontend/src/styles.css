@@ -5003,8 +5003,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .transit-subtabs .button { flex: 1 1 0; min-width: 0; }
   .work-area .map-link { position: relative; min-height: 36px; padding: 6px 10px; }
   .work-area .map-link::after { content: ''; position: absolute; inset: -4px 0; }
-  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; container-type: inline-size; }
-  .itinerary-table .mobile-card-row:has(> .row-action-cell) .itinerary-mobile-actions { width: calc(100% + 48px); }
+  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; flex-wrap: wrap; grid-column: 2; justify-content: flex-end; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; container-type: inline-size; }
   .itinerary-mobile-actions .map-link { margin: 0; }
   .itinerary-mobile-actions .itinerary-more-disclosure { display: contents; }
   .itinerary-mobile-actions .itinerary-more-disclosure > summary { position: relative; flex: 0 0 auto; flex-wrap: nowrap; width: auto; max-width: 100%; min-height: 36px; padding: 6px 10px; white-space: nowrap; }
@@ -5296,5 +5295,5 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .transit-subtabs .button[aria-pressed='true'],
   .work-area .transit-subtabs .button-primary:hover { background: var(--green); color: #fff; }
   .favourite-tabs button[aria-pressed='true'] span { background: rgba(255, 255, 255, .2); color: #fff; }
-  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { justify-content: flex-start; gap: 8px !important; }
+  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { justify-content: flex-end; gap: 8px !important; }
 }
