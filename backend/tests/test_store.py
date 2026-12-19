@@ -26,7 +26,7 @@ class AccessTests(unittest.TestCase):
         image_id = uuid4()
         cursor.fetchall.side_effect = [
             [(image_id, 'receipt')], [], [], [], [], [], [],
-            [(uuid4(), 'Dinner', 5, 'A', None, None, '', image_id, {})],
+            [(uuid4(), 'Dinner', 5, 'A', None, None, '', image_id, {}, None)],
         ]
         with self.assertRaises(UnsupportedTripContent):
             TripStore(lambda: None)._snapshot(cursor, uuid4(), (uuid4(), 'Trip', 'parts', 1), 'viewer')
@@ -99,6 +99,26 @@ class PostgresRoundTripTests(unittest.TestCase):
         saved['expenses'][0]['time'] = '25:00'
         with self.assertRaises(ValueError):
             self.store.save_trip(self.trip_id, self.owner, 4, saved)
+
+    def test_expense_activity_link_roundtrip_and_clear(self):
+        trip = deepcopy(self.created['trip'])
+        activity_id, expense_id = str(uuid4()), str(uuid4())
+        trip['days'][0]['activities'] = [{
+            'id': activity_id, 'part': 'Morning', 'name': 'Walk', 'detail': '',
+            'location': 'Park', 'map': '', 'time': '10:30', 'note': '', 'values': {},
+        }]
+        trip['expenses'] = [{
+            'id': expense_id, 'name': 'Walk', 'amount': 150000, 'payer': 'An',
+            'date': '2026-12-30', 'time': '', 'notes': '', 'values': {}, 'activityId': activity_id,
+        }]
+        saved = self.store.save_trip(self.trip_id, self.owner, 1, trip)['trip']
+        self.assertEqual(saved['expenses'][0]['activityId'], activity_id)
+        saved['expenses'][0].pop('activityId')
+        saved = self.store.save_trip(self.trip_id, self.owner, 2, saved)['trip']
+        self.assertNotIn('activityId', saved['expenses'][0])
+        saved['expenses'][0]['activityId'] = str(uuid4())
+        with self.assertRaises(ValueError):
+            self.store.save_trip(self.trip_id, self.owner, 3, saved)
 
     def test_settlement_roundtrip_preserves_history_and_rejects_legacy_write(self):
         trip = deepcopy(self.created['trip'])

@@ -8,6 +8,7 @@ import { Fragment, useId, useState } from 'react'
 import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, FieldGroup, FilePicker, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues, flashNewRow } from './ui.jsx'
 import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId } from './model.js'
+import { activityOptions } from './activityExpense.js'
 import { expenseSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 
 const contactField = { name: 'phone', label: 'Số điện thoại', type: 'tel', maxLength: 40, optional: true }
@@ -124,6 +125,17 @@ function ParticipantPicker({ people, choice, currentIds }) {
   const [mode, setMode] = useState(choice?.mode || 'all')
   return <><Field label="Người tham gia"><select name="participantMode" value={mode} onChange={event => setMode(event.target.value)}><option value="all">Tất cả thành viên</option><option value="selected">Chọn thành viên</option></select></Field>
     {mode === 'selected' && <fieldset className="participant-choices"><legend>Chọn ít nhất một người</legend>{people.map(person => <label key={person.id}><input type="checkbox" name="participantIds" value={person.id} defaultChecked={choice?.participantIds?.includes(person.id) || false} /> {person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</label>)}</fieldset>}</>
+}
+
+function ActivityPicker({ days, activityId }) {
+  const options = activityOptions(days)
+  if (!options.length) return null
+  return <Field label="Hoạt động" optional>
+    <select name="activityId" defaultValue={activityId || ''}>
+      <option value=""></option>
+      {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+    </select>
+  </Field>
 }
 
 function readFields(data, fields) {
@@ -319,6 +331,14 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
         if (!['all', 'selected'].includes(mode) || participantIds.some(id => !selectablePeople.some(person => person.id === id))) throw new Error('Người tham gia không hợp lệ.')
         settlement = prepareSettlement(trip)
         settlement.expenses = { ...settlement.expenses, [candidate.id]: { mode, participantIds, payerId } }
+        const activityId = String(data.get('activityId') || '').trim()
+        if (activityId) {
+          const known = new Set((trip.days || []).flatMap(day => (day.activities || []).map(item => item.id)))
+          if (!known.has(activityId)) throw new Error('Chọn hoạt động trong lịch trình.')
+          candidate.activityId = activityId
+        } else {
+          delete candidate.activityId
+        }
       }
       const [bill] = selectedFiles(data, 'bill')
       if (expenses && bill) candidate.bill = await modal.upload(bill)
@@ -344,6 +364,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
         return group.title ? <FieldGroup title={group.title} key={group.title}>{items}</FieldGroup> : items
       })}
       <CustomFields columns={columns} values={row?.values ?? {}} />
+      {expenses && <ActivityPicker days={trip.days} activityId={row?.activityId} />}
     </EditorForm>)
   }
 

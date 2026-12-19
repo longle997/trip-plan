@@ -31,6 +31,7 @@ export function sampleTrip() {
       { id: 'e1', name: 'Đặt cọc khách sạn', amount: 4500000, payer: 'Lena', date: '2026-07-18', notes: 'Đêm đầu tiên', values: {} },
       { id: 'e2', name: 'Ăn sáng ở chợ', amount: 750000, payer: 'Mina', date: '2026-07-19', notes: 'Một vài quầy ăn', values: {} },
       { id: 'e3', name: 'Vé tàu', amount: 1050000, payer: 'Jules', date: '2026-07-20', notes: 'Đặt chung', values: {} },
+      { id: 'e4', name: 'Đến nơi và nhận phòng', amount: 150000, payer: 'Lena', date: '2026-07-18', notes: '', values: {}, activityId: 'a1' },
     ],
     hotels: [
       { id: 'h1', name: 'Riverside Stay', location: 'Asakusa, Tokyo', phone: '+1 202-555-0111', photos: [] },
