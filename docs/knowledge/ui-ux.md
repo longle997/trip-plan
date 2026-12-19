@@ -1,0 +1,7 @@
+# UI and UX
+
+The source presents a landing/home experience, trip workspace and navigation for itinerary, people, expenses, accommodation, transportation, favourites and polls. Dialogs support trip and sharing actions; `SectionNav`, reusable `ui.jsx` controls, `NumberInput`, `SecureImage` and table/card styles are starting points. See [Home](../../frontend/src/Home.jsx), [navigation](../../frontend/src/SectionNav.jsx), [dialogs](../../frontend/src/TripDialogs.jsx), [shared UI](../../frontend/src/ui.jsx), [styles](../../frontend/src/styles.css).
+
+The stylesheet defines ink `#182C24`, paper `#F8F7F2`, panel `#FFFFFF`, green `#194D3A`, red delete `#B42318`, and a 13px base radius. Inter/system fonts are used, with Be Vietnam Pro in some styles. Responsive rules include 1024px and 450px breakpoints, with other component-specific thresholds; reduced-motion rules exist. These are source observations, not a complete design-token specification or a visual review. Inspect relevant component states, forms, tables and neighboring layouts before changes; confirm loading, empty and error states per screen.
+
+Project reference links supplied by the owner: [desktop](https://www.figma.com/design/tuoI2lJLWpT4p3o6GWWhmM?node-id=3-2) and [mobile](https://www.figma.com/design/tuoI2lJLWpT4p3o6GWWhmM?node-id=3-5857). Access, approval status and fidelity to the current source are **UNKNOWN**. No screenshots or rendered design comparisons were observed during this documentation task.

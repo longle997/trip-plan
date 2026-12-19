@@ -1,0 +1,7 @@
+# Testing
+
+Frontend `npm test` uses Node's test runner; `npm run build` checks the Vite production build. Existing tests cover model, auth return, import, settlement, navigation, photos, search, sharing, polls and many UI interactions in `frontend/src/*.test.js`. Backend `python -m unittest discover -s backend/tests` covers service logic and API behavior. Inspect individual test names and fixtures before assuming coverage.
+
+Postgres integration tests require `TRIPPLAN_TEST_DATABASE_URL` pointing at an explicitly prepared **disposable** database with migrations and test fixtures; SQL integrity tests in `supabase/tests/` likewise must run only on disposable data. See [backend README](../../backend/README.md) and [Supabase README](../../supabase/README.md). Existing mocks do not prove real Supabase Auth/Storage or production behavior.
+
+For changes affecting UI, separately exercise relevant desktop/mobile states, empty/error/loading conditions, visual consistency and approved design comparisons. Browser screenshots, actual Figma fidelity and end-to-end authenticated flows were not verified in this documentation pass. Important regressions include stale writes, share rotation, revocation, unauthorized image access, import preservation and settlement history. These are suggested scenarios, not a claim that each has an automated test. No tests were run in this static documentation task.
