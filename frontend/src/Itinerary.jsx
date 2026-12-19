@@ -131,18 +131,24 @@ function NoteDisclosure({ note, className }) {
 }
 
 function MoreDisclosure({ note, spend }) {
+  const [open, setOpen] = useState(false)
   if (!note && spend <= 0) return null
   return (
-    <details className="itinerary-more-disclosure">
-      <summary>
+    <>
+      <button
+        type="button"
+        className={['itinerary-more-disclosure', open ? 'is-open' : ''].filter(Boolean).join(' ')}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+      >
         <span>Xem thêm</span>
         <span className="note-toggle"><Icon name="caretSquare" /></span>
-      </summary>
-      <div className="itinerary-more-body">
+      </button>
+      <div className="itinerary-more-body" hidden={!open}>
         {note ? <div>Ghi chú · {note}</div> : null}
         {spend > 0 ? <div>Chi phí · {formatMoney(spend)}</div> : null}
       </div>
-    </details>
+    </>
   )
 }
 
@@ -404,8 +410,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                   </div>
                 </div>
                 {(locationUrl || activity.note || spend > 0) && <div className="itinerary-mobile-actions">
-                  {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Xem bản đồ</a>}
-                  {showMore && <MoreDisclosure note={activity.note} spend={spend} />}
+                  <div className="itinerary-mobile-chips">
+                    {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Xem bản đồ</a>}
+                    {showMore && <MoreDisclosure note={activity.note} spend={spend} />}
+                  </div>
                 </div>}
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>

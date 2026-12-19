@@ -156,7 +156,7 @@ test('activity cards show linked money, outline chips, combined Xem thêm, and a
     assert.match(html, /Xem bản đồ/)
     assert.match(html, /<td class="notes-value">[\s\S]*itinerary-note-disclosure[\s\S]*Ghi chú/)
     assert.match(html, />Xem thêm</)
-    const more = html.match(/<details class="[^"]*itinerary-more-disclosure[\s\S]*?<\/details>/)?.[0] || ''
+    const more = html.match(/class="itinerary-more-body"[\s\S]*?<\/div><\/div>/)?.[0] || ''
     assert.match(more, /Ghi chú · Nhận phòng/)
     assert.match(more, new RegExp(`Chi phí · ${money.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
     const actions = html.match(/class="itinerary-mobile-actions">[\s\S]*?<\/div>/)?.[0] || ''
