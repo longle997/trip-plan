@@ -51,11 +51,31 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     assert.equal(await strip.locator('.mobile-day-button').first().evaluate(e => getComputedStyle(e).opacity), '1')
     await mobileDays.getByRole('button', { name: /Ngày 1/ }).click()
     const actions = page.locator('.itinerary-mobile-actions:visible').first()
-    const map = await actions.locator('.map-link').boundingBox()
-    const more = await actions.locator('.itinerary-more-disclosure > summary').boundingBox()
+    const card = page.locator('.itinerary-table .mobile-card-row:visible').first()
+    const mapChip = actions.locator('.map-link')
+    const moreChip = actions.locator('.itinerary-more-disclosure > summary')
+    const map = await mapChip.boundingBox()
+    const more = await moreChip.boundingBox()
     assert.equal(await actions.locator('.itinerary-mobile-note').count(), 0)
     assert.ok(map && more)
     assert.ok(more.x >= map.x + map.width || more.y >= map.y)
+    const offset = async (chip, root) => {
+      const [chipBox, rootBox] = await Promise.all([chip.boundingBox(), root.boundingBox()])
+      return chipBox && rootBox ? { x: chipBox.x - rootBox.x, y: chipBox.y - rootBox.y } : null
+    }
+    const stay = (before, after, label) => {
+      assert.ok(before && after, `${label} missing`)
+      assert.ok(Math.abs(after.x - before.x) < 1, `${label} x jumped ${before.x} -> ${after.x}`)
+      assert.ok(Math.abs(after.y - before.y) < 1, `${label} y jumped ${before.y} -> ${after.y}`)
+    }
+    const moreBefore = await offset(moreChip, card)
+    const mapBefore = await offset(mapChip, card)
+    await moreChip.click()
+    stay(mapBefore, await offset(mapChip, card), 'Xem bản đồ')
+    stay(moreBefore, await offset(moreChip, card), 'Xem thêm')
+    assert.equal(await actions.locator('.itinerary-more-body').isVisible(), true)
+    assert.match(await moreChip.evaluate(e => getComputedStyle(e).transform), /none/)
+    await moreChip.click()
     const green = 'rgb(25, 77, 58)'
     const assertGreen = async locator => {
       await locator.evaluate(async element => {
@@ -73,6 +93,15 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     for (const [section, selected, alternate] of [['expenses', 'Khoản chi', 'Đóng góp & quyết toán'], ['transit', 'Phương tiện', 'Xe thuê'], ['favourite', 'Check-in', 'Ăn uống']]) {
       await page.locator(`.section-nav[data-section=${section}]:visible`).first().click()
       await assertGreen(page.getByRole('button', { name: selected, exact: section !== 'favourite' }).first())
+      if (section === 'expenses') {
+        const expenseCard = page.locator('.expense-table .mobile-card-row:visible').first()
+        const detail = expenseCard.locator('.mobile-card-details > summary')
+        await detail.scrollIntoViewIfNeeded()
+        const beforeDetail = await offset(detail, expenseCard)
+        await detail.click()
+        stay(beforeDetail, await offset(detail, expenseCard), 'Xem chi tiết')
+        await detail.click()
+      }
       const option = page.getByRole('button', { name: alternate, exact: section !== 'favourite' }).first()
       await option.click()
       await assertGreen(option)

@@ -5003,15 +5003,14 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .transit-subtabs .button { flex: 1 1 0; min-width: 0; }
   .work-area .map-link { position: relative; min-height: 36px; padding: 6px 10px; }
   .work-area .map-link::after { content: ''; position: absolute; inset: -4px 0; }
-  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; }
+  .itinerary-table .mobile-card-main > .itinerary-mobile-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; container-type: inline-size; }
   .itinerary-table .mobile-card-row:has(> .row-action-cell) .itinerary-mobile-actions { width: calc(100% + 48px); }
   .itinerary-mobile-actions .map-link { margin: 0; }
-  .itinerary-mobile-actions .itinerary-more-disclosure { display: flex; flex-direction: column; align-items: flex-start; flex: 0 1 auto; width: auto; min-width: 0; margin: 0; }
-  .itinerary-mobile-actions .itinerary-more-disclosure[open] { flex: 1 1 100%; }
-  .itinerary-mobile-actions .itinerary-more-disclosure > summary { align-self: flex-start; position: relative; flex-wrap: nowrap; width: auto; max-width: 100%; min-height: 36px; padding: 6px 10px; white-space: nowrap; }
+  .itinerary-mobile-actions .itinerary-more-disclosure { display: contents; }
+  .itinerary-mobile-actions .itinerary-more-disclosure > summary { position: relative; flex: 0 0 auto; flex-wrap: nowrap; width: auto; max-width: 100%; min-height: 36px; padding: 6px 10px; white-space: nowrap; }
   .itinerary-mobile-actions .itinerary-more-disclosure > summary::after,
   .expense-table .mobile-card-details > summary::after { content: ''; position: absolute; inset: -4px 0; }
-  .itinerary-mobile-actions .itinerary-more-body { width: 100%; margin: 8px 0 0; overflow-wrap: anywhere; }
+  .itinerary-mobile-actions .itinerary-more-body { flex: 1 0 auto; box-sizing: border-box; width: 100cqi; max-width: 100cqi; margin: 0; overflow-wrap: anywhere; }
   .itinerary-mobile-amount { color: var(--green-deep); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mobile-card-table .hotel-table .mobile-card-row > .hotel-photo-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 6px; }
   .hotel-table .mobile-photo-label { margin-right: 0; }
