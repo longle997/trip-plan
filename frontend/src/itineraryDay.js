@@ -19,6 +19,19 @@ export function resetSelectedDays() {
   selectionByTrip.clear()
 }
 
+export function localClock(now = new Date()) {
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+export function isPastActivity(dayDate, time, now = new Date()) {
+  if (!dayDate) return false
+  const today = localIsoDate(now)
+  if (dayDate > today) return false
+  if (dayDate < today) return true
+  if (!time) return false
+  return time < localClock(now)
+}
+
 export function initialSelectedDayId(days, { today = localIsoDate(), tripId } = {}) {
   if (!days?.length) return 'all'
   const remembered = tripId ? selectionByTrip.get(tripId) : undefined

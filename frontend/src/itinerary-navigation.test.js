@@ -173,3 +173,40 @@ test('activity list hides detail, derives map from location, and hides empty mob
     assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)
   } finally { await server.close() }
 })
+
+test('past activity rows are marked so they can be greyed without changing chips', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { rememberSelectedDay, resetSelectedDays } = await server.ssrLoadModule('/src/itineraryDay.js')
+    resetSelectedDays()
+    rememberSelectedDay('grey-trip', 'all')
+    const today = localToday()
+    const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+    const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+    const trip = {
+      id: 'grey-trip',
+      mode: 'parts',
+      columns: {},
+      days: [
+        { id: 'd1', date: yesterday, activities: [{ id: 'a1', name: 'YesterdayAct', time: '10:30', location: 'Shibuya', note: 'x' }] },
+        { id: 'd2', date: today, activities: [{ id: 'a2', name: 'UntimedToday', location: '' }, { id: 'a3', name: 'MorningToday', time: '00:00', location: '' }] },
+        { id: 'd3', date: tomorrow, activities: [{ id: 'a4', name: 'TomorrowAct', time: '08:00', location: '' }] },
+      ],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: true, busy: false, save() {}, modal: {} }))
+    const rowFor = name => html.split(/<tr class="mobile-card-row/).slice(1)
+      .map(chunk => `<tr class="mobile-card-row${chunk.split('</tr>')[0]}</tr>`)
+      .find(row => row.includes(name)) || ''
+    const yesterdayRow = rowFor('YesterdayAct')
+    const untimedRow = rowFor('UntimedToday')
+    const tomorrowRow = rowFor('TomorrowAct')
+    assert.match(yesterdayRow, /class="mobile-card-row activity-past/)
+    assert.match(yesterdayRow, /Xem bản đồ/)
+    assert.match(yesterdayRow, /Ghi chú/)
+    assert.match(yesterdayRow, /Sửa hoạt động/)
+    assert.doesNotMatch(untimedRow, /activity-past/)
+    assert.doesNotMatch(tomorrowRow, /activity-past/)
+    assert.doesNotMatch(html, /<tr class="period-heading activity-past/)
+  } finally { await server.close() }
+})

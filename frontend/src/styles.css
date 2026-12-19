@@ -4983,6 +4983,17 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .itinerary-more-disclosure .note-toggle { width: auto; height: auto; border: 0; background: transparent; }
 .itinerary-note-disclosure[open] > summary,
 .itinerary-more-disclosure[open] > summary { background: var(--green-soft); }
+.work-area .itinerary-table .mobile-card-row.activity-past {
+  opacity: 0.6;
+  color: var(--muted);
+}
+.work-area .itinerary-table .mobile-card-row.activity-past .activity-name,
+.work-area .itinerary-table .mobile-card-row.activity-past .itinerary-mobile-time,
+.work-area .itinerary-table .mobile-card-row.activity-past .time-value,
+.work-area .itinerary-table .mobile-card-row.activity-past .location-value,
+.work-area .itinerary-table .mobile-card-row.activity-past .itinerary-location-content {
+  color: var(--muted);
+}
 .itinerary-mobile-actions { display: none; }
 @media (min-width: 1025px) {
   .work-area .map-link { min-height: 28px; padding: 3px 7px; font-size: 12px; }

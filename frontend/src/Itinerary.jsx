@@ -3,7 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
-import { initialSelectedDayId, rememberSelectedDay } from './itineraryDay.js';
+import { initialSelectedDayId, isPastActivity, rememberSelectedDay } from './itineraryDay.js';
 import {
   ColumnControls,
   CustomCells,
@@ -379,7 +379,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           return (
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
-            <tr className={`mobile-card-row${newActivityId === activity.id ? ' motion-new-row' : ''}`}>
+            <tr className={`mobile-card-row${isPastActivity(day.date, activity.time) ? ' activity-past' : ''}${newActivityId === activity.id ? ' motion-new-row' : ''}`}>
               <td className="itinerary-desktop-time"><span className="time-value">{activity.time || '—'}</span></td>
               <td className="mobile-card-main">
                 <span className="itinerary-mobile-time">{activity.time || 'Chưa đặt giờ'}</span>
