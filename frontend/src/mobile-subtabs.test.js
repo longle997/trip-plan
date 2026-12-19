@@ -59,11 +59,6 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     assert.equal(await actions.locator('.itinerary-mobile-note').count(), 0)
     assert.ok(map && more)
     assert.ok(more.x >= map.x + map.width || more.y >= map.y)
-    const cardBox = await card.boundingBox()
-    const rightGap = cardBox.x + cardBox.width - (more.x + more.width)
-    const leftGap = map.x - cardBox.x
-    assert.ok(rightGap < 16, `Xem thêm is ${rightGap}px from the card’s right edge`)
-    assert.ok(leftGap > rightGap + 16, 'chip pair should sit on the right, not the left')
     const offset = async (chip, root) => {
       const [chipBox, rootBox] = await Promise.all([chip.boundingBox(), root.boundingBox()])
       return chipBox && rootBox ? { x: chipBox.x - rootBox.x, y: chipBox.y - rootBox.y } : null
@@ -73,14 +68,35 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
       assert.ok(Math.abs(after.x - before.x) < 1, `${label} x jumped ${before.x} -> ${after.x}`)
       assert.ok(Math.abs(after.y - before.y) < 1, `${label} y jumped ${before.y} -> ${after.y}`)
     }
-    const moreBefore = await offset(moreChip, card)
-    const mapBefore = await offset(mapChip, card)
-    await moreChip.click()
-    stay(mapBefore, await offset(mapChip, card), 'Xem bản đồ')
-    stay(moreBefore, await offset(moreChip, card), 'Xem thêm')
-    assert.equal(await actions.locator('.itinerary-more-body').isVisible(), true)
-    assert.match(await moreChip.evaluate(e => getComputedStyle(e).transform), /none/)
-    await moreChip.click()
+    const assertChipRow = async (width) => {
+      await page.setViewportSize({ width, height: 896 })
+      const rowActions = page.locator('.itinerary-mobile-actions:visible').first()
+      const rowCard = page.locator('.itinerary-table .mobile-card-row:visible').first()
+      const rowMapChip = rowActions.locator('.map-link')
+      const rowMoreChip = rowActions.locator('.itinerary-more-disclosure > summary')
+      const rowMap = await rowMapChip.boundingBox()
+      const rowMore = await rowMoreChip.boundingBox()
+      const rowMain = page.locator('.itinerary-table .mobile-card-main:visible').first()
+      const rowMainBox = await rowMain.boundingBox()
+      assert.ok(rowMap && rowMore)
+      assert.ok(Math.abs(rowMap.y - rowMore.y) < 2, `chips wrapped at ${width}px (${rowMap.y} vs ${rowMore.y})`)
+      assert.ok(rowMore.x >= rowMap.x + rowMap.width - 1, `Xem thêm is not after Xem bản đồ at ${width}px`)
+      const rowRightGap = rowMainBox.x + rowMainBox.width - (rowMore.x + rowMore.width)
+      const rowLeftGap = rowMap.x - rowMainBox.x
+      assert.ok(rowRightGap < 16, `Xem thêm is ${rowRightGap}px from the card’s right edge at ${width}px`)
+      assert.ok(rowLeftGap > rowRightGap + 16, `chip pair should sit on the right at ${width}px`)
+      const moreBefore = await offset(rowMoreChip, rowCard)
+      const mapBefore = await offset(rowMapChip, rowCard)
+      await rowMoreChip.click()
+      stay(mapBefore, await offset(rowMapChip, rowCard), `Xem bản đồ at ${width}px`)
+      stay(moreBefore, await offset(rowMoreChip, rowCard), `Xem thêm at ${width}px`)
+      assert.equal(await rowActions.locator('.itinerary-more-body').isVisible(), true)
+      assert.match(await rowMoreChip.evaluate(e => getComputedStyle(e).transform), /none/)
+      await rowMoreChip.click()
+    }
+    await assertChipRow(375)
+    await assertChipRow(390)
+    await assertChipRow(414)
     const green = 'rgb(25, 77, 58)'
     const assertGreen = async locator => {
       await locator.evaluate(async element => {
