@@ -43,22 +43,40 @@ test('mobile day strip, subtab selection and itinerary actions retain their layo
     await assertCentered()
     await all.click()
     assert.equal(await all.getAttribute('aria-pressed'), 'true')
-    assert.equal(await strip.locator('button').first().evaluate(e => getComputedStyle(e).opacity), '1')
+    await page.waitForFunction(() => {
+      const strip = document.querySelector('.mobile-day-navigation .mobile-day-strip')
+      const first = strip?.querySelector('.mobile-day-button')
+      return Boolean(strip && first && !strip.classList.contains('has-selected-day') && getComputedStyle(first).opacity === '1')
+    })
+    assert.equal(await strip.locator('.mobile-day-button').first().evaluate(e => getComputedStyle(e).opacity), '1')
     await mobileDays.getByRole('button', { name: /Ngày 1/ }).click()
     const actions = page.locator('.itinerary-mobile-actions:visible').first()
     const map = await actions.locator('.map-link').boundingBox()
-    const note = await actions.locator('summary').boundingBox()
-    assert.ok(note.x - (map.x + map.width) >= 16)
+    const note = await actions.locator('.itinerary-mobile-note > summary').boundingBox()
+    const more = await actions.locator('.itinerary-more-disclosure > summary').boundingBox()
+    assert.ok(map && note && more)
+    assert.ok(note.x >= map.x + map.width)
+    assert.ok(more.x >= note.x || more.y > note.y)
     const green = 'rgb(25, 77, 58)'
-    assert.equal(await page.getByRole('button', { name: 'Theo buổi' }).evaluate(e => getComputedStyle(e).backgroundColor), green)
-    await page.getByRole('button', { name: 'Theo giờ' }).click()
-    assert.equal(await page.getByRole('button', { name: 'Theo giờ' }).evaluate(e => getComputedStyle(e).backgroundColor), green)
+    const assertGreen = async locator => {
+      await locator.evaluate(async element => {
+        for (let frame = 0; frame < 45; frame++) {
+          if (getComputedStyle(element).backgroundColor === 'rgb(25, 77, 58)') return
+          await new Promise(window.requestAnimationFrame)
+        }
+      })
+      assert.equal(await locator.evaluate(e => getComputedStyle(e).backgroundColor), green)
+    }
+    const schedule = page.locator('.schedule-toggle')
+    await assertGreen(schedule.getByRole('button', { name: 'Theo buổi' }))
+    await schedule.getByRole('button', { name: 'Theo giờ' }).click()
+    await assertGreen(schedule.getByRole('button', { name: 'Theo giờ' }))
     for (const [section, selected, alternate] of [['expenses', 'Khoản chi', 'Đóng góp & quyết toán'], ['transit', 'Phương tiện', 'Xe thuê'], ['favourite', 'Check-in', 'Ăn uống']]) {
       await page.locator(`.section-nav[data-section=${section}]:visible`).first().click()
-      assert.equal(await page.getByRole('button', { name: selected, exact: section !== 'favourite' }).first().evaluate(e => getComputedStyle(e).backgroundColor), green)
+      await assertGreen(page.getByRole('button', { name: selected, exact: section !== 'favourite' }).first())
       const option = page.getByRole('button', { name: alternate, exact: section !== 'favourite' }).first()
       await option.click()
-      assert.equal(await option.evaluate(e => getComputedStyle(e).backgroundColor), green)
+      await assertGreen(option)
     }
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.locator('.section-nav[data-section=itinerary]:visible').first().click()

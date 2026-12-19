@@ -156,10 +156,12 @@ class TripStore:
         custom_sections = [{'id': key, 'name': name, 'rows': custom_rows.get(str(sid), [])} for sid, key, name, custom in sections if custom]
         people = [{'id': str(pid), 'name': name, 'phone': phone, 'values': values} for pid, name, phone, values in query('SELECT id,name,phone,custom_values FROM trip_plan.people WHERE trip_id=%s ORDER BY position')]
         expenses = []
-        for eid, name, amount, payer, expense_date, expense_time, notes, receipt, values in query('SELECT id,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values FROM trip_plan.expenses WHERE trip_id=%s ORDER BY position'):
+        for eid, name, amount, payer, expense_date, expense_time, notes, receipt, values, activity_id in query('SELECT id,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values,activity_id FROM trip_plan.expenses WHERE trip_id=%s ORDER BY position'):
             entry = {'id': str(eid), 'name': name, 'amount': amount, 'payer': payer, 'date': text_date(expense_date), 'time': text_time(expense_time), 'notes': notes, 'values': values}
             if receipt:
                 entry['bill'] = asset(receipt)
+            if activity_id:
+                entry['activityId'] = str(activity_id)
             expenses.append(entry)
         photos = {}
         for hotel_id, aid in query('SELECT hotel_id,asset_id FROM trip_plan.hotel_photos WHERE trip_id=%s ORDER BY position'):
@@ -492,18 +494,26 @@ class TripStore:
                     if not isinstance(section.get('rows'), list): raise ValueError('Invalid custom rows')
                     for pos, item in enumerate(section['rows']):
                         cur.execute('INSERT INTO trip_plan.custom_rows(id,trip_id,section_id,position,name,custom_values) VALUES (%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,section_ids[key],pos,string(item.get('name',''),120),values(item,key)))
+                activity_ids = set()
                 for pos, day in enumerate(content['days']):
                     did = record_id(day['id']); cur.execute('INSERT INTO trip_plan.days(id,trip_id,position,day_date) VALUES (%s,%s,%s,%s)', (did,trip_id,pos,optional_date(day.get('date'))))
                     if not isinstance(day.get('activities'),list): raise ValueError('Invalid activities')
                     for a_pos, item in enumerate(day['activities']):
                         part=item.get('part','Morning')
                         if part not in ('Morning','Afternoon','Night'): raise ValueError('Invalid activity part')
-                        cur.execute('INSERT INTO trip_plan.activities(id,trip_id,day_id,position,part,name,detail,location,map_url,start_time,note,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,did,a_pos,part,string(item.get('name'),120,True),string(item.get('detail',''),160),string(item.get('location',''),160),maps_url(item.get('map','')),optional_time(item.get('time')),string(item.get('note','')),values(item,'itinerary')))
+                        aid = record_id(item['id'])
+                        activity_ids.add(aid)
+                        cur.execute('INSERT INTO trip_plan.activities(id,trip_id,day_id,position,part,name,detail,location,map_url,start_time,note,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (aid,trip_id,did,a_pos,part,string(item.get('name'),120,True),string(item.get('detail',''),160),string(item.get('location',''),160),maps_url(item.get('map','')),optional_time(item.get('time')),string(item.get('note','')),values(item,'itinerary')))
                 for pos,item in enumerate(content['people']):
                     cur.execute('INSERT INTO trip_plan.people(id,trip_id,position,name,phone,custom_values) VALUES (%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),string(item.get('phone',''),40),values(item,'people')))
                 for pos,item in enumerate(content['expenses']):
                     expense_time = optional_time(item['time']) if 'time' in item else expense_times.get(record_id(item['id']))
-                    cur.execute('INSERT INTO trip_plan.expenses(id,trip_id,position,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),money(item.get('amount')),string(item.get('payer'),120,True),optional_date(item.get('date')),expense_time,string(item.get('notes',''),500),image(item.get('bill')),values(item,'expenses')))
+                    activity_id = None
+                    if item.get('activityId'):
+                        activity_id = record_id(item.get('activityId'))
+                        if activity_id not in activity_ids:
+                            raise ValueError('Invalid activity')
+                    cur.execute('INSERT INTO trip_plan.expenses(id,trip_id,position,name,amount,payer,expense_date,expense_time,notes,receipt_asset_id,custom_values,activity_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),money(item.get('amount')),string(item.get('payer'),120,True),optional_date(item.get('date')),expense_time,string(item.get('notes',''),500),image(item.get('bill')),values(item,'expenses'),activity_id))
                 hotel_ids = set()
                 for pos,item in enumerate(content['hotels']):
                     hid=record_id(item['id']); hotel_ids.add(hid)

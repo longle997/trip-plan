@@ -1,6 +1,9 @@
 import Icon, { ColumnLabel } from './Icons.jsx'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { addDate, formatDate, mapUrl, newId } from './model.js';
+import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
+import NumberInput from './NumberInput.jsx';
+import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
+import { initialSelectedDayId, rememberSelectedDay } from './itineraryDay.js';
 import {
   ColumnControls,
   CustomCells,
@@ -42,7 +45,29 @@ export function DayGroup({ day, index, allDays, columnCount, children }) {
   </tbody>
 }
 
-export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, onSave, close }) {
+function ParticipantPicker({ people, choice, currentIds }) {
+  const [mode, setMode] = useState(choice?.mode || 'all')
+  return <>
+    <Field label="Người tham gia">
+      <select name="participantMode" value={mode} onChange={event => setMode(event.target.value)}>
+        <option value="all">Tất cả thành viên</option>
+        <option value="selected">Chọn thành viên</option>
+      </select>
+    </Field>
+    {mode === 'selected' && <fieldset className="participant-choices">
+      <legend>Chọn ít nhất một người</legend>
+      {people.map(person => <label key={person.id}>
+        <input type="checkbox" name="participantIds" value={person.id} defaultChecked={choice?.participantIds?.includes(person.id) || false} />
+        {person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}
+      </label>)}
+    </fieldset>}
+  </>
+}
+
+export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, people = [], currentIds, linkedExpense, participantChoice, onSave, close }) {
+  const payerMatches = people.filter(person => person.name === linkedExpense?.payer)
+  const defaultPayer = participantChoice?.payerId || (payerMatches.length === 1 ? payerMatches[0].id : '')
+  const memberIds = currentIds || new Set(people.map(person => person.id))
   return (
     <EditorForm onSave={onSave} close={close} submitLabel={activity ? 'Lưu hoạt động' : 'Thêm hoạt động'}>
       <FieldGroup title="KHI NÀO">
@@ -75,6 +100,18 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
           <textarea name="note" defaultValue={activity?.note} rows={3} />
         </Field>
       </FieldGroup>
+      <FieldGroup>
+        <Field label="Số tiền (VND)" optional>
+          <NumberInput name="amount" defaultValue={linkedExpense?.amount ?? ''} />
+        </Field>
+        <Field label="Người thanh toán" optional>
+          <select name="payerId" defaultValue={defaultPayer}>
+            <option value="">Chọn thành viên</option>
+            {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+        </Field>
+        <ParticipantPicker people={people} choice={participantChoice} currentIds={memberIds} />
+      </FieldGroup>
       <CustomFields columns={columns} values={activity?.values || {}} />
     </EditorForm>
   );
@@ -93,6 +130,22 @@ function NoteDisclosure({ note, className }) {
   )
 }
 
+function MoreDisclosure({ note, spend }) {
+  if (!note && spend <= 0) return null
+  return (
+    <details className="itinerary-more-disclosure">
+      <summary>
+        <span>Xem thêm</span>
+        <span className="note-toggle"><Icon name="caretSquare" /></span>
+      </summary>
+      <div className="itinerary-more-body">
+        {note ? <div>Ghi chú · {note}</div> : null}
+        {spend > 0 ? <div>Chi phí · {formatMoney(spend)}</div> : null}
+      </div>
+    </details>
+  )
+}
+
 export default function Itinerary({ trip, editable, busy, save, modal, importDraft, sectionId = 'itinerary' }) {
   const days = trip.days;
   const columns = trip.columns[sectionId] || [];
@@ -100,11 +153,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [layout, setLayout] = useState(() => ({ tripId: trip.id, mode: trip.mode }));
   const displayMode = layout.tripId === trip.id ? layout.mode : trip.mode;
   const hourly = displayMode === 'hourly';
-  const [selectedDay, setSelectedDay] = useState(() => days[0]?.id || 'all');
+  const [selectedDay, setSelectedDay] = useState(() => initialSelectedDayId(days, { tripId: trip.id }));
+  const [dayTripId, setDayTripId] = useState(trip.id);
+  if (dayTripId !== trip.id) {
+    setDayTripId(trip.id);
+    setSelectedDay(initialSelectedDayId(days, { tripId: trip.id }));
+  }
   const [newActivityId, setNewActivityId] = useState(null);
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
+  useEffect(() => {
+    rememberSelectedDay(trip.id, selectedDay);
+  }, [trip.id, selectedDay]);
   useLayoutEffect(() => {
     const previous = previousView.current;
     previousView.current = { selectedDay, displayMode };
@@ -156,6 +217,11 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
 
   function editActivity(day, activity, draftName) {
     const availableDays = days.length ? days : [{ id: newId(), date: '', activities: [] }];
+    const linkedExpense = expensesForActivity(trip.expenses, activity?.id)[0];
+    const oldChoice = trip.settlement?.expenses?.[linkedExpense?.id]
+    const currentIds = new Set((trip.people || []).map(person => person.id))
+    const historical = (trip.settlement?.people || []).filter(person => !currentIds.has(person.id) && (oldChoice?.participantIds?.includes(person.id) || oldChoice?.payerId === person.id))
+    const selectablePeople = [...(trip.people || []), ...historical]
 
     async function submit(data) {
       const name = data.get('name').trim();
@@ -186,7 +252,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         }
         return item;
       });
-      await saveDays(nextDays, activity ? 'Đã lưu hoạt động.' : 'Đã thêm hoạt động.');
+      const targetDay = nextDays.find(item => item.id === dayId);
+      const nextTrip = syncActivityExpense({ ...trip, days: nextDays }, {
+        activityId: updated.id,
+        name,
+        date: targetDay?.date || '',
+        time,
+        amountText: data.get('amount'),
+        payerId: data.get('payerId'),
+        participantMode: data.get('participantMode'),
+        participantIds: data.getAll('participantIds'),
+        members: selectablePeople,
+      });
+      await save(nextTrip, activity ? 'Đã lưu hoạt động.' : 'Đã thêm hoạt động.', nextTrip.settlement ? { strictRevision: true } : undefined);
       if (!activity) {
         setNewActivityId(updated.id);
       }
@@ -201,6 +279,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         draftName={draftName}
         columns={columns}
         hourly={trip.mode === 'hourly'}
+        people={selectablePeople}
+        currentIds={currentIds}
+        linkedExpense={linkedExpense}
+        participantChoice={oldChoice}
         onSave={submit}
         close={modal.close}
       />,
@@ -209,11 +291,14 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
 
   function deleteActivity(day, activity) {
     modal.open('Xóa hoạt động?', <EditorForm close={modal.close} submitLabel="Xóa hoạt động" onSave={() =>
-      saveDays(days.map(item => (
-        item.id === day.id
-          ? { ...item, activities: item.activities.filter(row => row.id !== activity.id) }
-          : item
-      )), 'Đã xóa hoạt động.')
+      save(unlinkActivityExpenses({
+        ...trip,
+        days: days.map(item => (
+          item.id === day.id
+            ? { ...item, activities: item.activities.filter(row => row.id !== activity.id) }
+            : item
+        )),
+      }, activity.id), 'Đã xóa hoạt động.')
     } />, `Bạn có muốn xóa “${activity.name}” khỏi lịch trình?`);
   }
 
@@ -261,7 +346,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
 
   const columnProps = { columns, editable, busy, modal, onChange: changeColumns };
   const allDays = effectiveIndex < 0;
-  const visibleColumnCount = 4 + columns.length + Number(editable);
+  const visibleColumnCount = 5 + columns.length + Number(editable);
 
   function renderDay(day, dayIndex) {
     const displayedActivities = hourly ? day.activities : [...day.activities].sort((a, b) => {
@@ -289,6 +374,8 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           const previous = displayedActivities[index - 1];
           const previousPart = previous && (previous.part || periodForTime(previous.time));
           const locationUrl = mapUrl(activity.location);
+          const spend = activitySpendTotal(trip.expenses, activity.id);
+          const showMore = Boolean(activity.note) || spend > 0;
           return (
             <Fragment key={activity.id}>
             {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
@@ -312,12 +399,14 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                     <Icon name="pin" />
                     <span className="itinerary-location-content">
                       <span>{activity.location || 'Chưa có địa điểm'}</span>
+                      {spend > 0 && <span className="itinerary-mobile-amount">{formatMoney(spend)}</span>}
                     </span>
                   </div>
                 </div>
-                {(locationUrl || activity.note) && <div className="itinerary-mobile-actions">
+                {(locationUrl || activity.note || spend > 0) && <div className="itinerary-mobile-actions">
                   {locationUrl && <a className="map-link" href={locationUrl} target="_blank" rel="noreferrer" aria-label={`Bản đồ: ${activity.location || activity.name}`}><Icon name="pin" /> Xem bản đồ</a>}
                   {activity.note && <NoteDisclosure note={activity.note} className="itinerary-mobile-note" />}
+                  {showMore && <MoreDisclosure note={activity.note} spend={spend} />}
                 </div>}
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
@@ -335,6 +424,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                   </a>
                 )}
               </td>
+              <td className="itinerary-desktop-amount">{spend > 0 ? formatMoney(spend) : '—'}</td>
               <td className="notes-value">{activity.note ? <NoteDisclosure note={activity.note} /> : '—'}</td>
               <CustomCells columns={columns} row={activity} editable={editable && !busy} onEdit={() => editActivity(day, activity)} />
               {editable && (
@@ -419,6 +509,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
             <col className="time-col" />
             <col className="activity-col" />
             <col className="location-col" />
+            <col className="amount-col" />
             <col className="notes-col" />
             {columns.map(column => <col key={column.id} style={{ width: 190 }} />)}
             {editable && <col style={{ width: 120 }} />}
@@ -428,6 +519,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
               <th scope="col"><ColumnLabel icon="clock">Giờ bắt đầu</ColumnLabel></th>
               <th scope="col"><ColumnLabel icon="itinerary">Hoạt động</ColumnLabel></th>
               <th scope="col"><ColumnLabel icon="pin">Địa điểm</ColumnLabel></th>
+              <th scope="col"><ColumnLabel icon="expenses">Số tiền</ColumnLabel></th>
               <th scope="col"><ColumnLabel icon="custom">Ghi chú</ColumnLabel></th>
               <CustomHeaders {...columnProps} />
               {editable && <th scope="col" className="row-actions-heading"><ColumnLabel icon="edit">Thao tác</ColumnLabel></th>}
