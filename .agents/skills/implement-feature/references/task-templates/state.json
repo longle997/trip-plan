@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "record_revision": 0,
+  "task_id": null,
+  "task_name": null,
+  "task_type": "feature",
+  "task_home": null,
+  "task_folder": null,
+  "request_ref": null,
+  "requested_mode": null,
+  "effective_mode": null,
+  "mode_reason": null,
+  "created_at": null,
+  "updated_at": null,
+  "current_stage": "intent",
+  "status": "in_progress",
+  "stages": {
+    "intent": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "intent.md",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "spec": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "spec.md",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "plan": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "plan.md",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "implementation": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "plan.md#slice-checkpoints",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "review": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "plan.md#independent-review-and-disposition",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "delivery": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "plan.md#delivery-and-issue-updates",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    },
+    "issue_update": {
+      "status": "pending",
+      "revision": 0,
+      "artifact": "plan.md#delivery-and-issue-updates",
+      "identity": null,
+      "evidence_ids": [],
+      "reason": null
+    }
+  },
+  "roots": [],
+  "approvals": [],
+  "slices": {},
+  "checks": [],
+  "review": {
+    "status": "pending",
+    "snapshot": null,
+    "independence_evidence": null,
+    "evidence_ids": [],
+    "findings": []
+  },
+  "delivery": [],
+  "history": [],
+  "blockers": [],
+  "next_action": "Confirm task identity and establish intent.",
+  "monitoring": {
+    "step_id": null,
+    "step_label": null,
+    "observed_at": null,
+    "activity": null,
+    "executor": {
+      "kind": "UNKNOWN",
+      "role": null,
+      "model": null,
+      "observation_ref": null
+    },
+    "active_workers": [],
+    "latest_evidence_ids": []
+  },
+  "lifecycle": {
+    "authority_refs": [],
+    "policy_refs": [],
+    "proof_evidence_ids": [],
+    "drift_evidence_ids": [],
+    "control_evidence_ids": [],
+    "remote_review_status": null,
+    "release_status": null
+  }
+}

@@ -1,6 +1,5 @@
-.agents
-.ai-sdlc
-.codex
-.sdlc
+# Incomplete v1.2 kit copy in-tree is not the installed runtime
 .ai-sdlc-workflow-main
 .AGENTS.md
+**/__pycache__/
+*.pyc

@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "purpose": "Candidate catalog and generated per-host provider bindings; declarative, not executable. No candidate is approved or installed by this template. Provider updates are manual only.",
+  "candidate_status": "UNVERIFIED_FOR_RUNTIME",
+  "candidates": {
+    "brainstorm": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "skill_path": "skills/engineering/grill-with-docs/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Requires grilling and domain-modeling plus companion docs; writes glossary/ADRs; use scoped interview adaptation only if authorized. Explicit documentation business mode/approved setup requires reviewed compatible phase/output grant; in-memory findings only, no shared knowledge write by provider."
+      }
+    ],
+    "plan": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/writing-plans/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Default alternate plan path, per-task commits and execution handoff conflict; adapt to canonical plan and Stop 1."
+      }
+    ],
+    "debug": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/systematic-debugging/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Restrict investigation to safe read-only or separately permitted reproduction; fix/TDD handoff only after Stop 1."
+      }
+    ],
+    "execute-inline": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/executing-plans/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Check required TDD, verification, finishing branch and plan ledger dependencies; prevent autonomous delivery."
+      }
+    ],
+    "execute-delegated": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/subagent-driven-development/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Inspect worker prompts, review skills and dependencies; native dispatch only, parent owns scope/state."
+      }
+    ],
+    "test-first": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/test-driven-development/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Use for behavior changes; do not force RED for pure refactors or rewrite frozen proof."
+      }
+    ],
+    "review": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/requesting-code-review/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Inspect reviewer template, enforce independent snapshot-bound review."
+      }
+    ],
+    "review-response": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/receiving-code-review/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Evaluate evidence; no new edits outside approval, no external comments."
+      }
+    ],
+    "verify": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/verification-before-completion/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Actual checks, no false green; independent review still required."
+      }
+    ],
+    "worktree": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/using-git-worktrees/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Creates branch/worktree and may install dependencies; only explicitly approved local operations."
+      }
+    ],
+    "parallel": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/dispatching-parallel-agents/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Independent write scopes, no fabricated native events; avoid overlapping workers."
+      }
+    ],
+    "explain": [
+      {
+        "repository": "https://github.com/microsoft/skills",
+        "skill_path": ".github/plugins/deep-wiki/skills/wiki-qa/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Local static read only; suppress external wiki links/retrieval or file writing unless separately authorized."
+      }
+    ],
+    "refactor": [
+      {
+        "repository": "https://github.com/github/awesome-copilot",
+        "skill_path": "skills/refactor/SKILL.md",
+        "publisher_class": "community-in-vendor-repo",
+        "compatibility_review_hint": "Audit only before approval; avoid arbitrary thresholds, broad rewrites or auto edits."
+      }
+    ],
+    "architecture": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "skill_path": "skills/engineering/improve-codebase-architecture/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Depends on codebase-design and interview skills; may spawn worker, write HTML report/open browser; use audited read-only subset or fallback."
+      }
+    ],
+    "ui-concept": [
+      {
+        "repository": "https://github.com/openai/plugins",
+        "skill_path": "plugins/build-web-apps/skills/frontend-app-builder/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Preferred image-first redesign methodology; review ImageGen skill/reference closure and actual image tool availability separately. Concept-only reviewed integration, no source edits, automatic asset/API setup or spending; approved data/cost/artifact scope."
+      },
+      {
+        "repository": "https://github.com/google-labs-code/stitch-skills",
+        "skill_path": "plugins/stitch-design/skills/generate-design/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Requires approved Stitch MCP and actual supported API version; remote project/screen creation, prompt/image transfer and output download need separate scope. Use reviewed concept-only adaptation; retrieve and view actual screenshot, no HTML execution/import or automatic source writes."
+      },
+      {
+        "repository": "https://github.com/anthropics/skills",
+        "skill_path": "skills/frontend-design/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Visual direction only; does not establish image generation capability. Pair with approved design-image tool; concept-only adapter before Stop 1."
+      }
+    ],
+    "finish": [
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "skill_path": "skills/finishing-a-development-branch/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Optional delivery checklist reference only; no merge, delete worktree, push or commit without exact local gates."
+      }
+    ],
+    "code-research": [
+      {
+        "repository": "https://github.com/microsoft/skills",
+        "skill_path": ".github/plugins/deep-wiki/skills/wiki-researcher/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Local static cross-file research only; adapt repo resolution and research depth to approved roots and scope; no generated reports, external access or worker dispatch. Explicit documentation business mode/approved setup requires reviewed compatible phase/output grant; in-memory findings only, no shared knowledge write by provider."
+      }
+    ],
+    "documentation-onboarding": [
+      {
+        "repository": "https://github.com/microsoft/skills",
+        "skill_path": ".github/plugins/deep-wiki/skills/wiki-onboarding/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Requires multiple audience guides upstream; reviewed adaptation selects newcomer contributor guidance, optionally relevant product journey material, one scoped in-memory draft; no file writes or remote citations to mismatched snapshots. Explicit documentation business mode/approved setup requires reviewed compatible phase/output grant; in-memory findings only, no shared knowledge write by provider."
+      }
+    ],
+    "documentation-page": [
+      {
+        "repository": "https://github.com/microsoft/skills",
+        "skill_path": ".github/plugins/deep-wiki/skills/wiki-page-writer/SKILL.md",
+        "publisher_class": "vendor",
+        "compatibility_review_hint": "Reviewed adaptation for focused beginner module draft; no mandatory VitePress site, frontmatter, fixed diagram/source counts, theme or file writes; no renderer installation or execution. Explicit documentation business mode/approved setup requires reviewed compatible phase/output grant; in-memory findings only, no shared knowledge write by provider."
+      }
+    ],
+    "business-analysis": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "skill_path": "skills/engineering/domain-modeling/SKILL.md",
+        "publisher_class": "third-party",
+        "compatibility_review_hint": "Reviewed adaptation only: learn existing domain, challenge ambiguous terms and validate scenarios against code; resolve companion reference closure; never create/update glossary, glossary map, ADR or domain model in documentation workflow. No feature-design interview or automatic handoff. Explicit documentation business mode/approved setup requires reviewed compatible phase/output grant; in-memory findings only, no shared knowledge write by provider."
+      }
+    ]
+  },
+  "bindings": [],
+  "binding_fields": [
+    "capability",
+    "host",
+    "host_version",
+    "environment",
+    "root_scope",
+    "status",
+    "mode",
+    "source_url",
+    "revision",
+    "license",
+    "approval_ref",
+    "canonical_entry",
+    "content_identity",
+    "dependency_entries",
+    "dependency_identities",
+    "allowed_operations",
+    "denied_operations",
+    "adapter_path",
+    "smoke_evidence",
+    "fallback",
+    "update_source"
+  ],
+  "maintenance": {
+    "trigger": "explicit-user-invocation-only",
+    "skill": "skills/update-skills/SKILL.md",
+    "default_mode": "check",
+    "auto_check": false,
+    "auto_install": false,
+    "auto_activate": false,
+    "check_persists_changes": false
+  },
+  "update_source_fields": {
+    "origin": "approved canonical repository/distribution identity",
+    "tracking_policy": "branch-ref | tag-ref | approved-release-channel | pinned-only",
+    "tracking_target": "exact approved ref/channel or null for pinned-only; never infer latest",
+    "source_entry": "original upstream path or distribution entry",
+    "source_closure": "upstream file/dir mapping and dependency origin/pin/tracking policy for complete closure; preserve local adapter mapping separately",
+    "read_approval_ref": "approved network/read scope or null; request permission when needed"
+  }
+}
