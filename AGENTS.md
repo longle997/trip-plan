@@ -1,7 +1,5 @@
 # TripPlan project instructions
 
-- The application is in `frontend/` and uses React, Vite, JavaScript and Node's test runner. For frontend changes, run the appropriate checks from `frontend/`, typically `npm test` and `npm run build`.
-- Demo trips and uploads use browser IndexedDB. The configured HTTP/Supabase backend is a planned integration; verify its actual contracts before depending on it.
-- Preserve existing uncommitted and untracked work. Treat `.ai-sdlc/context/` as a navigation aid that may be stale; check live source.
-- Keep credentials and privileged keys out of frontend code. Preserve access controls, share-link behavior and trip data when changing the service.
-- Use `$sdlc-work` explicitly when the user requests the SDLC coordinator; do not force the full workflow on ordinary tasks. The project-local workflow and role references live under `.agents/skills/sdlc-work/`.
+Read [the project development reference](docs/dot/README.md) for the pinned independent Agent SDLC kit and the Dot operating framework. Select and read the applicable SDLC workflow before development; follow its approval and evidence requirements. A local Codex installation may provide the same pinned workflows, but its availability in other environments must be verified.
+
+The application uses React, Vite, JavaScript and Node's test runner in `frontend/`, FastAPI in `backend/`, and Supabase migrations in `supabase/`. Run checks appropriate to the changed area. Demo data uses browser IndexedDB; verify configured backend contracts in current source. Preserve uncommitted work, access controls, share-link behavior, revision locks and trip data. Keep credentials and privileged keys out of frontend code. Vietnamese UI copy stays unless the task says otherwise.
