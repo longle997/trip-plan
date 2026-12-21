@@ -10,7 +10,8 @@ flowchart LR
   API --> DB[Postgres]
   API --> Auth[Supabase Auth]
   API --> Storage[Private Storage]
-  API --> Weather[Open-Meteo]
+  API --> Weather[Open-Meteo forecast]
+  API --> Geo[Nominatim geocode]
 ```
 
 ```mermaid

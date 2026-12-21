@@ -4,7 +4,8 @@ import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
 import { initialSelectedDayId, isPastActivity, rememberSelectedDay } from './itineraryDay.js';
-import { getDayWeather } from './service.js';
+import { getDayJourney, getDayWeather } from './service.js';
+import { dayStops, formatKm, loadDayJourney } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
@@ -37,12 +38,33 @@ function dayLabel(day, index) {
   return day.date ? `Ngày ${index + 1} · ${formatDate(day.date)}` : `Ngày ${index + 1}`;
 }
 
-export function DayGroup({ day, index, allDays, columnCount, children }) {
+export function JourneyChip({ dayIndex, km, className }) {
+  const label = formatKm(km)
+  if (!label) return null
+  const dayNumber = dayIndex + 1
+  return (
+    <p
+      className={['journey-chip', className].filter(Boolean).join(' ')}
+      role="status"
+      aria-label={`Tổng quãng đường ngày ${dayNumber}: ${label}`}
+    >
+      <span>Tổng quãng đường · Ngày {dayNumber}</span>
+      <strong>{label}</strong>
+    </p>
+  )
+}
+
+export function DayGroup({ day, index, allDays, columnCount, journeyKm, children }) {
   return <tbody>
     {allDays && <tr className="itinerary-day-heading"><th scope="rowgroup" colSpan={columnCount}>
       <Icon name="itinerary" /> <span>Ngày {index + 1}</span>
       {day.date && <time dateTime={day.date}>{formatDate(day.date)}</time>}
     </th></tr>}
+    {allDays && formatKm(journeyKm) && (
+      <tr className="journey-day-row"><th scope="rowgroup" colSpan={columnCount}>
+        <JourneyChip dayIndex={index} km={journeyKm} />
+      </th></tr>
+    )}
     {children}
   </tbody>
 }
@@ -176,6 +198,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   }
   const [newActivityId, setNewActivityId] = useState(null);
   const [weatherByDay, setWeatherByDay] = useState({});
+  const [journeyByDay, setJourneyByDay] = useState({});
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
@@ -208,7 +231,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const effectiveIndex = selectedDay === 'all' ? -1 : Math.max(0, selectedIndex);
   const visibleDays = effectiveIndex < 0 ? days : days.slice(effectiveIndex, effectiveIndex + 1);
   const city = tripCity(trip);
+  const hotels = trip.hotels;
   const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
+  const journeyKey = visibleDays.map(day => `${day.id}:${dayStops(day, hotels).join('|')}`).join('||');
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
@@ -222,6 +247,17 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
     });
     return () => { cancelled = true; };
   }, [weatherKey]);
+  useEffect(() => {
+    let cancelled = false;
+    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels))]);
+    Promise.all(jobs).then(entries => {
+      if (cancelled) return;
+      setJourneyByDay(Object.fromEntries(entries.filter(([, km]) => km != null)));
+    }).catch(() => {
+      if (!cancelled) setJourneyByDay({});
+    });
+    return () => { cancelled = true; };
+  }, [journeyKey]);
   useLayoutEffect(() => {
     const centerSelected = () => {
       const strip = dayStripRef.current;
@@ -388,7 +424,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
       return rank(a) - rank(b);
     });
     return (
-      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount}>
+      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount} journeyKm={journeyByDay[day.id]}>
         {day.activities.length === 0 && (
           <tr>
             <td className="empty-table-message" colSpan={visibleColumnCount}>
@@ -507,6 +543,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         )}
       </div>
 
+      {!allDays && visibleDays[0] && (
+        <JourneyChip
+          className="journey-chip-selected"
+          dayIndex={days.indexOf(visibleDays[0])}
+          km={journeyByDay[visibleDays[0].id]}
+        />
+      )}
       <div className="table-tools itinerary-tools">
         <div className="table-tools-left">
           {days.length ? <div className="day-navigation" aria-label="Chọn ngày lịch trình">

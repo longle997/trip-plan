@@ -30,6 +30,32 @@ test('weather is requested from the backend weather route, not a third-party key
   }
 })
 
+test('journey is requested from the backend journey route, not a map SDK', async () => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+    define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('/api') },
+  })
+  const originalFetch = globalThis.fetch
+  const calls = []
+  try {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options })
+      return new Response(JSON.stringify({ km: 18.4 }), { status: 200 })
+    }
+    const { getDayJourney } = await server.ssrLoadModule('/src/service.js')
+    const body = await getDayJourney(['Asakusa, Tokyo', 'Shibuya', 'Harajuku', 'Asakusa, Tokyo'])
+    assert.equal(body.km, 18.4)
+    assert.equal(calls[0].url, '/api/journey?stop=Asakusa%2C%20Tokyo&stop=Shibuya&stop=Harajuku&stop=Asakusa%2C%20Tokyo')
+    assert.doesNotMatch(calls[0].url, /google|mapbox|leaflet|openstreetmap/i)
+    assert.equal(await getDayJourney(['Shibuya']), null)
+  } finally {
+    globalThis.fetch = originalFetch
+    await server.close()
+  }
+})
+
 test('integrated upload uses the configured API path for all three requests', async () => {
   const server = await createServer({
     configFile: false,
