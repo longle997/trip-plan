@@ -228,6 +228,23 @@ export async function getDayWeather(date, location, city) {
   }
 }
 
+export async function getDayJourney(stops) {
+  const places = (stops || []).map(stop => String(stop || '').trim()).filter(Boolean)
+  if (places.length < 2) return null
+  try {
+    const base = (apiBase || '/api').replace(/\/$/, '')
+    const query = places.map(place => `stop=${encodeURIComponent(place)}`).join('&')
+    const result = await fetch(`${base}/journey?${query}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!result.ok) return null
+    return await result.json()
+  } catch {
+    return null
+  }
+}
+
 export async function listTrips(user) {
   if (!user) throw new Error('Vui lòng đăng nhập để xem chuyến đi.')
   if (!demo) return request('/trips')
