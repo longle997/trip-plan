@@ -29,6 +29,7 @@ const paths = {
   morning: <><path d="M3 19h18M5 16h14M8 16a4 4 0 0 1 8 0M12 3v3M4.9 8.9 7 11M19.1 8.9 17 11"/></>,
   afternoon: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></>,
   night: <><path d="M19.5 15.5A8 8 0 0 1 8.5 4.5a8 8 0 1 0 11 11Z"/><path d="M17 4v3M15.5 5.5h3"/></>,
+  cloud: <path d="M7 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 8.2 8.4 4.2 4.2 0 0 0 7 18Z"/>,
 }
 
 export default function Icon({ name, className = '' }) {

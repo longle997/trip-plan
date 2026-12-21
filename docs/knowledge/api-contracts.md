@@ -5,6 +5,7 @@ Source of truth: [FastAPI routes](../../backend/app/main.py), [store](../../back
 | Endpoint | Purpose / authorization |
 |---|---|
 | `GET /health` | Process status, not database readiness. |
+| `GET /weather` | Open-Meteo geocoding + hourly forecast for a `date` and activity `location`. No auth, no API key. Fail closed: `{ "hours": [] }`. |
 | `POST /trips`, `GET /trips` | Create/list for authenticated user. |
 | `GET /trips/{id}` | Trip access through user identity or `X-Trip-View-Key`; activates matching pending editor. |
 | `PUT /trips/{id}`, `DELETE /trips/{id}` | Authenticated mutation/deletion with `If-Match`; permissions enforced in store. |

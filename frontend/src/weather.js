@@ -1,0 +1,82 @@
+export const PERIOD_WINDOWS = {
+  Morning: { start: '06:00', end: '12:00', midpoint: '09:00' },
+  Afternoon: { start: '12:00', end: '18:00', midpoint: '15:00' },
+  Night: { start: '18:00', end: '24:00', midpoint: '21:00' },
+}
+
+const pending = new Map()
+
+export function clearWeatherCache() {
+  pending.clear()
+}
+
+export function firstLocation(activities) {
+  for (const activity of activities || []) {
+    const place = String(activity?.location || '').trim()
+    if (place) return place
+  }
+  return ''
+}
+
+export function floorHour(time) {
+  const value = String(time || '')
+  if (!/^\d{1,2}:\d{2}/.test(value)) return ''
+  const hour = value.split(':')[0].padStart(2, '0')
+  return `${hour}:00`
+}
+
+function minutes(clock) {
+  const [hour, minute] = String(clock).split(':').map(Number)
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null
+  return hour * 60 + minute
+}
+
+export function pickHour(hours, targetHour) {
+  if (!hours?.length) return null
+  const target = minutes(targetHour)
+  if (target == null) return hours[0]
+  return hours.reduce((best, hour) => {
+    const current = minutes(hour.hour)
+    const bestValue = minutes(best.hour)
+    if (current == null) return best
+    if (bestValue == null) return hour
+    return Math.abs(current - target) < Math.abs(bestValue - target) ? hour : best
+  })
+}
+
+export function hoursInPeriod(hours, part) {
+  const window = PERIOD_WINDOWS[part]
+  if (!window) return []
+  return (hours || []).filter(hour => hour.hour >= window.start && hour.hour < window.end)
+}
+
+export function weatherForPeriod(hours, part, activityTime) {
+  const slice = hoursInPeriod(hours, part)
+  const target = floorHour(activityTime) || PERIOD_WINDOWS[part]?.midpoint
+  return pickHour(slice, target)
+}
+
+export function weatherForActivity(hours, time) {
+  const target = floorHour(time)
+  if (!target) return null
+  return pickHour(hours, target)
+}
+
+export function weatherSummary(slot) {
+  return slot?.summary || ''
+}
+
+export async function loadDayWeather(getDayWeather, date, location) {
+  const place = String(location || '').trim()
+  if (!date || !place || typeof getDayWeather !== 'function') return null
+  const key = `${date}|${place.toLocaleLowerCase('vi-VN')}`
+  if (pending.has(key)) return pending.get(key)
+  const request = Promise.resolve()
+    .then(() => getDayWeather(date, place))
+    .then(body => (Array.isArray(body?.hours) && body.hours.length ? body : null))
+    .catch(() => null)
+  pending.set(key, request)
+  const result = await request
+  if (!result) pending.delete(key)
+  return result
+}
