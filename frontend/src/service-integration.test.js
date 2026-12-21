@@ -17,11 +17,13 @@ test('weather is requested from the backend weather route, not a third-party key
       return new Response(JSON.stringify({ place: 'Shibuya', date: '2026-07-18', hours: [{ hour: '10:00', icon: 'cloud', summary: '26°C · Mưa 20%' }] }), { status: 200 })
     }
     const { getDayWeather } = await server.ssrLoadModule('/src/service.js')
-    const body = await getDayWeather('2026-07-18', 'Shibuya')
+    const body = await getDayWeather('2026-07-18', 'Shibuya', 'Tokyo & Kyoto')
     assert.equal(body.hours[0].hour, '10:00')
-    assert.equal(calls[0].url, '/api/weather?date=2026-07-18&location=Shibuya')
+    assert.equal(calls[0].url, '/api/weather?date=2026-07-18&location=Shibuya&city=Tokyo%20%26%20Kyoto')
     assert.doesNotMatch(calls[0].url, /accuweather|open-meteo/i)
     assert.equal(await getDayWeather('2026-07-18', ''), null)
+    assert.equal((await getDayWeather('2026-07-18', 'Shibuya')).hours[0].hour, '10:00')
+    assert.equal(calls[1].url, '/api/weather?date=2026-07-18&location=Shibuya')
   } finally {
     globalThis.fetch = originalFetch
     await server.close()

@@ -1,6 +1,7 @@
 import unittest
 from datetime import date, timedelta
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 import httpx
 from backend.app import weather
 from backend.app.main import app
@@ -16,10 +17,12 @@ class WeatherClientTests(unittest.IsolatedAsyncioTestCase):
             host = request.url.host
             if host == 'geocoding-api.open-meteo.com':
                 name = request.url.params.get('name')
-                if name == 'missing-place':
+                if name in ('missing-place', 'missing-city'):
                     return httpx.Response(200, json={'results': []})
                 if name == 'broken-geo':
                     return httpx.Response(500)
+                if name == 'Đà Lạt':
+                    return httpx.Response(200, json={'results': [{'name': 'Ðà Lạt', 'latitude': 11.94646, 'longitude': 108.44193}]})
                 return httpx.Response(200, json={'results': [{'name': 'Shibuya', 'latitude': 35.6619, 'longitude': 139.7041}]})
             if host in ('api.open-meteo.com', 'historical-forecast-api.open-meteo.com', 'archive-api.open-meteo.com'):
                 return httpx.Response(200, json={
@@ -74,6 +77,47 @@ class WeatherClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(invalid.json()['hours'], [])
         empty = await self.client.get('/weather', params={'date': '2026-07-18', 'location': 'x'})
         self.assertEqual(empty.json()['hours'], [])
+
+    async def test_city_fallback_when_venue_geocode_misses(self):
+        result = await self.client.get('/weather', params={
+            'date': '2026-07-18',
+            'location': 'missing-place',
+            'city': 'Đà Lạt',
+        })
+        self.assertEqual(result.status_code, 200)
+        body = result.json()
+        self.assertEqual(body['place'], 'Ðà Lạt')
+        self.assertEqual(len(body['hours']), 3)
+        self.assertEqual(body['hours'][0]['summary'], '26°C · Mưa 20%')
+        geocodes = [url for url in self.calls if 'geocoding-api.open-meteo.com' in url]
+        self.assertEqual(len(geocodes), 2)
+        names = [parse_qs(urlsplit(url).query).get('name', [''])[0] for url in geocodes]
+        self.assertEqual(names, ['missing-place', 'Đà Lạt'])
+        weather.clear_cache()
+        same = await self.client.get('/weather', params={
+            'date': '2026-07-18',
+            'location': 'missing-place',
+            'city': 'missing-place',
+        })
+        self.assertEqual(same.json()['hours'], [])
+        weather.clear_cache()
+        unresolved = await self.client.get('/weather', params={
+            'date': '2026-07-18',
+            'location': 'missing-place',
+            'city': 'missing-city',
+        })
+        self.assertEqual(unresolved.json()['hours'], [])
+
+    async def test_resolved_venue_does_not_geocode_city(self):
+        result = await self.client.get('/weather', params={
+            'date': '2026-07-18',
+            'location': 'Shibuya',
+            'city': 'Đà Lạt',
+        })
+        self.assertEqual(result.json()['place'], 'Shibuya')
+        geocodes = [url for url in self.calls if 'geocoding-api.open-meteo.com' in url]
+        self.assertEqual(len(geocodes), 1)
+        self.assertIn('Shibuya', geocodes[0])
 
     async def test_timeout_and_cache_do_not_break_the_schedule(self):
         async def boom(*_args, **_kwargs):

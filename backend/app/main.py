@@ -236,12 +236,12 @@ def health():
 
 
 @app.get('/weather')
-async def itinerary_weather(request: Request, date: str = '', location: str = ''):
+async def itinerary_weather(request: Request, date: str = '', location: str = '', city: str = ''):
     client = getattr(request.app.state, 'weather_client', None) or getattr(request.app.state, 'auth_client', None)
     if client is not None:
-        return await day_weather(date, location, client)
+        return await day_weather(date, location, client, city)
     async with httpx.AsyncClient() as fallback:
-        return await day_weather(date, location, fallback)
+        return await day_weather(date, location, fallback, city)
 
 
 @app.post('/trips', status_code=201)

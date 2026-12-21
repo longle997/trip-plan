@@ -209,12 +209,15 @@ export function getTrip(id, key, user) {
   return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
 }
 
-export async function getDayWeather(date, location) {
+export async function getDayWeather(date, location, city) {
   const place = String(location || '').trim()
   if (!date || !place) return null
   try {
     const base = (apiBase || '/api').replace(/\/$/, '')
-    const result = await fetch(`${base}/weather?date=${encodeURIComponent(date)}&location=${encodeURIComponent(place)}`, {
+    const query = `date=${encodeURIComponent(date)}&location=${encodeURIComponent(place)}`
+    const fallback = String(city || '').trim()
+    const suffix = fallback ? `&city=${encodeURIComponent(fallback)}` : ''
+    const result = await fetch(`${base}/weather?${query}${suffix}`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     })
