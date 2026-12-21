@@ -47,7 +47,7 @@ WMO_LABELS = {
     99: ('Dông', 'cloud'),
 }
 
-_CACHE: dict[tuple[str, str], tuple[float, dict]] = {}
+_CACHE: dict[tuple[str, str, str], tuple[float, dict]] = {}
 
 
 def clear_cache():
@@ -202,18 +202,21 @@ async def _hourly_forecast(client, latitude, longitude, when):
     return _serialize_hours(archive or {})
 
 
-async def day_weather(when, location, client: httpx.AsyncClient):
+async def day_weather(when, location, client: httpx.AsyncClient, city=''):
     parsed = _parse_date(when)
     place = _clean_location(location)
+    fallback = _clean_location(city)
     if parsed is None or not place:
         return empty_weather(place, (when or '').strip())
-    key = (parsed.isoformat(), place.casefold())
+    key = (parsed.isoformat(), place.casefold(), fallback.casefold())
     cached = _CACHE.get(key)
     now = time.monotonic()
     if cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
     try:
         geo = await _geocode(client, place)
+        if geo is None and fallback and fallback.casefold() != place.casefold():
+            geo = await _geocode(client, fallback)
         if geo is None:
             result = empty_weather(place, parsed.isoformat())
         else:

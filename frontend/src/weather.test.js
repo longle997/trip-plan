@@ -6,6 +6,7 @@ import {
   floorHour,
   hoursInPeriod,
   loadDayWeather,
+  tripCity,
   weatherForActivity,
   weatherForPeriod,
   weatherSummary,
@@ -38,18 +39,24 @@ test('hourly weather matches Giờ bắt đầu and hides when untimed', () => {
   assert.equal(weatherSummary(null), '')
 })
 
+test('tripCity uses the trip title as the city fallback', () => {
+  assert.equal(tripCity({ title: '  Đà Lạt  ' }), 'Đà Lạt')
+  assert.equal(tripCity({ title: '' }), '')
+  assert.equal(tripCity({}), '')
+})
+
 test('loadDayWeather fails closed and does not call Open-Meteo from the browser', async () => {
   clearWeatherCache()
   const calls = []
-  const ok = await loadDayWeather(async (date, location) => {
-    calls.push([date, location])
+  const ok = await loadDayWeather(async (date, location, city) => {
+    calls.push([date, location, city])
     return { hours }
-  }, '2026-07-18', 'Shibuya')
+  }, '2026-07-18', 'Shibuya', 'Tokyo & Kyoto')
   assert.equal(ok.hours[0].hour, '09:00')
-  const cached = await loadDayWeather(async () => { throw new Error('should use cache') }, '2026-07-18', 'Shibuya')
+  const cached = await loadDayWeather(async () => { throw new Error('should use cache') }, '2026-07-18', 'Shibuya', 'Tokyo & Kyoto')
   assert.equal(cached, ok)
-  assert.deepEqual(calls, [['2026-07-18', 'Shibuya']])
+  assert.deepEqual(calls, [['2026-07-18', 'Shibuya', 'Tokyo & Kyoto']])
   assert.equal(await loadDayWeather(async () => { throw new Error('network') }, '2026-07-19', 'Kyoto'), null)
-  assert.equal(await loadDayWeather(async () => ({ hours: [] }), '2026-07-20', 'Osaka'), null)
-  assert.equal(await loadDayWeather(async () => hours, '', 'Shibuya'), null)
+  assert.equal(await loadDayWeather(async () => ({ hours: [] }), '2026-07-20', 'Osaka', 'Osaka'), null)
+  assert.equal(await loadDayWeather(async () => hours, '', 'Shibuya', 'Tokyo'), null)
 })

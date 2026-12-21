@@ -5,7 +5,7 @@ import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
 import { initialSelectedDayId, isPastActivity, rememberSelectedDay } from './itineraryDay.js';
 import { getDayWeather } from './service.js';
-import { firstLocation, loadDayWeather, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
+import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
   CustomCells,
@@ -207,12 +207,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const selectedIndex = days.findIndex(day => day.id === selectedDay);
   const effectiveIndex = selectedDay === 'all' ? -1 : Math.max(0, selectedIndex);
   const visibleDays = effectiveIndex < 0 ? days : days.slice(effectiveIndex, effectiveIndex + 1);
-  const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}`).join('|');
+  const city = tripCity(trip);
+  const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
       .filter(day => day.date && firstLocation(day.activities))
-      .map(async day => [day.id, await loadDayWeather(getDayWeather, day.date, firstLocation(day.activities))]);
+      .map(async day => [day.id, await loadDayWeather(getDayWeather, day.date, firstLocation(day.activities), city)]);
     Promise.all(jobs).then(entries => {
       if (cancelled) return;
       setWeatherByDay(Object.fromEntries(entries.filter(([, body]) => body)));

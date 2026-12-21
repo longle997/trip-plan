@@ -20,7 +20,7 @@ An activity form can create an optional linked expense. Blank amount means no ne
 
 Opening itinerary selects a remembered valid day for that trip; otherwise it selects today in local date, then the first day; no days selects `all`. Selection is a module-level map for the current session, not durable server state. [Day logic](../../frontend/src/itineraryDay.js), [tests](../../frontend/src/itinerary-day.test.js).
 
-Dated itinerary days may show weather from Open-Meteo (geocoding of the first non-empty **Địa điểm**, then hourly forecast). Theo buổi places a short °C condition on **Buổi sáng** / **Buổi chiều** / **Buổi tối**; Theo giờ aligns the same hour to **Giờ bắt đầu**. Undated days, empty locations, and upstream failures hide weather only; the schedule and **Thêm hoạt động** stay. Vietnamese labels. Activity cards remain **Xem bản đồ** + **Xem thêm**. [Backend](../../backend/app/weather.py), [matching](../../frontend/src/weather.js), [tests](../../frontend/src/weather.test.js).
+Dated itinerary days may show weather from Open-Meteo (geocoding of the first non-empty **Địa điểm**, then the trip title as city if that venue misses, then hourly forecast). Theo buổi places a short °C condition on **Buổi sáng** / **Buổi chiều** / **Buổi tối**; Theo giờ aligns the same hour to **Giờ bắt đầu**. Undated days, empty locations, and upstream failures hide weather only; the schedule and **Thêm hoạt động** stay. Vietnamese labels. Activity cards remain **Xem bản đồ** + **Xem thêm**. [Backend](../../backend/app/weather.py), [matching](../../frontend/src/weather.js), [tests](../../frontend/src/weather.test.js).
 
 ## Polls
 

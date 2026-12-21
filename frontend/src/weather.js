@@ -18,6 +18,10 @@ export function firstLocation(activities) {
   return ''
 }
 
+export function tripCity(trip) {
+  return String(trip?.title || '').trim()
+}
+
 export function floorHour(time) {
   const value = String(time || '')
   if (!/^\d{1,2}:\d{2}/.test(value)) return ''
@@ -66,13 +70,14 @@ export function weatherSummary(slot) {
   return slot?.summary || ''
 }
 
-export async function loadDayWeather(getDayWeather, date, location) {
+export async function loadDayWeather(getDayWeather, date, location, city) {
   const place = String(location || '').trim()
+  const fallback = String(city || '').trim()
   if (!date || !place || typeof getDayWeather !== 'function') return null
-  const key = `${date}|${place.toLocaleLowerCase('vi-VN')}`
+  const key = `${date}|${place.toLocaleLowerCase('vi-VN')}|${fallback.toLocaleLowerCase('vi-VN')}`
   if (pending.has(key)) return pending.get(key)
   const request = Promise.resolve()
-    .then(() => getDayWeather(date, place))
+    .then(() => getDayWeather(date, place, fallback))
     .then(body => (Array.isArray(body?.hours) && body.hours.length ? body : null))
     .catch(() => null)
   pending.set(key, request)
