@@ -8,5 +8,5 @@
     { "source": "/api/(.*)", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
-  "crons": [{ "path": "/api/internal/cleanup", "schedule": "0 0 * * *" }]
+  "crons": [{ "path": "/api/internal/cleanup", "schedule": "0 3 * * *" }]
 }
