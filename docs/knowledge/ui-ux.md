@@ -12,7 +12,7 @@ Project reference links supplied by the owner: [desktop](https://www.figma.com/d
 |---|---|
 | Landing and trips | `Home.jsx`: trip list/create and authentication entry; `TripDialogs.jsx`: create, sign-in, share, add/manage sections. |
 | Workspace | `main.jsx`, `SectionNav.jsx`: section selection and shared save/loading/error state; `TripCover.jsx` and `SecureImage.jsx` handle image display. |
-| Trip details | `Itinerary.jsx` for day navigation, activity form, participant picker; `Sections.jsx` for people, expenses, hotels, transit, rentals and custom rows; `Favourite.jsx` for check-in/food. |
+| Trip details | `Itinerary.jsx` for day navigation, activity form, participant picker, and compact weather on period cards (Theo buổi) or activity hours (Theo giờ); `Sections.jsx` for people, expenses, hotels, transit, rentals and custom rows; `Favourite.jsx` for check-in/food. Weather is a hint, not a widget; mountain header, snap day picker, swipe section bar, and two outline chips stay. |
 | Money and polls | `Fund.jsx`, `SettlementPanel.jsx`, `Vote.jsx`: fund/settlement and general poll forms, results, voting and owner reset. |
 | Data import | `ExcelImport.jsx`: workbook selection, preview, mode and feedback. |
 

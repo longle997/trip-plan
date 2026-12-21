@@ -2,6 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
+test('weather is requested from the backend weather route, not a third-party key', async () => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+    define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('/api') },
+  })
+  const originalFetch = globalThis.fetch
+  const calls = []
+  try {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options })
+      return new Response(JSON.stringify({ place: 'Shibuya', date: '2026-07-18', hours: [{ hour: '10:00', icon: 'cloud', summary: '26°C · Mưa 20%' }] }), { status: 200 })
+    }
+    const { getDayWeather } = await server.ssrLoadModule('/src/service.js')
+    const body = await getDayWeather('2026-07-18', 'Shibuya')
+    assert.equal(body.hours[0].hour, '10:00')
+    assert.equal(calls[0].url, '/api/weather?date=2026-07-18&location=Shibuya')
+    assert.doesNotMatch(calls[0].url, /accuweather|open-meteo/i)
+    assert.equal(await getDayWeather('2026-07-18', ''), null)
+  } finally {
+    globalThis.fetch = originalFetch
+    await server.close()
+  }
+})
+
 test('integrated upload uses the configured API path for all three requests', async () => {
   const server = await createServer({
     configFile: false,

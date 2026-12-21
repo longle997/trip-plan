@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from .auth import authenticate
 from .membership import InvalidMember, activate_pending, update_membership
 from .storage import InvalidUpload, StorageService, StorageUnavailable, MAX_IMAGE_BYTES
+from .weather import day_weather
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +233,15 @@ async def read_image(trip_id: UUID, asset_id: UUID, user=Depends(current_user), 
 @app.get('/health')
 def health():
     return {'status': 'ok'}
+
+
+@app.get('/weather')
+async def itinerary_weather(request: Request, date: str = '', location: str = ''):
+    client = getattr(request.app.state, 'weather_client', None) or getattr(request.app.state, 'auth_client', None)
+    if client is not None:
+        return await day_weather(date, location, client)
+    async with httpx.AsyncClient() as fallback:
+        return await day_weather(date, location, fallback)
 
 
 @app.post('/trips', status_code=201)

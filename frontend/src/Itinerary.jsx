@@ -4,6 +4,8 @@ import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
 import { initialSelectedDayId, isPastActivity, rememberSelectedDay } from './itineraryDay.js';
+import { getDayWeather } from './service.js';
+import { firstLocation, loadDayWeather, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
   CustomCells,
@@ -117,6 +119,13 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
   );
 }
 
+function WeatherHint({ slot, className }) {
+  const text = weatherSummary(slot)
+  if (!text) return null
+  const glyph = slot.icon === 'sun' ? 'afternoon' : 'cloud'
+  return <span className={className} aria-label={`Thời tiết ${text}`}><Icon name={glyph} className="weather-glyph" />{text}</span>
+}
+
 function NoteDisclosure({ note, className }) {
   if (!note) return <div className={className}>—</div>
   return (
@@ -166,6 +175,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
     setSelectedDay(initialSelectedDayId(days, { tripId: trip.id }));
   }
   const [newActivityId, setNewActivityId] = useState(null);
+  const [weatherByDay, setWeatherByDay] = useState({});
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
@@ -197,6 +207,20 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const selectedIndex = days.findIndex(day => day.id === selectedDay);
   const effectiveIndex = selectedDay === 'all' ? -1 : Math.max(0, selectedIndex);
   const visibleDays = effectiveIndex < 0 ? days : days.slice(effectiveIndex, effectiveIndex + 1);
+  const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}`).join('|');
+  useEffect(() => {
+    let cancelled = false;
+    const jobs = visibleDays
+      .filter(day => day.date && firstLocation(day.activities))
+      .map(async day => [day.id, await loadDayWeather(getDayWeather, day.date, firstLocation(day.activities))]);
+    Promise.all(jobs).then(entries => {
+      if (cancelled) return;
+      setWeatherByDay(Object.fromEntries(entries.filter(([, body]) => body)));
+    }).catch(() => {
+      if (!cancelled) setWeatherByDay({});
+    });
+    return () => { cancelled = true; };
+  }, [weatherKey]);
   useLayoutEffect(() => {
     const centerSelected = () => {
       const strip = dayStripRef.current;
@@ -382,9 +406,12 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           const locationUrl = mapUrl(activity.location);
           const spend = activitySpendTotal(trip.expenses, activity.id);
           const showMore = Boolean(activity.note) || spend > 0;
+          const dayHours = weatherByDay[day.id]?.hours;
+          const periodWeather = !hourly ? weatherForPeriod(dayHours, part, activity.time) : null;
+          const activityWeather = hourly ? weatherForActivity(dayHours, activity.time) : null;
           return (
             <Fragment key={activity.id}>
-            {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}>{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</th></tr>}
+            {!hourly && part !== previousPart && <tr className="period-heading"><th scope="row" colSpan={visibleColumnCount}><div className="period-heading-row"><span className="period-heading-main">{['Morning', 'Afternoon', 'Night'].includes(part) && <Icon name={part.toLowerCase()} className="period-icon" />}Buổi {periodNames[part]?.toLocaleLowerCase('vi-VN') || part}</span><WeatherHint slot={periodWeather} className="period-weather" /></div></th></tr>}
             <tr className={`mobile-card-row${isPastActivity(day.date, activity.time) ? ' activity-past' : ''}${newActivityId === activity.id ? ' motion-new-row' : ''}`}>
               <td className="itinerary-desktop-time"><span className="time-value">{activity.time || '—'}</span></td>
               <td className="mobile-card-main">
@@ -404,7 +431,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                   <div className="itinerary-mobile-location">
                     <Icon name="pin" />
                     <span className="itinerary-location-content">
-                      <span>{activity.location || 'Chưa có địa điểm'}</span>
+                      <span className="itinerary-location-line">
+                        <span>{activity.location || 'Chưa có địa điểm'}</span>
+                        <WeatherHint slot={activityWeather} className="activity-weather" />
+                      </span>
                       {spend > 0 && <span className="itinerary-mobile-amount">{formatMoney(spend)}</span>}
                     </span>
                   </div>
@@ -419,6 +449,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
               </td>
               <td className="itinerary-desktop-location">
                 <span className="location-value">{activity.location || '—'}</span>
+                <WeatherHint slot={activityWeather} className="activity-weather" />
                 {locationUrl && (
                   <a
                     className="map-link"

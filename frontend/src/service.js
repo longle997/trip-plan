@@ -209,6 +209,22 @@ export function getTrip(id, key, user) {
   return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
 }
 
+export async function getDayWeather(date, location) {
+  const place = String(location || '').trim()
+  if (!date || !place) return null
+  try {
+    const base = (apiBase || '/api').replace(/\/$/, '')
+    const result = await fetch(`${base}/weather?date=${encodeURIComponent(date)}&location=${encodeURIComponent(place)}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!result.ok) return null
+    return await result.json()
+  } catch {
+    return null
+  }
+}
+
 export async function listTrips(user) {
   if (!user) throw new Error('Vui lòng đăng nhập để xem chuyến đi.')
   if (!demo) return request('/trips')
