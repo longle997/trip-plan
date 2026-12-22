@@ -13,16 +13,22 @@ function PollGlyph({ name }) {
   return <svg className="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{shapes[name]}</svg>
 }
 
-function PollForm({ poll, close, onSave }) {
+export function PollForm({ poll, close, onSave, prefill }) {
   const locked = !!poll?.optionsLocked
-  return <EditorForm close={close} submitLabel={poll ? 'Lưu bình chọn' : 'Tạo bình chọn'} onSave={data => {
+  const isEdit = Boolean(poll?.id)
+  const defaultTitle = poll?.title ?? prefill?.title ?? ''
+  const defaultCategory = poll?.category ?? prefill?.category ?? 'activity'
+  const defaultOptions = poll?.options?.map(option => option.name).join('\n')
+    || prefill?.options?.map(option => option.name).join('\n')
+    || ''
+  return <EditorForm close={close} submitLabel={isEdit ? 'Lưu bình chọn' : 'Tạo bình chọn'} onSave={data => {
     const category = locked ? poll.category : String(data.get('category') || '')
     const names = locked ? poll.options : String(data.get('options') || '').split('\n').map(name => ({ id: newId(), name }))
     return onSave(validatePollDraft({ title: data.get('title'), category, options: names }))
   }}>
-    <Field label="Tên bình chọn" required><input name="title" defaultValue={poll?.title || ''} maxLength={120} required /></Field>
-    <Field label="Loại bình chọn"><select name="category" defaultValue={poll?.category || 'activity'} disabled={locked}>{Object.entries(pollCategories).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></Field>
-    <Field label="Các lựa chọn (mỗi dòng một lựa chọn)" required><textarea name="options" rows="5" disabled={locked} required={!locked} defaultValue={poll?.options.map(option => option.name).join('\n') || ''} /></Field>
+    <Field label="Tên bình chọn" required><input name="title" defaultValue={defaultTitle} maxLength={120} required /></Field>
+    <Field label="Loại bình chọn"><select name="category" defaultValue={defaultCategory} disabled={locked}>{Object.entries(pollCategories).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></Field>
+    <Field label="Các lựa chọn (mỗi dòng một lựa chọn)" required><textarea name="options" rows="5" disabled={locked} required={!locked} defaultValue={defaultOptions} /></Field>
     {locked && <p className="field-help">Không thể thay đổi loại và lựa chọn sau khi có phiếu.</p>}
   </EditorForm>
 }

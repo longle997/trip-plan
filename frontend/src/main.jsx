@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Home from './Home.jsx'
-import Itinerary from './Itinerary.jsx'
+import Itinerary, { openActivityEditor } from './Itinerary.jsx'
 import Sections from './Sections.jsx'
 import Vote from './Vote.jsx'
 import { AddSection, CreateForm, ManageSections, SharePanel, SignInForm, sectionList } from './TripDialogs.jsx'
@@ -123,7 +123,7 @@ function Workspace({ record, user, section, setSection, modal, update, addEditor
             setSection(category === 'activity' ? 'itinerary' : category === 'rentalVehicles' ? 'transit' : category)
           }} /> : visibleSection === 'itinerary'
             ? <Itinerary trip={viewTrip} sectionId={visibleSection} editable={editable} busy={busy} save={update} modal={modal} importDraft={importDraft} />
-            : <Sections trip={viewTrip} sectionId={visibleSection} editable={editable} role={role} addEditor={addEditor} user={user} busy={busy} save={update} modal={modal} importDraft={importDraft} />}
+            : <Sections trip={viewTrip} sectionId={visibleSection} editable={editable} role={role} addEditor={addEditor} user={user} busy={busy} save={update} modal={modal} importDraft={importDraft} pollAction={pollAction} openActivityEditor={options => openActivityEditor({ trip: viewTrip, modal, save: update, ...options })} />}
         </section>
       </div>
     </main>

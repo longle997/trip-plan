@@ -148,6 +148,90 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
   );
 }
 
+export function openActivityEditor({
+  trip,
+  sectionId = 'itinerary',
+  modal,
+  save,
+  day,
+  activity,
+  draftName,
+  onCreated,
+}) {
+  const days = trip.days;
+  const columns = trip.columns[sectionId] || [];
+  const availableDays = days.length ? days : [{ id: newId(), date: '', activities: [] }];
+  const linkedExpense = expensesForActivity(trip.expenses, activity?.id)[0];
+  const oldChoice = trip.settlement?.expenses?.[linkedExpense?.id];
+  const currentIds = new Set((trip.people || []).map(person => person.id));
+  const historical = (trip.settlement?.people || []).filter(person => !currentIds.has(person.id) && (oldChoice?.participantIds?.includes(person.id) || oldChoice?.payerId === person.id));
+  const selectablePeople = [...(trip.people || []), ...historical];
+  const editing = Boolean(activity?.id);
+
+  async function submit(data) {
+    const name = data.get('name').trim();
+    const location = data.get('location').trim();
+    if (!name) throw new Error('Nhập tên hoạt động.');
+
+    const dayId = data.get('dayId');
+    const time = data.get('time');
+    const updated = {
+      ...activity,
+      id: activity?.id || newId(),
+      name,
+      detail: '',
+      location,
+      map: '',
+      time,
+      part: data.get('part') || activity?.part || periodForTime(time),
+      note: data.get('note').trim(),
+      values: readCustomValues(data, columns),
+    };
+    const nextDays = availableDays.map(item => {
+      if (item.id === dayId && item.id === day?.id && editing) {
+        return { ...item, activities: item.activities.map(row => row.id === updated.id ? updated : row) };
+      }
+      if (item.id === dayId) return { ...item, activities: [...item.activities, updated] };
+      if (editing && item.id === day?.id) {
+        return { ...item, activities: item.activities.filter(row => row.id !== updated.id) };
+      }
+      return item;
+    });
+    const targetDay = nextDays.find(item => item.id === dayId);
+    const nextTrip = syncActivityExpense({ ...trip, days: nextDays }, {
+      activityId: updated.id,
+      name,
+      date: targetDay?.date || '',
+      time,
+      amountText: data.get('amount'),
+      payerId: data.get('payerId'),
+      participantMode: data.get('participantMode'),
+      participantIds: data.getAll('participantIds'),
+      members: selectablePeople,
+    });
+    await save(nextTrip, editing ? 'Đã lưu hoạt động.' : 'Đã thêm hoạt động.', nextTrip.settlement ? { strictRevision: true } : undefined);
+    if (!editing) onCreated?.(updated.id);
+  }
+
+  modal.open(
+    editing ? 'Sửa hoạt động' : 'Thêm hoạt động',
+    <ActivityForm
+      days={availableDays}
+      dayId={day?.id || availableDays[0].id}
+      activity={activity}
+      draftName={draftName}
+      columns={columns}
+      hourly={trip.mode === 'hourly'}
+      people={selectablePeople}
+      currentIds={currentIds}
+      linkedExpense={linkedExpense}
+      participantChoice={oldChoice}
+      onSave={submit}
+      close={modal.close}
+    />,
+  );
+}
+
 function WeatherHint({ slot, className }) {
   const text = weatherSummary(slot)
   if (!text) return null
@@ -303,77 +387,16 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   }
 
   function editActivity(day, activity, draftName) {
-    const availableDays = days.length ? days : [{ id: newId(), date: '', activities: [] }];
-    const linkedExpense = expensesForActivity(trip.expenses, activity?.id)[0];
-    const oldChoice = trip.settlement?.expenses?.[linkedExpense?.id]
-    const currentIds = new Set((trip.people || []).map(person => person.id))
-    const historical = (trip.settlement?.people || []).filter(person => !currentIds.has(person.id) && (oldChoice?.participantIds?.includes(person.id) || oldChoice?.payerId === person.id))
-    const selectablePeople = [...(trip.people || []), ...historical]
-
-    async function submit(data) {
-      const name = data.get('name').trim();
-      const location = data.get('location').trim();
-      if (!name) throw new Error('Nhập tên hoạt động.');
-
-      const dayId = data.get('dayId');
-      const time = data.get('time');
-      const updated = {
-        ...activity,
-        id: activity?.id || newId(),
-        name,
-        detail: '',
-        location,
-        map: '',
-        time,
-        part: data.get('part') || activity?.part || periodForTime(time),
-        note: data.get('note').trim(),
-        values: readCustomValues(data, columns),
-      };
-      const nextDays = availableDays.map(item => {
-        if (item.id === dayId && item.id === day?.id && activity) {
-          return { ...item, activities: item.activities.map(row => row.id === updated.id ? updated : row) };
-        }
-        if (item.id === dayId) return { ...item, activities: [...item.activities, updated] };
-        if (activity && item.id === day?.id) {
-          return { ...item, activities: item.activities.filter(row => row.id !== updated.id) };
-        }
-        return item;
-      });
-      const targetDay = nextDays.find(item => item.id === dayId);
-      const nextTrip = syncActivityExpense({ ...trip, days: nextDays }, {
-        activityId: updated.id,
-        name,
-        date: targetDay?.date || '',
-        time,
-        amountText: data.get('amount'),
-        payerId: data.get('payerId'),
-        participantMode: data.get('participantMode'),
-        participantIds: data.getAll('participantIds'),
-        members: selectablePeople,
-      });
-      await save(nextTrip, activity ? 'Đã lưu hoạt động.' : 'Đã thêm hoạt động.', nextTrip.settlement ? { strictRevision: true } : undefined);
-      if (!activity) {
-        setNewActivityId(updated.id);
-      }
-    }
-
-    modal.open(
-      activity ? 'Sửa hoạt động' : 'Thêm hoạt động',
-      <ActivityForm
-        days={availableDays}
-        dayId={day?.id || availableDays[0].id}
-        activity={activity}
-        draftName={draftName}
-        columns={columns}
-        hourly={trip.mode === 'hourly'}
-        people={selectablePeople}
-        currentIds={currentIds}
-        linkedExpense={linkedExpense}
-        participantChoice={oldChoice}
-        onSave={submit}
-        close={modal.close}
-      />,
-    );
+    openActivityEditor({
+      trip,
+      sectionId,
+      modal,
+      save,
+      day,
+      activity,
+      draftName,
+      onCreated: id => setNewActivityId(id),
+    })
   }
 
   function deleteActivity(day, activity) {
