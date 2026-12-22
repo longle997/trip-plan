@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import { pinMapUrl } from './model.js'
+
+function pin(name, lat, lng) {
+  return { location: name, lat, lng, map: pinMapUrl(lat, lng) }
+}
+
+test('activity form uses a Nominatim picker and keeps a stored Maps URL', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { ActivityForm, default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const html = renderToStaticMarkup(React.createElement(ActivityForm, {
+      days: [{ id: 'd', date: '2026-12-30', activities: [] }],
+      dayId: 'd',
+      activity: { name: 'Ăn sáng', location: 'Thé Villa', note: 'n' },
+      city: 'Đà Lạt',
+      columns: [],
+      hourly: false,
+      onSave() {},
+      close() {},
+    }))
+    assert.match(html, /5 gợi ý theo tên chuyến/)
+    assert.match(html, /name="location"/)
+    assert.match(html, /type="hidden" name="lat"/)
+    assert.match(html, /type="hidden" name="map"/)
+    assert.doesNotMatch(html, /Liên kết Google Maps/)
+    assert.doesNotMatch(html, /Ghi chú chip/)
+    const trip = {
+      mode: 'parts',
+      columns: {},
+      hotels: [pin('Khách sạn Đà Lạt', 11.94, 108.44)],
+      days: [{
+        id: 'd',
+        date: '2026-12-30',
+        activities: [
+          { id: 'a', name: 'Thé Villa', location: 'Thé Villa', ...pin('Thé Villa', 11.9416, 108.4383), note: '', time: '10:00' },
+          { id: 'b', name: 'Hồ Xuân Hương', location: 'Hồ Xuân Hương', ...pin('Hồ Xuân Hương', 11.947, 108.442), note: '', time: '14:00' },
+        ],
+      }],
+    }
+    const view = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.match(view, /Xem lộ trình · Ngày 1/)
+    assert.match(view, /maps\/dir\/\?api=1/)
+    assert.match(view, /Xem bản đồ/)
+    assert.match(view, /Xem thêm|itinerary-more-disclosure|notes-value/)
+    assert.doesNotMatch(view, /Xem lộ trình đi/)
+    assert.doesNotMatch(view, /Ghi chú chip|class="map-link"[^>]*>[\s\S]*Ghi chú/)
+    assert.doesNotMatch(view, /leaflet|mapbox|in-app map/i)
+    const unpinned = renderToStaticMarkup(React.createElement(Itinerary, {
+      trip: { ...trip, hotels: [{ location: 'Đà Lạt' }], days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Text', location: 'Thé Villa', note: '', time: '10:00' }] }] },
+      editable: false, busy: false, modal: {},
+    }))
+    assert.doesNotMatch(unpinned, /Xem lộ trình/)
+  } finally { await server.close() }
+})
+
+test('n>9 days show đi and về chips and viewers still get Maps links', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary, RouteChips } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const activities = Array.from({ length: 10 }, (_, i) => ({
+      id: `a${i}`,
+      name: `Stop ${i + 1}`,
+      time: '09:00',
+      note: '',
+      ...pin(`Stop ${i + 1}`, 11.9 + i * 0.01, 108.4),
+    }))
+    const trip = {
+      mode: 'parts',
+      columns: {},
+      hotels: [pin('Hotel', 11.94, 108.44)],
+      days: [{ id: 'd', date: '2026-12-30', activities }],
+    }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.match(html, /Xem lộ trình đi/)
+    assert.match(html, /Xem lộ trình về/)
+    assert.doesNotMatch(html, /9 điểm đầu/)
+    const pair = html.match(/class="route-chips route-chips-split[\s\S]*?<\/div>/)?.[0] || ''
+    assert.match(pair, /Xem lộ trình đi/)
+    assert.match(pair, /Xem lộ trình về/)
+    const chips = renderToStaticMarkup(React.createElement(RouteChips, { chips: [] }))
+    assert.equal(chips, '')
+  } finally { await server.close() }
+})

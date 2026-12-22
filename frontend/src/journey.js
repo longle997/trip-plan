@@ -1,3 +1,5 @@
+import { dayPinState } from './model.js'
+
 const pending = new Map()
 
 export function clearJourneyCache() {
@@ -22,10 +24,7 @@ export function activityPlaces(day) {
 }
 
 export function dayStops(day, hotels) {
-  const places = activityPlaces(day)
-  if (!places.length) return []
-  const hotel = hotelLocation(hotels)
-  return hotel ? [hotel, ...places, hotel] : places
+  return dayPinState(day, hotels).pins
 }
 
 export function formatKm(km) {
@@ -37,11 +36,17 @@ export function formatKm(km) {
   return `${number} km`
 }
 
-export async function loadDayJourney(getDayJourney, stops) {
-  if (!Array.isArray(stops) || stops.length < 2 || typeof getDayJourney !== 'function') return null
-  const cleaned = stops.map(stop => String(stop || '').trim()).filter(Boolean)
+export function pinCacheKey(pins) {
+  return (pins || [])
+    .map(pin => `${Number(pin.lat).toFixed(6)},${Number(pin.lng).toFixed(6)}`)
+    .join('|')
+}
+
+export async function loadDayJourney(getDayJourney, pins) {
+  if (!Array.isArray(pins) || pins.length < 2 || typeof getDayJourney !== 'function') return null
+  const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (cleaned.length < 2) return null
-  const key = cleaned.map(stop => stop.toLocaleLowerCase('vi-VN')).join('|')
+  const key = pinCacheKey(cleaned)
   if (pending.has(key)) return pending.get(key)
   const request = Promise.resolve()
     .then(() => getDayJourney(cleaned))

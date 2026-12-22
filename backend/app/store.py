@@ -140,9 +140,13 @@ class TripStore:
             return {'id': key, 'name': asset_meta[key], 'url': self._asset_url(str(trip_id), key)}
 
         activities = {}
-        for aid, did, part, name, detail, location, maps, start, note, values in query(
-            'SELECT id,day_id,part,name,detail,location,map_url,start_time,note,custom_values FROM trip_plan.activities WHERE trip_id=%s ORDER BY position'):
-            activities.setdefault(str(did), []).append({'id': str(aid), 'part': part, 'name': name, 'detail': detail, 'location': location, 'map': maps, 'time': text_time(start), 'note': note, 'values': values})
+        for aid, did, part, name, detail, location, maps, start, note, values, lat, lng in query(
+            'SELECT id,day_id,part,name,detail,location,map_url,start_time,note,custom_values,lat,lng FROM trip_plan.activities WHERE trip_id=%s ORDER BY position'):
+            row = {'id': str(aid), 'part': part, 'name': name, 'detail': detail, 'location': location, 'map': maps, 'time': text_time(start), 'note': note, 'values': values}
+            if lat is not None and lng is not None:
+                row['lat'] = lat
+                row['lng'] = lng
+            activities.setdefault(str(did), []).append(row)
         days = [{'id': str(did), 'date': text_date(day_date), 'activities': activities.get(str(did), [])} for did, day_date in query(
             'SELECT id,day_date FROM trip_plan.days WHERE trip_id=%s ORDER BY position')]
         sections = query('SELECT id,section_key,name,is_custom FROM trip_plan.sections WHERE trip_id=%s ORDER BY position')
@@ -166,7 +170,13 @@ class TripStore:
         photos = {}
         for hotel_id, aid in query('SELECT hotel_id,asset_id FROM trip_plan.hotel_photos WHERE trip_id=%s ORDER BY position'):
             photos.setdefault(str(hotel_id), []).append(asset(aid))
-        hotels = [{'id': str(hid), 'name': name, 'location': location, 'phone': phone, 'photos': photos.get(str(hid), []), 'values': values} for hid, name, location, phone, values in query('SELECT id,name,location,phone,custom_values FROM trip_plan.hotels WHERE trip_id=%s ORDER BY position')]
+        hotels = []
+        for hid, name, location, phone, values, maps, lat, lng in query('SELECT id,name,location,phone,custom_values,map_url,lat,lng FROM trip_plan.hotels WHERE trip_id=%s ORDER BY position'):
+            hotel = {'id': str(hid), 'name': name, 'location': location, 'phone': phone, 'photos': photos.get(str(hid), []), 'values': values, 'map': maps or ''}
+            if lat is not None and lng is not None:
+                hotel['lat'] = lat
+                hotel['lng'] = lng
+            hotels.append(hotel)
         # Kept as an empty compatibility field; hotel-specific voting is retired.
         votes = {}
         transit = [{'id': str(tid), 'name': name, 'mode': mode, 'start': text_time(start), 'arrival': text_time(arrival), 'arrivalDate': text_date(arrival_date), 'pickup': pickup, 'phone': phone, 'date': text_date(travel_date), 'values': values} for tid, name, mode, start, arrival, arrival_date, pickup, phone, travel_date, values in query('SELECT id,name,mode,start_time,arrival_time,arrival_date,pickup,phone,transit_date,custom_values FROM trip_plan.transit WHERE trip_id=%s ORDER BY position')]
@@ -362,6 +372,30 @@ class TripStore:
                 raise ValueError('Invalid Maps URL') from None
             return value
 
+        def optional_coord(value, kind):
+            if value is None or value == '':
+                return None
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError('Invalid pin') from None
+            if kind == 'lat' and not -90 <= number <= 90:
+                raise ValueError('Invalid pin')
+            if kind == 'lng' and not -180 <= number <= 180:
+                raise ValueError('Invalid pin')
+            return number
+
+        def pin_fields(item, previous=None):
+            previous = previous or {}
+            if 'lat' not in item and 'lng' not in item and 'map' not in item:
+                return previous.get('lat'), previous.get('lng'), previous.get('map') or ''
+            lat = optional_coord(item.get('lat'), 'lat')
+            lng = optional_coord(item.get('lng'), 'lng')
+            if (lat is None) != (lng is None):
+                raise ValueError('Invalid pin')
+            maps = maps_url(item.get('map', ''))
+            return lat, lng, maps
+
         def image_id(value):
             if value is None:
                 return None
@@ -379,6 +413,10 @@ class TripStore:
                 # Older clients do not send check-in locations; retain them by id.
                 cur.execute('SELECT id,location FROM trip_plan.check_ins WHERE trip_id=%s', (trip_id,))
                 old_checkin_locations = {str(cid): location for cid, location in cur.fetchall()}
+                cur.execute('SELECT id,lat,lng,map_url FROM trip_plan.activities WHERE trip_id=%s', (trip_id,))
+                old_activity_pins = {str(aid): {'lat': lat, 'lng': lng, 'map': maps or ''} for aid, lat, lng, maps in cur.fetchall()}
+                cur.execute('SELECT id,lat,lng,map_url FROM trip_plan.hotels WHERE trip_id=%s', (trip_id,))
+                old_hotel_pins = {str(hid): {'lat': lat, 'lng': lng, 'map': maps or ''} for hid, lat, lng, maps in cur.fetchall()}
                 cur.execute('SELECT check_in_id,asset_id FROM trip_plan.check_in_photos WHERE trip_id=%s ORDER BY position', (trip_id,))
                 old_checkin_photos = {}
                 for checkin_id, asset_id in cur.fetchall():
@@ -503,7 +541,8 @@ class TripStore:
                         if part not in ('Morning','Afternoon','Night'): raise ValueError('Invalid activity part')
                         aid = record_id(item['id'])
                         activity_ids.add(aid)
-                        cur.execute('INSERT INTO trip_plan.activities(id,trip_id,day_id,position,part,name,detail,location,map_url,start_time,note,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)', (aid,trip_id,did,a_pos,part,string(item.get('name'),120,True),string(item.get('detail',''),160),string(item.get('location',''),160),maps_url(item.get('map','')),optional_time(item.get('time')),string(item.get('note','')),values(item,'itinerary')))
+                        lat, lng, maps = pin_fields(item, old_activity_pins.get(str(aid)))
+                        cur.execute('INSERT INTO trip_plan.activities(id,trip_id,day_id,position,part,name,detail,location,map_url,start_time,note,custom_values,lat,lng) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)', (aid,trip_id,did,a_pos,part,string(item.get('name'),120,True),string(item.get('detail',''),160),string(item.get('location',''),160),maps,optional_time(item.get('time')),string(item.get('note','')),values(item,'itinerary'),lat,lng))
                 for pos,item in enumerate(content['people']):
                     cur.execute('INSERT INTO trip_plan.people(id,trip_id,position,name,phone,custom_values) VALUES (%s,%s,%s,%s,%s,%s::jsonb)', (record_id(item['id']),trip_id,pos,string(item.get('name'),120,True),string(item.get('phone',''),40),values(item,'people')))
                 for pos,item in enumerate(content['expenses']):
@@ -517,7 +556,8 @@ class TripStore:
                 hotel_ids = set()
                 for pos,item in enumerate(content['hotels']):
                     hid=record_id(item['id']); hotel_ids.add(hid)
-                    cur.execute('INSERT INTO trip_plan.hotels(id,trip_id,position,name,location,phone,custom_values) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)', (hid,trip_id,pos,string(item.get('name'),120,True),string(item.get('location'),160,True),string(item.get('phone',''),40),values(item,'hotel')))
+                    lat, lng, maps = pin_fields(item, old_hotel_pins.get(str(hid)))
+                    cur.execute('INSERT INTO trip_plan.hotels(id,trip_id,position,name,location,phone,custom_values,map_url,lat,lng) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)', (hid,trip_id,pos,string(item.get('name'),120,True),string(item.get('location'),160,True),string(item.get('phone',''),40),values(item,'hotel'),maps,lat,lng))
                     for photo_pos,photo in enumerate(item.get('photos',[])):
                         cur.execute('INSERT INTO trip_plan.hotel_photos(trip_id,hotel_id,asset_id,position) VALUES (%s,%s,%s,%s)', (trip_id,hid,image(photo),photo_pos))
                 def trimmed(value, maximum, required=False):

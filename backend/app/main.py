@@ -19,6 +19,7 @@ from .auth import authenticate
 from .membership import InvalidMember, activate_pending, update_membership
 from .storage import InvalidUpload, StorageService, StorageUnavailable, MAX_IMAGE_BYTES
 from .journey import day_journey
+from .places import search_places
 from .weather import day_weather
 
 logger = logging.getLogger(__name__)
@@ -245,13 +246,23 @@ async def itinerary_weather(request: Request, date: str = '', location: str = ''
         return await day_weather(date, location, fallback, city)
 
 
-@app.get('/journey')
-async def itinerary_journey(request: Request, stop: list[str] = Query(default=[])):
+@app.get('/places')
+async def place_suggestions(request: Request, q: str = '', city: str = ''):
     client = getattr(request.app.state, 'weather_client', None) or getattr(request.app.state, 'auth_client', None)
     if client is not None:
-        return await day_journey(stop, client)
+        return await search_places(q, city, client)
     async with httpx.AsyncClient() as fallback:
-        return await day_journey(stop, fallback)
+        return await search_places(q, city, fallback)
+
+
+@app.get('/journey')
+async def itinerary_journey(request: Request, pin: list[str] = Query(default=[]), stop: list[str] = Query(default=[])):
+    del stop  # Place names must never be geocoded for km.
+    client = getattr(request.app.state, 'weather_client', None) or getattr(request.app.state, 'auth_client', None)
+    if client is not None:
+        return await day_journey(pin, client)
+    async with httpx.AsyncClient() as fallback:
+        return await day_journey(pin, fallback)
 
 
 @app.post('/trips', status_code=201)

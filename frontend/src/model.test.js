@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDate, formatDate, formatMoney, hotelTally, mapUrl, mergePolledTrip, newTrip, parseTripRoute, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
+import { addDate, asPin, confirmedPin, dayPinState, dayRouteChips, directionsUrl, formatDate, formatMoney, hotelTally, mapUrl, mergePolledTrip, newTrip, parseMapsPin, parseTripRoute, pinMapUrl, plusCodeIn, readPlacePin, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
 
 test('view links are separate from owner and editor permissions', () => {
   const trip = newTrip({ title: 'Kyoto', userId: 'owner', mode: 'hourly', date: '2026-12-04' })
@@ -29,6 +29,47 @@ test('links stay on the app origin and Maps links allow only supported HTTPS des
   assert.equal(parseTripRoute('#/trip/../../bad', origin), null)
   assert.equal(mapUrl('Place', 'javascript:alert(1)'), '')
   assert.match(mapUrl('Tokyo'), /^https:\/\/maps\.google\.com\//)
+  assert.match(mapUrl('Tokyo', 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4'), /maps\/dir/)
+})
+
+test('confirmed pins come from coords or Maps URLs, never leftover labels', () => {
+  assert.deepEqual(asPin(11.9416, 108.4383, 'Thé Villa'), {
+    lat: 11.9416, lng: 108.4383, name: 'Thé Villa', map: pinMapUrl(11.9416, 108.4383),
+  })
+  assert.equal(confirmedPin({ location: 'Thé Villa' }), null)
+  assert.equal(confirmedPin({ location: '', lat: 11.94, lng: 108.44 }), null)
+  assert.equal(parseMapsPin('https://www.google.com/maps/@11.9416,108.4383,17z').lat, 11.9416)
+  assert.equal(parseMapsPin('https://maps.google.com/?q=11.9416,108.4383').lng, 108.4383)
+  assert.equal(plusCodeIn('VCM9+H4 Đà Lạt'), 'VCM9+H4')
+  const form = { get: key => ({ location: 'Thé Villa', lat: '11.9416', lng: '108.4383', map: pinMapUrl(11.9416, 108.4383) }[key]) }
+  assert.equal(readPlacePin(form).name, 'Thé Villa')
+  const labelOnly = { get: key => ({ location: 'Thé Villa', lat: '', lng: '', map: '' }[key]) }
+  assert.equal(readPlacePin(labelOnly).lat, null)
+})
+
+test('day pin list L and dir chips follow n<2 / n<=9 / n>9 rules', () => {
+  const hotel = { location: 'Hotel', lat: 11.94, lng: 108.44 }
+  const activity = (n) => ({ location: `Stop ${n}`, lat: 11.94 + n * 0.01, lng: 108.44 })
+  const two = dayPinState({ activities: [activity(1), activity(2)] }, [hotel])
+  assert.equal(two.pins.length, 4)
+  assert.equal(two.hotelPinned, true)
+  const chips = dayRouteChips(two.pins, { hotelPinned: true, dayNumber: 3 })
+  assert.equal(chips.length, 1)
+  assert.equal(chips[0].label, 'Xem lộ trình · Ngày 3')
+  assert.match(chips[0].href, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/)
+  assert.match(chips[0].href, /travelmode=driving/)
+  assert.doesNotMatch(chips[0].href, /9 điểm đầu/)
+  assert.deepEqual(dayRouteChips(two.pins.slice(0, 1), { hotelPinned: true, dayNumber: 1 }), [])
+  const many = dayPinState({ activities: Array.from({ length: 10 }, (_, i) => activity(i + 1)) }, [hotel])
+  assert.equal(many.pins.length, 12)
+  const split = dayRouteChips(many.pins, { hotelPinned: true, dayNumber: 1 })
+  assert.equal(split.length, 2)
+  assert.equal(split[0].label, 'Xem lộ trình đi')
+  assert.equal(split[1].label, 'Xem lộ trình về')
+  assert.match(split[0].href, /origin=11\.94,108\.44/)
+  const noHotel = dayPinState({ activities: [activity(1), { location: 'text only' }] }, [])
+  assert.equal(noHotel.pins.length, 1)
+  assert.equal(directionsUrl(asPin(1, 2, 'A'), asPin(3, 4, 'B'), [asPin(5, 6, 'C')]), 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4&travelmode=driving&waypoints=5,6')
 })
 
 test('Vietnamese amounts use whole VND and trip days handle month boundaries', () => {

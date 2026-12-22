@@ -6,7 +6,8 @@ Source of truth: [FastAPI routes](../../backend/app/main.py), [store](../../back
 |---|---|
 | `GET /health` | Process status, not database readiness. |
 | `GET /weather` | Open-Meteo geocoding + hourly forecast for a `date` and activity `location`. Optional `city` (trip title) is geocoded when the venue misses. No auth, no API key. Fail closed: `{ "hours": [] }`. |
-| `GET /journey` | Nominatim geocoding of repeated `stop` query values, then straight-line km between consecutive measurable stops. No auth, no API key. Fail closed: `{ "km": null }`. |
+| `GET /places` | Nominatim search for up to five picker matches. Query `q` plus optional `city` bias (trip title). No auth, no API key. Fail closed: `[]`. Not used for km. |
+| `GET /journey` | OSRM driving km for repeated `pin=lat,lng` waypoints (confirmed pins only). `stop` names are ignored and never geocoded. No auth, no API key, no Google Routes. Fail closed: `{ "km": null }`. Cache ≥24h. |
 | `POST /trips`, `GET /trips` | Create/list for authenticated user. |
 | `GET /trips/{id}` | Trip access through user identity or `X-Trip-View-Key`; activates matching pending editor. |
 | `PUT /trips/{id}`, `DELETE /trips/{id}` | Authenticated mutation/deletion with `If-Match`; permissions enforced in store. |

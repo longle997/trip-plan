@@ -1,6 +1,7 @@
 import Icon, { ColumnLabel } from './Icons.jsx'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
+import { addDate, dayPinState, dayRouteChips, formatDate, formatMoney, mapUrl, newId, readPlacePin } from './model.js';
+import PlacePicker from './PlacePicker.jsx';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
 import {
@@ -12,7 +13,7 @@ import {
   rememberSelectedDay,
 } from './itineraryDay.js';
 import { getDayJourney, getDayWeather } from './service.js';
-import { dayStops, formatKm, loadDayJourney } from './journey.js';
+import { dayStops, formatKm, loadDayJourney, pinCacheKey } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
@@ -61,14 +62,35 @@ export function JourneyChip({ dayIndex, km, className }) {
   )
 }
 
-export function DayGroup({ day, index, allDays, columnCount, journeyKm, children }) {
+export function RouteChips({ chips, className }) {
+  if (!chips?.length) return null
+  return (
+    <div className={['route-chips', chips.length > 1 ? 'route-chips-split' : '', className].filter(Boolean).join(' ')}>
+      {chips.map(chip => (
+        <a
+          key={chip.key}
+          className="map-link route-chip"
+          href={chip.href}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Icon name="route" /> {chip.label}
+        </a>
+      ))}
+    </div>
+  )
+}
+
+export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChips, children }) {
+  const showTools = allDays && (routeChips?.length || formatKm(journeyKm))
   return <tbody>
     {allDays && <tr className="itinerary-day-heading"><th scope="rowgroup" colSpan={columnCount}>
       <Icon name="itinerary" /> <span>Ngày {index + 1}</span>
       {day.date && <time dateTime={day.date}>{formatDate(day.date)}</time>}
     </th></tr>}
-    {allDays && formatKm(journeyKm) && (
+    {showTools && (
       <tr className="journey-day-row"><th scope="rowgroup" colSpan={columnCount}>
+        <RouteChips chips={routeChips} />
         <JourneyChip dayIndex={index} km={journeyKm} />
       </th></tr>
     )}
@@ -95,7 +117,7 @@ function ParticipantPicker({ people, choice, currentIds }) {
   </>
 }
 
-export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, people = [], currentIds, linkedExpense, participantChoice, onSave, close }) {
+export function ActivityForm({ days, dayId, activity, draftName, columns, hourly, people = [], currentIds, linkedExpense, participantChoice, city = '', onSave, close }) {
   const payerMatches = people.filter(person => person.name === linkedExpense?.payer)
   const defaultPayer = participantChoice?.payerId || (payerMatches.length === 1 ? payerMatches[0].id : '')
   const memberIds = currentIds || new Set(people.map(person => person.id))
@@ -118,9 +140,15 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
           <input name="time" type="time" defaultValue={activity?.time} />
         </Field>
       </FieldGroup>
-      <FieldGroup title="Ở ĐÂU">
-        <Field label="Địa điểm">
-          <input name="location" defaultValue={activity?.location} maxLength={160} />
+      <FieldGroup>
+        <Field label="Địa điểm" optional>
+          <PlacePicker
+            defaultValue={activity?.location}
+            defaultMap={activity?.map}
+            defaultLat={activity?.lat}
+            defaultLng={activity?.lng}
+            city={city}
+          />
         </Field>
       </FieldGroup>
       <FieldGroup title="LÀM GÌ">
@@ -175,13 +203,16 @@ export function openActivityEditor({
 
     const dayId = data.get('dayId');
     const time = data.get('time');
+    const pin = readPlacePin(data, activity)
     const updated = {
       ...activity,
       id: activity?.id || newId(),
       name,
       detail: '',
-      location,
-      map: '',
+      location: pin.name || location,
+      map: pin.map || '',
+      lat: pin.lat,
+      lng: pin.lng,
       time,
       part: data.get('part') || activity?.part || periodForTime(time),
       note: data.get('note').trim(),
@@ -220,6 +251,7 @@ export function openActivityEditor({
       dayId={day?.id || availableDays[0].id}
       activity={activity}
       draftName={draftName}
+      city={trip.title}
       columns={columns}
       hourly={trip.mode === 'hourly'}
       people={selectablePeople}
@@ -337,7 +369,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const city = tripCity(trip);
   const hotels = trip.hotels;
   const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
-  const journeyKey = visibleDays.map(day => `${day.id}:${dayStops(day, hotels).join('|')}`).join('||');
+  const journeyKey = visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||');
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
@@ -457,8 +489,13 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const columnProps = { columns, editable, busy, modal, onChange: changeColumns };
   const allDays = effectiveIndex < 0;
   const visibleColumnCount = 5 + columns.length + Number(editable);
+  const selectedDayModel = !allDays && visibleDays[0] ? visibleDays[0] : null
+  const selectedDayIndex = selectedDayModel ? days.indexOf(selectedDayModel) : -1
+  const selectedPinState = selectedDayModel ? dayPinState(selectedDayModel, hotels) : { pins: [], hotelPinned: false }
 
   function renderDay(day, dayIndex) {
+    const pinState = dayPinState(day, hotels)
+    const routeChips = dayRouteChips(pinState.pins, { hotelPinned: pinState.hotelPinned, dayNumber: dayIndex + 1 })
     const displayedActivities = hourly ? day.activities : [...day.activities].sort((a, b) => {
       const rank = activity => {
         const index = periods.findIndex(([id]) => id === (activity.part || periodForTime(activity.time)));
@@ -467,7 +504,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
       return rank(a) - rank(b);
     });
     return (
-      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount} journeyKm={journeyByDay[day.id]}>
+      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount} journeyKm={journeyByDay[day.id]} routeChips={routeChips}>
         {day.activities.length === 0 && (
           <tr>
             <td className="empty-table-message" colSpan={visibleColumnCount}>
@@ -483,7 +520,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           const part = activity.part || periodForTime(activity.time);
           const previous = displayedActivities[index - 1];
           const previousPart = previous && (previous.part || periodForTime(previous.time));
-          const locationUrl = mapUrl(activity.location);
+          const locationUrl = mapUrl(activity.location, activity.map);
           const spend = activitySpendTotal(trip.expenses, activity.id);
           const showMore = Boolean(activity.note) || spend > 0;
           const dayHours = weatherByDay[day.id]?.hours;
@@ -586,12 +623,18 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         )}
       </div>
 
-      {!allDays && visibleDays[0] && (
-        <JourneyChip
-          className="journey-chip-selected"
-          dayIndex={days.indexOf(visibleDays[0])}
-          km={journeyByDay[visibleDays[0].id]}
-        />
+      {selectedDayModel && (
+        <>
+          <RouteChips
+            className="route-chips-selected"
+            chips={dayRouteChips(selectedPinState.pins, { hotelPinned: selectedPinState.hotelPinned, dayNumber: selectedDayIndex + 1 })}
+          />
+          <JourneyChip
+            className="journey-chip-selected"
+            dayIndex={selectedDayIndex}
+            km={journeyByDay[selectedDayModel.id]}
+          />
+        </>
       )}
       <div className="table-tools itinerary-tools">
         <div className="table-tools-left">

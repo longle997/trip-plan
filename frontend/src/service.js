@@ -228,12 +228,31 @@ export async function getDayWeather(date, location, city) {
   }
 }
 
-export async function getDayJourney(stops) {
-  const places = (stops || []).map(stop => String(stop || '').trim()).filter(Boolean)
-  if (places.length < 2) return null
+export async function searchPlaces(query, city) {
+  const q = String(query || '').trim()
+  if (q.length < 2) return []
   try {
     const base = (apiBase || '/api').replace(/\/$/, '')
-    const query = places.map(place => `stop=${encodeURIComponent(place)}`).join('&')
+    const fallback = String(city || '').trim()
+    const suffix = fallback ? `&city=${encodeURIComponent(fallback)}` : ''
+    const result = await fetch(`${base}/places?q=${encodeURIComponent(q)}${suffix}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!result.ok) return []
+    const body = await result.json()
+    return Array.isArray(body) ? body.slice(0, 5) : []
+  } catch {
+    return []
+  }
+}
+
+export async function getDayJourney(pins) {
+  const points = (pins || []).filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
+  if (points.length < 2) return null
+  try {
+    const base = (apiBase || '/api').replace(/\/$/, '')
+    const query = points.map(pin => `pin=${encodeURIComponent(`${pin.lat},${pin.lng}`)}`).join('&')
     const result = await fetch(`${base}/journey?${query}`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',

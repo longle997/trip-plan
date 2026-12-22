@@ -11,7 +11,8 @@ flowchart LR
   API --> Auth[Supabase Auth]
   API --> Storage[Private Storage]
   API --> Weather[Open-Meteo forecast]
-  API --> Geo[Nominatim geocode]
+  API --> Geo[Nominatim picker]
+  API --> Osrm[OSRM driving]
 ```
 
 ```mermaid

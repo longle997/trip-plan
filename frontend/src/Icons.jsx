@@ -10,6 +10,7 @@ const paths = {
   custom: <><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></>,
   caretSquare: <path d="m6 9 6 6 6-6"/>,
   pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+  route: <><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 7.2c2.4 0 3.6 2 5.2 4.8 1.4 2.4 2.6 4.2 4.6 4.2"/></>,
   edit: <><path d="m4 20 4-.8L19 8.2 15.8 5 4.8 16zM14.5 6.3l3.2 3.2"/><path d="M4 20h16"/></>,
   add: <path d="M12 5v14M5 12h14"/>,
   delete: <><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5M14 11v5"/></>,
