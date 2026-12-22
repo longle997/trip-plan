@@ -12,10 +12,19 @@ function indexedDb() {
         objectStore() { return {
           get(id) {
             const request = {}
-            queueMicrotask(() => { request.result = records.get(id); request.onsuccess(); if (!tx.aborted) queueMicrotask(() => tx.oncomplete()) })
+            queueMicrotask(() => { request.result = records.get(id); request.onsuccess(); if (!tx.aborted) queueMicrotask(() => tx.oncomplete?.()) })
             return request
           },
-          put(value) { records.set(value.id, structuredClone(value)); queueMicrotask(() => tx.oncomplete()) },
+          getAll() {
+            const request = {}
+            queueMicrotask(() => {
+              request.result = [...records.values()].map(value => structuredClone(value))
+              request.onsuccess()
+              if (!tx.aborted) queueMicrotask(() => tx.oncomplete?.())
+            })
+            return request
+          },
+          put(value) { records.set(value.id, structuredClone(value)); queueMicrotask(() => tx.oncomplete?.()) },
           delete(id) { records.delete(id) },
         } },
         abort() { tx.aborted = true; queueMicrotask(() => tx.onabort()) },
@@ -40,6 +49,10 @@ test('only the owner can delete a current trip, which then becomes inaccessible'
     assert.equal((await service.getTrip(trip.id, '', owner)).trip.title, 'Kyoto')
     await service.deleteTrip(withMember, owner)
     await assert.rejects(service.getTrip(trip.id, '', owner))
+    const listed = await service.listTrips({ id: 'other@tripplan.example' })
+    assert.equal(listed.trips.some(trip => trip.id === 'sample-trip'), false)
+    const demoListed = await service.listTrips({ id: 'demo@tripplan.example' })
+    assert.equal(demoListed.trips.some(trip => trip.id === 'sample-trip' && trip.role === 'owner'), true)
     const sampleLink = await service.openSample()
     const sampleOwner = { id: 'demo@tripplan.example' }
     const oldSample = (await service.getTrip(sampleLink.id, '', sampleOwner)).trip

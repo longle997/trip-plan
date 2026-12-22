@@ -15,6 +15,7 @@ const authCallbackMarker = typeof window === 'undefined' ? null : new URL(window
 const auth = !demo && authUrl && authKey ? createClient(authUrl, authKey) : null
 const recoveryWatcher = createRecoveryWatcher(auth)
 const sessionKey = 'tripplan:demo-user'
+const demoOwnerEmail = 'demo@tripplan.example'
 const unavailable = 'Không tìm thấy chuyến đi hoặc bạn chưa được cấp quyền truy cập.'
 const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
 const revisionConflict = () => Object.assign(new Error('Chuyến đi vừa được cập nhật.'), { code: 'revision_conflict' })
@@ -142,7 +143,9 @@ export async function signIn(email, password) {
   const address = email.trim().toLowerCase()
   if (demo) {
     sessionStorage.setItem(sessionKey, address)
-    return demoUser(address)
+    const user = demoUser(address)
+    await ensureDemoSample(user)
+    return user
   }
   if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
   const { data, error } = await auth.auth.signInWithPassword({ email: address, password })
@@ -202,6 +205,11 @@ export async function openSample() {
     if (!existing) put(trip)
     return { id: trip.id, key: trip.shareKey }
   }))
+}
+
+function ensureDemoSample(user) {
+  if (!demo || user?.id !== demoOwnerEmail) return Promise.resolve()
+  return openSample()
 }
 
 export function getTrip(id, key, user) {
@@ -267,6 +275,7 @@ export async function getDayJourney(pins) {
 export async function listTrips(user) {
   if (!user) throw new Error('Vui lòng đăng nhập để xem chuyến đi.')
   if (!demo) return request('/trips')
+  await ensureDemoSample(user)
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
     const tx = db.transaction('trips', 'readonly')

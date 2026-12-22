@@ -30,7 +30,7 @@ sequenceDiagram
   end
 ```
 
-The diagram is source-derived, not a recorded request. The backend checks auth with Supabase and uses a transaction/revision claim; see [revision migration](../../supabase/migrations/20261205000001_tripplan_revision.sql). `vercel.json` describes frontend/backend routing; deployment health and external services were not verified here. Browser demo data is independent of backend data.
+The diagram is source-derived, not a recorded request. The backend checks auth with Supabase and uses a transaction/revision claim; see [revision migration](../../supabase/migrations/20261205000001_tripplan_revision.sql). `vercel.json` describes frontend/backend routing; deployment health and external services were not verified here. Browser demo data is independent of backend data: with no `VITE_API_BASE_URL`, trips live in IndexedDB; `/api` still proxies weather, Nominatim places and OSRM km to `:8000`. Signing in as `demo@tripplan.example` seeds `sample-trip` when it is absent.
 
 ## Integration and deployment boundaries
 
