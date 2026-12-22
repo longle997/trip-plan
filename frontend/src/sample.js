@@ -8,6 +8,7 @@ export function sampleTrip() {
   return {
     ...newTrip({ title: 'Tokyo & Kyoto', mode: 'parts', userId: 'demo@tripplan.example' }),
     id: 'sample-trip',
+    timeZone: 'Asia/Tokyo',
     members: ['member@tripplan.example'],
     days: [
       { id: 'day-1', date: '2026-07-18', activities: [

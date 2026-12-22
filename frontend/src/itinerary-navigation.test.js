@@ -22,6 +22,29 @@ function localToday() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+test('off-trip days hide the hôm nay label', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const trip = { mode: 'parts', columns: {}, timeZone: 'UTC', days: [{ id: 'd1', date: '2020-01-01', activities: [{ id: 'a', name: 'Past' }] }] }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.doesNotMatch(html, /Hôm nay/)
+  } finally { await server.close() }
+})
+
+test('on-trip days can show the hôm nay label', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { default: Itinerary } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { isoDateInTimeZone } = await server.ssrLoadModule('/src/itineraryDay.js')
+    const today = isoDateInTimeZone('UTC')
+    const trip = { mode: 'parts', columns: {}, timeZone: 'UTC', days: [{ id: 'd1', date: today, activities: [{ id: 'a', name: 'Now' }] }, { id: 'd2', date: '2099-01-01', activities: [] }] }
+    const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
+    assert.match(html, /Hôm nay/)
+    assert.equal((html.match(/Hôm nay/g) || []).length, 2, 'mobile snap and desktop stepper each mark today')
+  } finally { await server.close() }
+})
+
 test('itinerary offers day navigation and retains all-days view', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
