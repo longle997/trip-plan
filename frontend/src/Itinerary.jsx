@@ -13,7 +13,7 @@ import {
   rememberSelectedDay,
 } from './itineraryDay.js';
 import { getDayJourney, getDayWeather } from './service.js';
-import { dayStops, formatKm, loadDayJourney, pinCacheKey } from './journey.js';
+import { DEFAULT_JOURNEY_MODE, JOURNEY_MODES, dayStops, formatKm, journeyMode, loadDayJourney, pinCacheKey } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
@@ -61,6 +61,26 @@ export function JourneyChip({ dayIndex, km, className }) {
   )
 }
 
+export function JourneyModeSwitch({ value, onChange }) {
+  const mode = journeyMode(value)
+  return (
+    <div className="journey-mode" role="radiogroup" aria-label="Phương tiện đo quãng đường">
+      {JOURNEY_MODES.map(item => (
+        <button
+          key={item.id}
+          type="button"
+          role="radio"
+          aria-checked={mode === item.id}
+          aria-pressed={mode === item.id}
+          onClick={() => onChange?.(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function RouteChips({ chips, className }) {
   if (!chips?.length) return null
   return (
@@ -80,12 +100,18 @@ export function RouteChips({ chips, className }) {
   )
 }
 
-export function DayRouteTools({ chips, dayIndex, km, className }) {
-  if (!chips?.length && !formatKm(km)) return null
+export function DayRouteTools({ chips, dayIndex, km, className, mode, onModeChange }) {
+  const showMode = typeof onModeChange === 'function'
+  if (!chips?.length && !formatKm(km) && !showMode) return null
   return (
     <div className={['day-route-tools', chips?.length > 1 ? 'day-route-tools-split' : '', className].filter(Boolean).join(' ')}>
       <RouteChips chips={chips} />
-      <JourneyChip dayIndex={dayIndex} km={km} />
+      {(formatKm(km) || showMode) && (
+        <div className="journey-meter">
+          <JourneyChip dayIndex={dayIndex} km={km} />
+          {showMode && <JourneyModeSwitch value={mode} onChange={onModeChange} />}
+        </div>
+      )}
     </div>
   )
 }
@@ -330,6 +356,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [newActivityId, setNewActivityId] = useState(null);
   const [weatherByDay, setWeatherByDay] = useState({});
   const [journeyByDay, setJourneyByDay] = useState({});
+  const [journeyProfile, setJourneyProfile] = useState(DEFAULT_JOURNEY_MODE);
   const [, setTripDayTick] = useState(0);
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
@@ -377,7 +404,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const city = tripCity(trip);
   const hotels = trip.hotels;
   const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
-  const journeyKey = visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||');
+  const journeyKey = `${journeyMode(journeyProfile)}||${visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||')}`;
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
@@ -393,7 +420,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   }, [weatherKey]);
   useEffect(() => {
     let cancelled = false;
-    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels))]);
+    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels), journeyProfile)]);
     Promise.all(jobs).then(entries => {
       if (cancelled) return;
       setJourneyByDay(Object.fromEntries(entries.filter(([, km]) => km != null)));
@@ -631,14 +658,24 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         )}
       </div>
 
-      {selectedDayModel && (
+      {selectedDayModel ? (
         <DayRouteTools
           className="day-route-tools-selected"
           chips={dayRouteChips(selectedPinState.pins, { hotelPinned: selectedPinState.hotelPinned, dayNumber: selectedDayIndex + 1 })}
           dayIndex={selectedDayIndex}
           km={journeyByDay[selectedDayModel.id]}
+          mode={journeyProfile}
+          onModeChange={selectedPinState.pins.length >= 2 ? setJourneyProfile : undefined}
         />
-      )}
+      ) : days.some(day => dayStops(day, hotels).length >= 2) ? (
+        <DayRouteTools
+          className="day-route-tools-selected"
+          chips={[]}
+          dayIndex={0}
+          mode={journeyProfile}
+          onModeChange={setJourneyProfile}
+        />
+      ) : null}
       <div className="table-tools itinerary-tools">
         <div className="table-tools-left">
           {days.length ? <div className="day-navigation" aria-label="Chọn ngày lịch trình">

@@ -256,13 +256,18 @@ async def place_suggestions(request: Request, q: str = '', city: str = ''):
 
 
 @app.get('/journey')
-async def itinerary_journey(request: Request, pin: list[str] = Query(default=[]), stop: list[str] = Query(default=[])):
+async def itinerary_journey(
+    request: Request,
+    pin: list[str] = Query(default=[]),
+    stop: list[str] = Query(default=[]),
+    profile: str = 'driving',
+):
     del stop  # Place names must never be geocoded for km.
     client = getattr(request.app.state, 'weather_client', None) or getattr(request.app.state, 'auth_client', None)
     if client is not None:
-        return await day_journey(pin, client)
+        return await day_journey(pin, client, profile)
     async with httpx.AsyncClient() as fallback:
-        return await day_journey(pin, fallback)
+        return await day_journey(pin, fallback, profile)
 
 
 @app.post('/trips', status_code=201)

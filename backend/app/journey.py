@@ -1,4 +1,4 @@
-"""OSRM driving distance for confirmed itinerary pins. Never Nominatim or haversine km."""
+"""OSRM route distance for confirmed itinerary pins. Never Nominatim or haversine km."""
 from __future__ import annotations
 
 import asyncio
@@ -6,7 +6,9 @@ import time
 
 import httpx
 
-OSRM_URL = 'https://router.project-osrm.org/route/v1/driving'
+OSRM_HOST = 'router.project-osrm.org'
+OSRM_PROFILES = frozenset({'driving', 'bike', 'foot'})
+DEFAULT_PROFILE = 'driving'
 USER_AGENT = 'TripPlan/1.0 (https://github.com/longle997/trip-plan)'
 CACHE_TTL_SECONDS = 24 * 60 * 60
 FAILURE_TTL_SECONDS = 60
@@ -14,7 +16,7 @@ MAX_PINS = 40
 TIMEOUT = 8.0
 MIN_INTERVAL_SECONDS = 1.0
 
-_CACHE: dict[tuple[str, ...], tuple[float, dict, bool]] = {}
+_CACHE: dict[tuple, tuple[float, dict, bool]] = {}
 _LOCK = asyncio.Lock()
 _LAST_CALL = 0.0
 
@@ -25,6 +27,11 @@ def clear_cache():
 
 def empty_journey():
     return {'km': None}
+
+
+def journey_profile(value):
+    text = str(value or '').strip().lower()
+    return text if text in OSRM_PROFILES else DEFAULT_PROFILE
 
 
 def _parse_pin(value):
@@ -61,11 +68,12 @@ async def _throttle():
         _LAST_CALL = time.monotonic()
 
 
-async def day_journey(pins, client: httpx.AsyncClient):
+async def day_journey(pins, client: httpx.AsyncClient, profile: str = DEFAULT_PROFILE):
     cleaned = _clean_pins(pins)
     if len(cleaned) < 2:
         return empty_journey()
-    key = tuple(f'{lng:.6f},{lat:.6f}' for lng, lat in cleaned)
+    mode = journey_profile(profile)
+    key = (mode, *tuple(f'{lng:.6f},{lat:.6f}' for lng, lat in cleaned))
     cached = _CACHE.get(key)
     now = time.monotonic()
     if cached:
@@ -77,7 +85,7 @@ async def day_journey(pins, client: httpx.AsyncClient):
     await _throttle()
     try:
         response = await client.get(
-            f'{OSRM_URL}/{path}',
+            f'https://{OSRM_HOST}/route/v1/{mode}/{path}',
             params={'overview': 'false'},
             headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
             timeout=TIMEOUT,

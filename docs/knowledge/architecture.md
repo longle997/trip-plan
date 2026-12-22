@@ -12,7 +12,7 @@ flowchart LR
   API --> Storage[Private Storage]
   API --> Weather[Open-Meteo forecast]
   API --> Geo[Nominatim picker]
-  API --> Osrm[OSRM driving]
+  API --> Osrm[OSRM driving bike foot]
 ```
 
 ```mermaid

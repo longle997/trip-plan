@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { activityPlaces, clearJourneyCache, dayStops, formatKm, hotelLocation, loadDayJourney } from './journey.js'
+import { activityPlaces, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyMode, loadDayJourney } from './journey.js'
 import { asPin } from './model.js'
 
 test('hotel and activity places skip empty locations', () => {
@@ -55,6 +55,14 @@ test('Vietnamese km labels hide empty and use a comma decimal', () => {
   assert.equal(formatKm(undefined), '')
 })
 
+test('journey mode maps Vietnamese vehicle labels to OSRM profiles', () => {
+  assert.equal(journeyMode('driving'), 'driving')
+  assert.equal(journeyMode('bike'), 'bike')
+  assert.equal(journeyMode('foot'), 'foot')
+  assert.equal(journeyMode('transit'), 'driving')
+  assert.equal(journeyMode(''), 'driving')
+})
+
 test('loadDayJourney hides missing or unmeasurable totals', async () => {
   clearJourneyCache()
   const a = asPin(35.66, 139.70, 'A')
@@ -67,6 +75,16 @@ test('loadDayJourney hides missing or unmeasurable totals', async () => {
   assert.equal(await loadDayJourney(async () => ({ km: null }), [c, d]), null)
   assert.equal(await loadDayJourney(async () => { throw new Error('nope') }, [e, f]), null)
   assert.equal(await loadDayJourney(async () => ({ km: 18 }), [a]), null)
+  const profiles = []
+  await loadDayJourney(async (_pins, profile) => {
+    profiles.push(profile)
+    return { km: 1 }
+  }, [a, b], 'bike')
+  await loadDayJourney(async (_pins, profile) => {
+    profiles.push(profile)
+    return { km: 2 }
+  }, [a, b], 'foot')
+  assert.deepEqual(profiles, ['bike', 'foot'])
 })
 
 test('journey chip matches Figma copy and stays off empty days', async () => {
@@ -79,13 +97,23 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.match(chip, /class="journey-chip"/)
     assert.equal(renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: null })), '')
     const row = renderToStaticMarkup(React.createElement(DayRouteTools, {
-      chips: [{ key: 'route', label: 'Xem lộ trình', href: 'https://www.google.com/maps/dir/?api=1' }],
+      chips: [{ key: 'route', label: 'Xem lộ trình', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' }],
       dayIndex: 0,
       km: 28.6,
+      mode: 'driving',
+      onModeChange() {},
     }))
     assert.match(row, /day-route-tools/)
     assert.match(row, /Xem lộ trình/)
     assert.match(row, /Tổng 28,6 km/)
+    assert.match(row, /journey-mode/)
+    assert.match(row, />ôtô</)
+    assert.match(row, />xe máy</)
+    assert.match(row, />đi bộ</)
+    assert.match(row, /aria-pressed="true"[^>]*>ôtô</)
+    assert.match(row, /origin=35\.71,139\.79/)
+    assert.match(row, /travelmode=driving/)
+    assert.doesNotMatch(row, /class="button[^"]*"[^>]*>ôtô/)
     const group = renderToStaticMarkup(React.createElement('table', null,
       React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 0, allDays: true, columnCount: 5, journeyKm: 12.5 },
         React.createElement('tr', null, React.createElement('td', null, 'Activity')))))

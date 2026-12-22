@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { newId, newTrip, roleFor } from './model.js'
+import { journeyMode } from './journey.js'
 import { sampleTrip } from './sample.js'
 import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
 import { createRecoveryWatcher } from './authRecovery.js'
@@ -255,12 +256,16 @@ export async function searchPlaces(query, city) {
   }
 }
 
-export async function getDayJourney(pins) {
+export async function getDayJourney(pins, profile) {
   const points = (pins || []).filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (points.length < 2) return null
   try {
+    const mode = journeyMode(profile)
     const base = (apiBase || '/api').replace(/\/$/, '')
-    const query = points.map(pin => `pin=${encodeURIComponent(`${pin.lat},${pin.lng}`)}`).join('&')
+    const query = [
+      ...points.map(pin => `pin=${encodeURIComponent(`${pin.lat},${pin.lng}`)}`),
+      `profile=${encodeURIComponent(mode)}`,
+    ].join('&')
     const result = await fetch(`${base}/journey?${query}`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',

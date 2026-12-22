@@ -46,6 +46,30 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any('nominatim' in url for url in self.calls))
         self.assertIn('/route/v1/driving/', self.calls[0])
         self.assertIn('108.44,11.94', self.calls[0])
+        self.assertNotIn('nominatim', self.calls[0])
+
+    async def test_osrm_profile_bike_and_foot_and_unknown_defaults_driving(self):
+        pins = [('pin', '11.94,108.44'), ('pin', '11.95,108.45')]
+        bike = await self.client.get('/journey', params=[*pins, ('profile', 'bike')])
+        self.assertEqual(bike.json(), {'km': 18.4})
+        self.assertIn('/route/v1/bike/', self.calls[-1])
+        self.assertIn('108.44,11.94', self.calls[-1])
+        foot = await self.client.get('/journey', params=[*pins, ('profile', 'foot')])
+        self.assertEqual(foot.json(), {'km': 18.4})
+        self.assertIn('/route/v1/foot/', self.calls[-1])
+        unknown = await self.client.get('/journey', params=[*pins, ('profile', 'transit')])
+        self.assertEqual(unknown.json(), {'km': 18.4})
+        self.assertIn('/route/v1/driving/', self.calls[-1])
+
+    async def test_profile_cache_is_separate(self):
+        pins = [('pin', '11.94,108.44'), ('pin', '11.95,108.45')]
+        await self.client.get('/journey', params=[*pins, ('profile', 'driving')])
+        first = len(self.calls)
+        await self.client.get('/journey', params=[*pins, ('profile', 'driving')])
+        self.assertEqual(len(self.calls), first)
+        await self.client.get('/journey', params=[*pins, ('profile', 'bike')])
+        self.assertEqual(len(self.calls), first + 1)
+        self.assertIn('/route/v1/bike/', self.calls[-1])
 
     async def test_name_stops_never_geocode_and_hide_km(self):
         named = await self.client.get('/journey', params=[('stop', 'Thé Villa'), ('stop', 'Jamaica')])

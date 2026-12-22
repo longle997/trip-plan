@@ -1,6 +1,18 @@
 import { dayPinState } from './model.js'
 
+export const JOURNEY_MODES = [
+  { id: 'driving', label: 'ôtô' },
+  { id: 'bike', label: 'xe máy' },
+  { id: 'foot', label: 'đi bộ' },
+]
+export const DEFAULT_JOURNEY_MODE = 'driving'
+
 const pending = new Map()
+
+export function journeyMode(value) {
+  const id = String(value || '').trim().toLowerCase()
+  return JOURNEY_MODES.some(mode => mode.id === id) ? id : DEFAULT_JOURNEY_MODE
+}
 
 export function clearJourneyCache() {
   pending.clear()
@@ -42,14 +54,15 @@ export function pinCacheKey(pins) {
     .join('|')
 }
 
-export async function loadDayJourney(getDayJourney, pins) {
+export async function loadDayJourney(getDayJourney, pins, profile) {
   if (!Array.isArray(pins) || pins.length < 2 || typeof getDayJourney !== 'function') return null
   const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (cleaned.length < 2) return null
-  const key = pinCacheKey(cleaned)
+  const mode = journeyMode(profile)
+  const key = `${mode}|${pinCacheKey(cleaned)}`
   if (pending.has(key)) return pending.get(key)
   const request = Promise.resolve()
-    .then(() => getDayJourney(cleaned))
+    .then(() => getDayJourney(cleaned, mode))
     .then(body => {
       const km = Number(body?.km)
       return Number.isFinite(km) && km > 0 ? km : null
