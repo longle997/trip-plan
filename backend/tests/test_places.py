@@ -17,6 +17,8 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
                 query = request.url.params.get('q') or ''
                 self.assertEqual(request.url.params.get('addressdetails'), '1')
                 self.assertIsNone(request.url.params.get('countrycodes'))
+                self.assertIsNone(request.url.params.get('viewbox'))
+                self.assertIsNone(request.url.params.get('bounded'))
                 if query == 'missing, Đà Lạt':
                     return httpx.Response(200, json=[])
                 if query == 'sakura house, Tokyo & Kyoto':
@@ -95,7 +97,8 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
         queries = [parse_qs(urlparse(url).query).get('q', [''])[0] for url in self.calls]
         self.assertIn('sakura house, Tokyo', queries)
         self.assertNotIn('sakura house, Tokyo & Kyoto', queries)
-        self.assertFalse(any('countrycodes=' in url for url in self.calls))
+        self.assertFalse(any('Kyoto' in q and 'Tokyo' in q for q in queries))
+        self.assertFalse(any('viewbox=' in url or 'bounded=' in url for url in self.calls))
 
     async def test_empty_query_hides_suggestions(self):
         empty = await self.client.get('/places', params={'q': 'x'})
@@ -105,7 +108,7 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
     def test_query_variants_split_compound_city(self):
         self.assertEqual(
             places.query_variants('sakura house', 'Tokyo & Kyoto'),
-            ['sakura house, Tokyo', 'sakura house, Kyoto', 'sakura house'],
+            ['sakura house, Tokyo', 'sakura house', 'sakura house Tokyo'],
         )
         self.assertEqual(
             places.query_variants('Thé Villa', 'Đà Lạt'),

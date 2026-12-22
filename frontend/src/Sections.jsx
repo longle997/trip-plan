@@ -9,6 +9,7 @@ import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, F
 import Favourite from './Favourite.jsx'
 import { formatDate, formatMoney, mapUrl, newId, readPlacePin } from './model.js'
 import PlacePicker from './PlacePicker.jsx'
+import { tripCity } from './weather.js'
 import { activityOptions } from './activityExpense.js'
 import { expenseSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 
@@ -504,7 +505,7 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
             defaultMap={hotel?.map}
             defaultLat={hotel?.lat}
             defaultLng={hotel?.lng}
-            city={trip.title}
+            city={tripCity(trip)}
             required
           />
         </Field>

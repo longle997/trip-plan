@@ -64,13 +64,12 @@ def query_variants(query, city):
         seen.add(key)
         variants.append(text)
 
-    for token in city_tokens(city)[:2]:
-        if token.casefold() not in folded:
-            add(f'{place}, {token}')
+    token = (city_tokens(city) or [''])[0]
+    if token and token.casefold() not in folded:
+        add(f'{place}, {token}')
     add(place)
-    for token in city_tokens(city)[:1]:
-        if token.casefold() not in folded:
-            add(f'{place} {token}')
+    if token and token.casefold() not in folded:
+        add(f'{place} {token}')
     return variants[:MAX_LOOKUPS]
 
 
@@ -152,7 +151,7 @@ async def search_places(query, city, client: httpx.AsyncClient):
     now = time.monotonic()
     if cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
-    cities = city_tokens(city)
+    cities = city_tokens(city)[:1]
     merged = []
     seen = set()
     try:

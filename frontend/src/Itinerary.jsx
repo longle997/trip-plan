@@ -285,7 +285,7 @@ export function openActivityEditor({
       dayId={day?.id || availableDays[0].id}
       activity={activity}
       draftName={draftName}
-      city={trip.title}
+      city={tripCity(trip)}
       columns={columns}
       hourly={trip.mode === 'hourly'}
       people={selectablePeople}
