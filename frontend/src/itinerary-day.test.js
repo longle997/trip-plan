@@ -1,12 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { forgetSelectedDay, initialSelectedDayId, isPastActivity, localIsoDate, rememberSelectedDay, resetSelectedDays } from './itineraryDay.js'
+import {
+  forgetSelectedDay,
+  initialSelectedDayId,
+  isHomNayDay,
+  isPastActivity,
+  isoDateInTimeZone,
+  localIsoDate,
+  msUntilNextMidnightInTimeZone,
+  rememberSelectedDay,
+  resetSelectedDays,
+  todayIsoInTripZone,
+  tripDayIncludesToday,
+} from './itineraryDay.js'
 
 const days = [
   { id: 'd1', date: '2026-01-01' },
   { id: 'd2', date: '2026-01-02' },
   { id: 'd3', date: '2026-01-03' },
 ]
+
+test('iso date in a trip time zone follows that zone\'s calendar', () => {
+  const when = new Date('2026-07-17T18:30:00Z')
+  assert.equal(isoDateInTimeZone('Asia/Tokyo', when), '2026-07-18')
+  assert.equal(isoDateInTimeZone('America/New_York', when), '2026-07-17')
+})
+
+test('hôm nay compares against trip zone and hides off-trip', () => {
+  const days = [
+    { id: 'd1', date: '2026-07-18' },
+    { id: 'd2', date: '2026-07-19' },
+  ]
+  const trip = { timeZone: 'Asia/Tokyo' }
+  const onTrip = new Date('2026-07-18T10:00:00+09:00')
+  const offTrip = new Date('2026-12-19T10:00:00+09:00')
+  assert.equal(todayIsoInTripZone(trip, onTrip), '2026-07-18')
+  assert.equal(tripDayIncludesToday(days, trip, onTrip), true)
+  assert.equal(isHomNayDay('2026-07-18', days, trip, onTrip), true)
+  assert.equal(isHomNayDay('2026-07-19', days, trip, onTrip), false)
+  assert.equal(tripDayIncludesToday(days, trip, offTrip), false)
+  assert.equal(isHomNayDay('2026-07-18', days, trip, offTrip), false)
+})
+
+test('next midnight in a time zone lands on the following iso day', () => {
+  const zone = 'Asia/Tokyo'
+  const before = new Date('2026-07-18T23:30:00+09:00')
+  const wait = msUntilNextMidnightInTimeZone(zone, before)
+  assert.ok(wait > 0 && wait < 31 * 60_000)
+  const after = new Date(before.getTime() + wait)
+  assert.equal(isoDateInTimeZone(zone, after), '2026-07-19')
+})
 
 test('local iso date uses the device calendar day, not UTC', () => {
   assert.equal(localIsoDate(new Date(2026, 0, 2, 0, 30)), '2026-01-02')

@@ -3,7 +3,14 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDate, formatDate, formatMoney, mapUrl, newId } from './model.js';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
-import { initialSelectedDayId, isPastActivity, rememberSelectedDay } from './itineraryDay.js';
+import {
+  effectiveTripTimeZone,
+  initialSelectedDayId,
+  isHomNayDay,
+  isPastActivity,
+  msUntilNextMidnightInTimeZone,
+  rememberSelectedDay,
+} from './itineraryDay.js';
 import { getDayJourney, getDayWeather } from './service.js';
 import { dayStops, formatKm, loadDayJourney } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
@@ -199,12 +206,25 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [newActivityId, setNewActivityId] = useState(null);
   const [weatherByDay, setWeatherByDay] = useState({});
   const [journeyByDay, setJourneyByDay] = useState({});
+  const [, setTripDayTick] = useState(0);
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
   const previousView = useRef({ selectedDay, displayMode });
   useEffect(() => {
     rememberSelectedDay(trip.id, selectedDay);
   }, [trip.id, selectedDay]);
+  useEffect(() => {
+    const zone = effectiveTripTimeZone(trip);
+    let timer
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        setTripDayTick(value => value + 1);
+        schedule();
+      }, msUntilNextMidnightInTimeZone(zone));
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [trip.id, trip.timeZone]);
   useLayoutEffect(() => {
     const previous = previousView.current;
     previousView.current = { selectedDay, displayMode };
@@ -555,16 +575,19 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           {days.length ? <div className="day-navigation" aria-label="Chọn ngày lịch trình">
             <div className="day-stepper">
             <button className="button button-small day-arrow" type="button" aria-label="Ngày trước" disabled={effectiveIndex <= 0} onClick={() => setSelectedDay(days[effectiveIndex - 1].id)}>‹</button>
-            <span className="day-current" aria-live="polite">{effectiveIndex < 0 ? 'Tất cả ngày' : <>{`Ngày ${effectiveIndex + 1}`}{days[effectiveIndex]?.date && <small>{formatDate(days[effectiveIndex].date)}</small>}</>}</span>
+            <span className="day-current" aria-live="polite">{effectiveIndex < 0 ? 'Tất cả ngày' : <>{`Ngày ${effectiveIndex + 1}`}{days[effectiveIndex]?.date && <small>{formatDate(days[effectiveIndex].date)}</small>}{isHomNayDay(days[effectiveIndex]?.date, days, trip) && <span className="day-today-label">Hôm nay</span>}</>}</span>
             <button className="button button-small day-arrow" type="button" aria-label="Ngày tiếp theo" disabled={effectiveIndex < 0 || effectiveIndex >= days.length - 1} onClick={() => setSelectedDay(days[effectiveIndex + 1].id)}>›</button>
             </div>
             <button className="button button-small day-desktop-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay(effectiveIndex < 0 ? days[0].id : 'all')}><Icon name="itinerary" />{effectiveIndex < 0 ? 'Chọn ngày đầu' : 'Tất cả ngày'}</button>
             <div className="mobile-day-navigation">
               <button className="button button-small mobile-day-all" type="button" aria-pressed={effectiveIndex < 0} onClick={() => setSelectedDay('all')}>Tất cả ngày</button>
               <div ref={dayStripRef} className={`mobile-day-strip${effectiveIndex >= 0 ? ' has-selected-day' : ''}`} role="group" aria-label="Chọn ngày lịch trình">
-                {days.map((day, index) => <button className="mobile-day-button" key={day.id} type="button" aria-pressed={effectiveIndex === index} onClick={() => setSelectedDay(day.id)}>
-                  <span>Ngày {index + 1}</span>{day.date && <small>{formatDate(day.date)}</small>}
-                </button>)}
+                {days.map((day, index) => {
+                  const homNay = isHomNayDay(day.date, days, trip)
+                  return <button className={`mobile-day-button${homNay ? ' has-today-label' : ''}`} key={day.id} type="button" aria-pressed={effectiveIndex === index} onClick={() => setSelectedDay(day.id)}>
+                    <span>Ngày {index + 1}</span>{day.date && <small>{formatDate(day.date)}</small>}{homNay ? <span className="day-today-label">Hôm nay</span> : null}
+                  </button>
+                })}
               </div>
             </div>
           </div> : <span className="day-range">Chưa có ngày</span>}
