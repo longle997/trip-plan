@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
@@ -38,7 +39,7 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
         date: '2026-12-30',
         activities: [
           { id: 'a', name: 'Thé Villa', location: 'Thé Villa', ...pin('Thé Villa', 11.9416, 108.4383), note: '', time: '10:00' },
-          { id: 'b', name: 'Hồ Xuân Hương', location: 'Hồ Xuân Hương', ...pin('Hồ Xuân Hương', 11.947, 108.442), note: '', time: '14:00' },
+          { id: 'b', name: 'Hồ Xuân Hương', location: 'Sacred Heart School, Kitazato Street, Shirokane, Minato, Tokyo, 108-0072, Nhật Bản', ...pin('Sacred Heart School, Kitazato Street, Shirokane, Minato, Tokyo, 108-0072, Nhật Bản', 11.947, 108.442), note: '', time: '14:00' },
         ],
       }],
     }
@@ -48,9 +49,12 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
     assert.match(view, /origin=11\.94,108\.44/)
     assert.match(view, /travelmode=driving/)
     assert.match(view, /journey-mode/)
-    assert.match(view, />ôtô</)
-    assert.match(view, />xe máy</)
-    assert.match(view, />đi bộ</)
+    assert.match(view, /aria-label="ôtô"/)
+    assert.match(view, /aria-label="xe máy"/)
+    assert.match(view, /aria-label="đi bộ"/)
+    assert.doesNotMatch(view, />ôtô</)
+    assert.doesNotMatch(view, />xe máy</)
+    assert.doesNotMatch(view, />đi bộ</)
     assert.doesNotMatch(view, /class="button[^"]*"[^>]*>ôtô/)
     assert.match(view, /Xem bản đồ/)
     assert.match(view, /maps\/search\/\?api=1&amp;query=Th%C3%A9%20Villa/)
@@ -59,6 +63,12 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
     assert.doesNotMatch(view, /Lộ trình đi/)
     assert.doesNotMatch(view, /Ghi chú chip|class="map-link"[^>]*>[\s\S]*Ghi chú/)
     assert.doesNotMatch(view, /leaflet|mapbox|in-app map/i)
+    assert.match(view, /title="Sacred Heart School, Kitazato Street, Shirokane, Minato, Tokyo, 108-0072, Nhật Bản"/)
+    const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8')
+    assert.match(css, /\.location-value \{[\s\S]*?text-overflow:\s*ellipsis/)
+    assert.match(css, /\.itinerary-location-line > span:not\(\.activity-weather\) \{[\s\S]*?text-overflow:\s*ellipsis/)
+    assert.match(css, /\.day-route-tools \{\s*flex-wrap:\s*nowrap/)
+    assert.match(css, /\.day-route-meter \{[\s\S]*?flex-direction:\s*row/)
     const unpinned = renderToStaticMarkup(React.createElement(Itinerary, {
       trip: { ...trip, hotels: [{ location: 'Đà Lạt' }], days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Text', location: 'Thé Villa', note: '', time: '10:00' }] }] },
       editable: false, busy: false, modal: {},

@@ -13,7 +13,7 @@ import {
   rememberSelectedDay,
 } from './itineraryDay.js';
 import { getDayJourney, getDayWeather } from './service.js';
-import { DEFAULT_JOURNEY_MODE, JOURNEY_MODES, dayStops, formatKm, journeyMode, loadDayJourney, pinCacheKey } from './journey.js';
+import { DEFAULT_JOURNEY_MODE, JOURNEY_MODES, dayStops, formatKm, journeyMode, loadDayJourney, peekJourneyKm, pinCacheKey } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
@@ -70,11 +70,12 @@ export function JourneyModeSwitch({ value, onChange }) {
           key={item.id}
           type="button"
           role="radio"
+          aria-label={item.label}
           aria-checked={mode === item.id}
           aria-pressed={mode === item.id}
           onClick={() => onChange?.(item.id)}
         >
-          {item.label}
+          <Icon name={item.icon} />
         </button>
       ))}
     </div>
@@ -106,8 +107,10 @@ export function DayRouteTools({ chips, dayIndex, km, className, mode, onModeChan
   return (
     <div className={['day-route-tools', chips?.length > 1 ? 'day-route-tools-split' : '', className].filter(Boolean).join(' ')}>
       <RouteChips chips={chips} />
-      <JourneyChip dayIndex={dayIndex} km={km} />
-      {showMode && <JourneyModeSwitch value={mode} onChange={onModeChange} />}
+      <div className="day-route-meter">
+        <JourneyChip dayIndex={dayIndex} km={km} />
+        {showMode && <JourneyModeSwitch value={mode} onChange={onModeChange} />}
+      </div>
     </div>
   )
 }
@@ -400,7 +403,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const city = tripCity(trip);
   const hotels = trip.hotels;
   const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
-  const journeyKey = `${journeyMode(journeyProfile)}||${visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||')}`;
+  const journeyKey = `${trip.id}||${journeyMode(journeyProfile)}||${visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||')}`;
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
@@ -416,9 +419,16 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   }, [weatherKey]);
   useEffect(() => {
     let cancelled = false;
-    setJourneyByDay({});
     const mode = journeyMode(journeyProfile);
-    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels), mode)]);
+    const cached = {};
+    const jobs = visibleDays.map(day => {
+      const pins = dayStops(day, hotels);
+      const meta = { tripId: trip.id, dayId: day.id };
+      const hit = peekJourneyKm(pins, mode, meta);
+      if (hit != null) cached[day.id] = hit;
+      return loadDayJourney(getDayJourney, pins, mode, meta).then(km => [day.id, km]);
+    });
+    setJourneyByDay(cached);
     Promise.all(jobs).then(entries => {
       if (cancelled) return;
       setJourneyByDay(Object.fromEntries(entries.filter(([, km]) => km != null)));
@@ -582,7 +592,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                     <Icon name="pin" />
                     <span className="itinerary-location-content">
                       <span className="itinerary-location-line">
-                        <span>{activity.location || 'Chưa có địa điểm'}</span>
+                        <span title={activity.location || undefined}>{activity.location || 'Chưa có địa điểm'}</span>
                         <WeatherHint slot={activityWeather} className="activity-weather" />
                       </span>
                       {spend > 0 && <span className="itinerary-mobile-amount">{formatMoney(spend)}</span>}
@@ -598,7 +608,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
                 {columns.length > 0 && <dl className="itinerary-mobile-fields"><MobileCustomDetails columns={columns} row={activity} /></dl>}
               </td>
               <td className="itinerary-desktop-location">
-                <span className="location-value">{activity.location || '—'}</span>
+                <span className="location-value" title={activity.location || undefined}>{activity.location || '—'}</span>
                 <WeatherHint slot={activityWeather} className="activity-weather" />
                 {locationUrl && (
                   <a

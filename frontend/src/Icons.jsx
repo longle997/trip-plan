@@ -5,6 +5,8 @@ const paths = {
   hotel: <><path d="M3 5v15M21 11v9M3 17h18M3 11h15a3 3 0 0 1 3 3v3H3z"/><path d="M7 11V8h5a2 2 0 0 1 2 2v1"/></>,
   transit: <><path d="m5 16 1-7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3l1 7M4 16h16v3H4zM7 19v2M17 19v2M6 12h12"/><circle cx="8" cy="16" r=".5"/><circle cx="16" cy="16" r=".5"/></>,
   car: <><path d="m5 16 1-5 2-4h8l2 4 1 5v3h-2v-2H7v2H5zM6 11h12"/><circle cx="8" cy="15" r=".7"/><circle cx="16" cy="15" r=".7"/></>,
+  bike: <><circle cx="6.5" cy="17" r="2.4"/><circle cx="17.5" cy="17" r="2.4"/><path d="M9 17h5.2M14.2 8.2h3.2L20 17M14.2 8.2 8.2 17M14.2 8.2 11.6 5H8.2"/></>,
+  walk: <><circle cx="13" cy="5" r="2"/><path d="m8 21 3.2-7.2 1.6 3.1 3.4 4.1M9.2 10.2 13 12.2l2-4.1 3.3 2"/></>,
   vote: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 2 2 4-4M8 16h8"/></>,
   favourite: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9z"/>,
   custom: <><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></>,

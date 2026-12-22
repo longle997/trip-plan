@@ -883,7 +883,13 @@ td.day-cell {
 }
 
 .location-value {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: #566d5c;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .map-link {
@@ -2963,9 +2969,11 @@ td.day-cell {
 }
 
 .itinerary-location-line > span:not(.activity-weather) {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
   overflow-wrap: normal;
+  text-overflow: ellipsis;
   word-break: keep-all;
   white-space: nowrap;
 }
@@ -3096,7 +3104,7 @@ td.day-cell {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   margin: 0 0 10px;
 }
@@ -3119,6 +3127,14 @@ td.day-cell {
 .day-route-tools-split .map-link,
 .route-chips-split .map-link {
   justify-content: center;
+}
+
+.day-route-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .place-picker {
@@ -3218,23 +3234,23 @@ td.day-cell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
+  min-width: 26px;
   min-height: 22px;
   width: auto;
   flex: 0 0 auto;
   margin: 0;
-  padding: 2px 8px;
+  padding: 2px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: #124530;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0;
-  white-space: nowrap;
   cursor: pointer;
+}
+
+.journey-mode .app-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
 }
 
 .journey-mode button[aria-pressed='true'] {
@@ -3661,8 +3677,16 @@ details.column-actions {
     font-weight: 700;
   }
 
+  .itinerary-mobile-summary,
+  .itinerary-mobile-location,
+  .itinerary-location-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .itinerary-mobile-location {
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    overflow-wrap: normal;
   }
 
   .itinerary-mobile-location .map-link {
@@ -4469,7 +4493,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .transit-table thead th, .work-area .rental-table thead th,
   .work-area .settlement-table thead th { background:#deeddf; }
   .work-area .itinerary-desktop-time { width:92px; color:#17231b; font-weight:700; font-variant-numeric:tabular-nums; }
-  .work-area .itinerary-desktop-location { color:#273a2c; }
+  .work-area .itinerary-desktop-location { min-width:0; max-width:240px; color:#273a2c; }
   .work-area .itinerary-desktop-amount { color:var(--green-deep); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .work-area .field-start, .work-area .field-arrival, .work-area .field-pickupDate, .work-area .field-returnDate { font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
   .work-area .field-start .activity-note, .work-area .field-arrival .activity-note { font-size:12px; font-weight:400; }
@@ -5293,7 +5317,7 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .route-chip.map-link { min-height: 32px; padding: 6px 12px; font-size: 13px; }
   .work-area .journey-chip { min-height: 32px; padding: 7px 10px; }
   .work-area .journey-mode { min-height: 32px; padding: 3px; }
-  .work-area .journey-mode button { min-height: 24px; padding: 3px 9px; font-size: 12px; }
+  .work-area .journey-mode button { min-width: 28px; min-height: 24px; padding: 3px; }
   .itinerary-table .itinerary-note-disclosure > summary,
   .itinerary-table .itinerary-more-disclosure { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .itinerary-table .mobile-card-row > td { vertical-align: top; }
@@ -5302,6 +5326,21 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .hotel-table td > .table-location + .map-link { margin: 6px 0 0; }
 }
 @media (max-width: 1024px) {
+  .day-route-tools {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .day-route-meter {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .journey-mode button {
+    min-width: 24px;
+    min-height: 24px;
+  }
   .work-area .transit-subtabs { width: 100%; padding-right: 4px; }
   .work-area .transit-subtabs .button { flex: 1 1 0; min-width: 0; }
   .work-area .map-link { position: relative; min-height: 36px; padding: 6px 10px; }
@@ -5311,6 +5350,23 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .itinerary-mobile-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 0; width: 100%; }
   .place-picker-suggestions button { min-height: 44px; }
   .work-area .route-chip.map-link { min-height: 36px; }
+  .work-area .day-route-tools .route-chip.map-link,
+  .work-area .day-route-tools .journey-chip,
+  .work-area .day-route-tools .journey-mode {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .work-area .day-route-tools .journey-mode {
+    padding: 2px;
+  }
+  .work-area .day-route-tools .journey-mode .app-icon {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
   .itinerary-mobile-actions .map-link { flex: 0 0 auto; margin: 0 8px 0 0; }
   .itinerary-mobile-actions .itinerary-more-disclosure { position: relative; flex: 0 0 auto; flex-wrap: nowrap; width: auto; max-width: none; min-height: 36px; padding: 6px 10px; white-space: nowrap; font: inherit; }
   .itinerary-mobile-actions .itinerary-more-disclosure::after,

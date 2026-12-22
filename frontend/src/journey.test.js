@@ -3,8 +3,20 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { activityPlaces, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyMode, loadDayJourney } from './journey.js'
+import { JOURNEY_CACHE_TTL_MS, activityPlaces, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyCacheKey, journeyMode, loadDayJourney, peekJourneyKm } from './journey.js'
 import { asPin } from './model.js'
+
+if (!globalThis.localStorage) {
+  const data = new Map()
+  globalThis.localStorage = {
+    get length() { return data.size },
+    key(index) { return [...data.keys()][index] ?? null },
+    getItem(key) { return data.has(key) ? data.get(key) : null },
+    setItem(key, value) { data.set(String(key), String(value)) },
+    removeItem(key) { data.delete(key) },
+    clear() { data.clear() },
+  }
+}
 
 test('hotel and activity places skip empty locations', () => {
   assert.equal(hotelLocation([{ location: '' }, { location: '  Asakusa, Tokyo  ' }]), 'Asakusa, Tokyo')
@@ -81,11 +93,13 @@ test('loadDayJourney hides missing or unmeasurable totals', async () => {
     return { km: { driving: 28.6, bike: 28.8, foot: 26.8 }[profile] }
   }
   clearJourneyCache()
-  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving'), 28.6)
-  assert.equal(await loadDayJourney(kmFor, [a, b], 'bike'), 28.8)
-  assert.equal(await loadDayJourney(kmFor, [a, b], 'foot'), 26.8)
-  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving'), 28.6)
-  assert.deepEqual(profiles, ['driving', 'bike', 'foot', 'driving'])
+  const meta = { tripId: 'tokyo', dayId: 'day-1' }
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving', meta), 28.6)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'bike', meta), 28.8)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'foot', meta), 26.8)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving', meta), 28.6)
+  assert.deepEqual(profiles, ['driving', 'bike', 'foot'])
+  assert.equal(peekJourneyKm([a, b], 'bike', meta), 28.8)
   const inflight = []
   let release
   const gate = new Promise(resolve => { release = resolve })
@@ -99,6 +113,31 @@ test('loadDayJourney hides missing or unmeasurable totals', async () => {
   release()
   assert.deepEqual(await Promise.all([first, second]), [9, 9])
   assert.deepEqual(inflight, ['bike'])
+})
+
+test('journey km cache lasts 24h per trip day pin hash and mode', async () => {
+  clearJourneyCache()
+  const a = asPin(35.66, 139.70, 'A')
+  const b = asPin(35.67, 139.70, 'B')
+  const meta = { tripId: 'tokyo', dayId: 'day-1' }
+  let calls = 0
+  const get = async (_pins, profile) => {
+    calls += 1
+    return { km: profile === 'bike' ? 30.1 : 28.6 }
+  }
+  assert.equal(await loadDayJourney(get, [a, b], 'driving', meta), 28.6)
+  assert.equal(await loadDayJourney(get, [a, b], 'driving', meta), 28.6)
+  assert.equal(await loadDayJourney(get, [a, b], 'bike', meta), 30.1)
+  assert.equal(calls, 2)
+  assert.equal(peekJourneyKm([a, b], 'driving', meta), 28.6)
+  const key = `tripplan:journey:${journeyCacheKey({ ...meta, pins: [a, b], profile: 'driving' })}`
+  const stale = { km: 28.6, storedAt: Date.now() - JOURNEY_CACHE_TTL_MS - 10 }
+  localStorage.setItem(key, JSON.stringify(stale))
+  clearJourneyCache()
+  localStorage.setItem(key, JSON.stringify(stale))
+  assert.equal(peekJourneyKm([a, b], 'driving', meta), null)
+  assert.equal(await loadDayJourney(get, [a, b], 'driving', meta), 28.6)
+  assert.equal(calls, 3)
 })
 
 test('journey chip matches Figma copy and stays off empty days', async () => {
@@ -121,10 +160,15 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.match(row, /Xem lộ trình/)
     assert.match(row, /Tổng 28,6 km/)
     assert.match(row, /journey-mode/)
-    assert.match(row, />ôtô</)
-    assert.match(row, />xe máy</)
-    assert.match(row, />đi bộ</)
-    assert.match(row, /aria-pressed="true"[^>]*>ôtô</)
+    assert.match(row, /day-route-meter/)
+    assert.match(row, /aria-label="ôtô"/)
+    assert.match(row, /aria-label="xe máy"/)
+    assert.match(row, /aria-label="đi bộ"/)
+    assert.match(row, /aria-pressed="true"[^>]*aria-label="ôtô"|aria-label="ôtô"[^>]*aria-pressed="true"/)
+    assert.match(row, /class="app-icon/)
+    assert.doesNotMatch(row, />ôtô</)
+    assert.doesNotMatch(row, />xe máy</)
+    assert.doesNotMatch(row, />đi bộ</)
     assert.match(row, /origin=35\.71,139\.79/)
     assert.match(row, /travelmode=driving/)
     assert.doesNotMatch(row, /class="button[^"]*"[^>]*>ôtô/)
