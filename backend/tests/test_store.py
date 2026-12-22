@@ -31,6 +31,28 @@ class AccessTests(unittest.TestCase):
         with self.assertRaises(UnsupportedTripContent):
             TripStore(lambda: None)._snapshot(cursor, uuid4(), (uuid4(), 'Trip', 'parts', 1), 'viewer')
 
+    def test_snapshot_keeps_trip_row_when_activities_have_pins(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = (False,)
+        day_id, activity_id = uuid4(), uuid4()
+        replies = {
+            2: [(activity_id, day_id, 'Morning', 'Coffee', '', 'Cafe', '', None, '', {}, 11.94, 108.44)],
+            3: [(day_id, None)],
+            19: [(False,)],
+        }
+        calls = {'n': 0}
+        def fetchall():
+            calls['n'] += 1
+            return replies.get(calls['n'], [])
+        cursor.fetchall.side_effect = fetchall
+        snapshot = TripStore(lambda: None)._snapshot(
+            cursor, uuid4(), (uuid4(), 'Đà Lạt weekend', 'parts', 7), 'viewer')
+        trip = snapshot['trip']
+        self.assertEqual(trip['title'], 'Đà Lạt weekend')
+        self.assertEqual(trip['revision'], 7)
+        self.assertEqual(trip['days'][0]['activities'][0]['lat'], 11.94)
+        self.assertEqual(trip['days'][0]['activities'][0]['lng'], 108.44)
+
     def test_get_trip_does_not_return_data_for_missing_or_invalid_token(self):
         cursor = MagicMock()
         cursor.fetchone.side_effect = [(uuid4(), 'Private', 'parts', 1), (hashlib.sha256(b'valid').digest(),)]

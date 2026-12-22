@@ -142,11 +142,11 @@ class TripStore:
         activities = {}
         for aid, did, part, name, detail, location, maps, start, note, values, lat, lng in query(
             'SELECT id,day_id,part,name,detail,location,map_url,start_time,note,custom_values,lat,lng FROM trip_plan.activities WHERE trip_id=%s ORDER BY position'):
-            row = {'id': str(aid), 'part': part, 'name': name, 'detail': detail, 'location': location, 'map': maps, 'time': text_time(start), 'note': note, 'values': values}
+            activity = {'id': str(aid), 'part': part, 'name': name, 'detail': detail, 'location': location, 'map': maps, 'time': text_time(start), 'note': note, 'values': values}
             if lat is not None and lng is not None:
-                row['lat'] = lat
-                row['lng'] = lng
-            activities.setdefault(str(did), []).append(row)
+                activity['lat'] = lat
+                activity['lng'] = lng
+            activities.setdefault(str(did), []).append(activity)
         days = [{'id': str(did), 'date': text_date(day_date), 'activities': activities.get(str(did), [])} for did, day_date in query(
             'SELECT id,day_date FROM trip_plan.days WHERE trip_id=%s ORDER BY position')]
         sections = query('SELECT id,section_key,name,is_custom FROM trip_plan.sections WHERE trip_id=%s ORDER BY position')
