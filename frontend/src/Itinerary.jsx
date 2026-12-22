@@ -101,22 +101,18 @@ export function RouteChips({ chips, className }) {
 }
 
 export function DayRouteTools({ chips, dayIndex, km, className, mode, onModeChange }) {
-  const showMode = typeof onModeChange === 'function'
-  if (!chips?.length && !formatKm(km) && !showMode) return null
+  const showMode = typeof onModeChange === 'function' && Boolean(chips?.length)
+  if (!chips?.length && !formatKm(km)) return null
   return (
     <div className={['day-route-tools', chips?.length > 1 ? 'day-route-tools-split' : '', className].filter(Boolean).join(' ')}>
       <RouteChips chips={chips} />
-      {(formatKm(km) || showMode) && (
-        <div className="journey-meter">
-          <JourneyChip dayIndex={dayIndex} km={km} />
-          {showMode && <JourneyModeSwitch value={mode} onChange={onModeChange} />}
-        </div>
-      )}
+      <JourneyChip dayIndex={dayIndex} km={km} />
+      {showMode && <JourneyModeSwitch value={mode} onChange={onModeChange} />}
     </div>
   )
 }
 
-export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChips, children }) {
+export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChips, children, mode, onModeChange }) {
   const showTools = allDays && (routeChips?.length || formatKm(journeyKm))
   return <tbody>
     {allDays && <tr className="itinerary-day-heading"><th scope="rowgroup" colSpan={columnCount}>
@@ -125,7 +121,7 @@ export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChi
     </th></tr>}
     {showTools && (
       <tr className="journey-day-row"><th scope="rowgroup" colSpan={columnCount}>
-        <DayRouteTools chips={routeChips} dayIndex={index} km={journeyKm} />
+        <DayRouteTools chips={routeChips} dayIndex={index} km={journeyKm} mode={mode} onModeChange={onModeChange} />
       </th></tr>
     )}
     {children}
@@ -539,7 +535,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
       return rank(a) - rank(b);
     });
     return (
-      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount} journeyKm={journeyByDay[day.id]} routeChips={routeChips}>
+      <DayGroup key={day.id} day={day} index={dayIndex} allDays={allDays} columnCount={visibleColumnCount} journeyKm={journeyByDay[day.id]} routeChips={routeChips} mode={journeyProfile} onModeChange={setJourneyProfile}>
         {day.activities.length === 0 && (
           <tr>
             <td className="empty-table-message" colSpan={visibleColumnCount}>
@@ -658,7 +654,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         )}
       </div>
 
-      {selectedDayModel ? (
+      {selectedDayModel && (
         <DayRouteTools
           className="day-route-tools-selected"
           chips={dayRouteChips(selectedPinState.pins, { hotelPinned: selectedPinState.hotelPinned, dayNumber: selectedDayIndex + 1 })}
@@ -667,15 +663,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           mode={journeyProfile}
           onModeChange={selectedPinState.pins.length >= 2 ? setJourneyProfile : undefined}
         />
-      ) : days.some(day => dayStops(day, hotels).length >= 2) ? (
-        <DayRouteTools
-          className="day-route-tools-selected"
-          chips={[]}
-          dayIndex={0}
-          mode={journeyProfile}
-          onModeChange={setJourneyProfile}
-        />
-      ) : null}
+      )}
       <div className="table-tools itinerary-tools">
         <div className="table-tools-left">
           {days.length ? <div className="day-navigation" aria-label="Chọn ngày lịch trình">

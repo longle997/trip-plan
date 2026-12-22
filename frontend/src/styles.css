@@ -3182,36 +3182,15 @@ td.day-cell {
   background: var(--green-soft);
 }
 
-.journey-meter {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 6px;
-  margin: 0;
-  padding: 3px 4px 3px 10px;
-  border-radius: 8px;
-  background: #e9f0e5;
-  color: #124530;
-  min-height: 26px;
-}
-
-.journey-meter:has(> .journey-chip:only-child) {
-  padding: 5px 10px;
-}
-
-.journey-meter:not(:has(.journey-chip)) {
-  padding: 3px 4px;
-}
-
 .journey-chip {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   margin: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #e9f0e5;
+  color: #124530;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
@@ -3224,10 +3203,14 @@ td.day-cell {
 .journey-mode {
   display: inline-flex;
   align-items: stretch;
-  gap: 1px;
-  padding: 1px;
-  border-radius: 6px;
-  background: rgba(18, 69, 48, 0.1);
+  flex: 0 0 auto;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line-strong, #c9d4c8);
+  border-radius: 8px;
+  background: #fff;
+  min-height: 26px;
 }
 
 .journey-mode button {
@@ -3235,26 +3218,28 @@ td.day-cell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   min-height: 22px;
+  width: auto;
+  flex: 0 0 auto;
   margin: 0;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: #124530;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 16px;
   letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .journey-mode button[aria-pressed='true'] {
-  background: #fff;
+  background: #e9f0e5;
   color: #124530;
-  box-shadow: 0 0 0 1px rgba(18, 69, 48, 0.08);
 }
 
 .journey-mode button:focus-visible {
@@ -5306,10 +5291,9 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .work-area .route-chips-selected { margin-bottom: 12px; }
   .work-area .map-link { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .work-area .route-chip.map-link { min-height: 32px; padding: 6px 12px; font-size: 13px; }
-  .work-area .journey-meter { min-height: 32px; padding: 4px 4px 4px 10px; }
-  .work-area .journey-meter:has(> .journey-chip:only-child) { padding: 7px 10px; }
-  .work-area .journey-chip { min-height: 0; padding: 0; }
-  .work-area .journey-mode button { min-height: 24px; padding: 3px 8px; font-size: 12px; }
+  .work-area .journey-chip { min-height: 32px; padding: 7px 10px; }
+  .work-area .journey-mode { min-height: 32px; padding: 3px; }
+  .work-area .journey-mode button { min-height: 24px; padding: 3px 9px; font-size: 12px; }
   .itinerary-table .itinerary-note-disclosure > summary,
   .itinerary-table .itinerary-more-disclosure { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .itinerary-table .mobile-card-row > td { vertical-align: top; }
