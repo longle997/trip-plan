@@ -5100,7 +5100,9 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-counted-actions.layout-pair .favourite-action-chip { flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center; }
 .favourite-counted-actions.layout-overflow { justify-content: space-between; gap: 12px; }
 .favourite-counted-actions.layout-overflow .map-link { flex: 0 1 auto; margin-left: 0; }
-.favourite-add-more { position: relative; }
+.favourite-add-more { position: relative; display: inline-block; }
+.favourite-add-more > summary { list-style: none; cursor: pointer; }
+.favourite-add-more > summary::-webkit-details-marker { display: none; }
 .favourite-add-more .section-more-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 200px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(23, 53, 40, 0.12); }
 .favourite-add-more:not([open]) .section-more-menu { display: none; }
 .favourite-add-more .favourite-action-chip { width: 100%; margin: 0; justify-content: flex-start; }

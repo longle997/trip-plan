@@ -126,7 +126,7 @@ export function FavouriteCountedActions({
     {layout === 'pair' && <>{counted[0]}{counted[1]}</>}
     {layout === 'overflow' && <>
       {mapLink}
-      <details className="favourite-add-more activity-actions-more">
+      <details className="favourite-add-more">
         <summary className="map-link favourite-action-chip" aria-label={`Thêm cho ${name}`}>Thêm…</summary>
         <div className="section-more-menu" onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false }}>
           {photoButton}
