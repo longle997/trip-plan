@@ -5092,9 +5092,29 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 .favourite-meta .app-icon { width: 15px; height: 15px; flex: none; }
 .favourite-name-row .favourite-eaten { min-height: 26px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
 .favourite-card-footer { flex-direction: column; align-items: stretch; padding-top: 14px; border-top: 1px solid #e4ebe3; }
-.favourite-card-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.favourite-card-links .map-link { margin-left: auto; }
-.favourite-card-footer .map-link { margin-left: auto; min-height: 44px; }
+.favourite-card-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; width: 100%; }
+.favourite-counted-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+.favourite-counted-actions.layout-single .map-link,
+.favourite-counted-actions.layout-single .favourite-action-chip { flex: 1 1 100%; justify-content: center; }
+.favourite-counted-actions.layout-pair .map-link,
+.favourite-counted-actions.layout-pair .favourite-action-chip { flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center; }
+.favourite-counted-actions.layout-overflow { justify-content: space-between; gap: 12px; }
+.favourite-counted-actions.layout-overflow .map-link { flex: 0 1 auto; margin-left: 0; }
+.favourite-add-more { position: relative; display: inline-block; }
+.favourite-add-more > summary { list-style: none; cursor: pointer; }
+.favourite-add-more > summary::-webkit-details-marker { display: none; }
+.favourite-add-more .section-more-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; min-width: 200px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(23, 53, 40, 0.12); }
+.favourite-add-more:not([open]) .section-more-menu { display: none; }
+.favourite-add-more .favourite-action-chip { width: 100%; margin: 0; justify-content: flex-start; }
+.favourite-action-chip { cursor: pointer; font: inherit; }
+.favourite-vote-import { margin: 0 0 12px; }
+.favourite-vote-picker-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #dce7dc; border-radius: 10px; background: #f5faf3; }
+.favourite-vote-picker-actions { display: flex; align-items: center; gap: 8px; }
+.favourite-place-pick { display: inline-flex; align-items: center; min-height: 36px; margin-right: 6px; }
+.favourite-place-pick input { width: 18px; height: 18px; accent-color: var(--green); }
+.favourite-card-selected { border-color: #9bc4a4; background: #f8fcf7; box-shadow: 0 0 0 1px #d7eadc inset; }
+.favourite-card-links .map-link { margin-left: 0; }
+.favourite-card-footer .map-link { margin-left: 0; min-height: 44px; }
 .favourite-eaten { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid #d9e5d8; border-radius: 999px; color: #28523a; background: #f0f6ee; }
 .favourite-eaten input { accent-color: var(--green); }
 .work-area .map-link,

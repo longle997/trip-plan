@@ -5,24 +5,36 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { sheets } from './excelImport.js'
 import { mapUrl } from './model.js'
+import { favouriteActivityLocation, favouriteCountedActionLayout, placeSelectionKey } from './favouriteImport.js'
 
 const food = {
   id: 'f', name: 'Tư Béo', location: '321 Hai Bà Trưng', priceText: '150k', hours: '10:00', eaten: false,
   photos: [{ id: 'a', url: '/a.png', name: 'menu-a' }, { id: 'b', url: '/b.png', name: 'menu-b' }],
 }
 
+test('favourite import helpers', () => {
+  assert.equal(placeSelectionKey('checkIn', 'abc'), 'checkIn:abc')
+  assert.equal(favouriteActivityLocation({ place: 'Vườn Nhật', location: 'Kyoto' }, true), 'Vườn Nhật, Kyoto')
+  assert.equal(favouriteActivityLocation({ name: 'Tư Béo', location: '' }, false), 'Tư Béo')
+  assert.equal(favouriteCountedActionLayout(1), 'single')
+  assert.equal(favouriteCountedActionLayout(2), 'pair')
+  assert.equal(favouriteCountedActionLayout(3), 'overflow')
+})
+
 test('check-in cards expose photos to viewers and image actions only to editors', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { default: Favourite } = await server.ssrLoadModule('/src/Favourite.jsx')
-    const trip = { checkIns: [{ id: 'c', place: 'Langbiang', location: 'Đà Lạt', photos: [{ id: 'p', url: '/photo.png' }] }], foodPlaces: [] }
-    const props = { trip, busy: false, save() {}, modal: { open() {} } }
+    const trip = { checkIns: [{ id: 'c', place: 'Langbiang', location: 'Đà Lạt', photos: [{ id: 'p', url: '/photo.png' }] }], foodPlaces: [], days: [{ id: 'd1', date: '', activities: [] }] }
+    const props = { trip, busy: false, save() {}, modal: { open() {} }, pollAction() {}, openActivityEditor() {} }
     const editor = renderToStaticMarkup(React.createElement(Favourite, { ...props, editable: true }))
     const viewer = renderToStaticMarkup(React.createElement(Favourite, { ...props, editable: false }))
     assert.match(editor, /Xem ảnh địa điểm 1/)
     assert.match(editor, /Thêm ảnh/)
+    assert.match(editor, /Thêm vào lịch trình/)
     assert.match(viewer, /Xem ảnh địa điểm 1/)
     assert.doesNotMatch(viewer, /Thêm ảnh/)
+    assert.doesNotMatch(viewer, /Thêm vào lịch trình/)
     assert.doesNotMatch(editor, /favourite-number/)
   } finally { await server.close() }
 })
@@ -31,7 +43,7 @@ test('favourite columns, map links, price images, and viewer access', async () =
   assert.deepEqual(sheets.map(sheet => sheet.name), ['Lịch trình', 'Thành viên', 'Chi phí', 'Khách sạn', 'Di chuyển', 'Xe thuê', 'Check-in', 'Ăn uống'])
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
-    const { default: Favourite, checkInMapQuery, fieldText, foodMapQuery, withFoodPrice, splitHours, displayPrice, displayHours } = await server.ssrLoadModule('/src/Favourite.jsx')
+    const { default: Favourite, checkInMapQuery, fieldText, foodMapQuery, withFoodPrice, splitHours, displayPrice, displayHours, FavouriteCountedActions } = await server.ssrLoadModule('/src/Favourite.jsx')
     assert.equal(displayPrice('55000'), new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(55000))
     assert.equal(displayPrice('150k'), '150k')
     assert.equal(displayHours('12:00 - 13:00'), '12:00 – 13:00')
@@ -54,23 +66,40 @@ test('favourite columns, map links, price images, and viewer access', async () =
     assert.equal(cleared.priceText, '')
     assert.deepEqual(cleared.photos.map(photo => photo.id), ['b', 'c'])
 
-    const trip = { checkIns: [{ id: 'c', place: 'Langbiang', fee: '50k' }], foodPlaces: [food] }
-    const editor = renderToStaticMarkup(React.createElement(Favourite, { trip, editable: true, busy: false, save() {}, modal: { open() {} } }))
+    const overflow = renderToStaticMarkup(React.createElement(FavouriteCountedActions, {
+      name: 'Langbiang', mapQuery: 'Đà Lạt', mapLabel: 'Đà Lạt', busy: false, editable: true, onAddPhotos() {}, onAddItinerary() {},
+    }))
+    assert.match(overflow, /layout-overflow/)
+    assert.match(overflow, /Xem bản đồ/)
+    assert.match(overflow, /Thêm…/)
+    assert.match(overflow, /favourite-add-more/)
+
+    const pair = renderToStaticMarkup(React.createElement(FavouriteCountedActions, {
+      name: 'No map', mapQuery: '', mapLabel: '', busy: false, editable: true, onAddPhotos() {}, onAddItinerary() {},
+    }))
+    assert.match(pair, /layout-pair/)
+    assert.match(pair, /Thêm ảnh/)
+    assert.match(pair, /Thêm vào lịch trình/)
+    assert.doesNotMatch(pair, /Thêm…/)
+
+    const trip = { checkIns: [{ id: 'c', place: 'Langbiang', location: 'Đà Lạt', fee: '50k' }], foodPlaces: [food], days: [{ id: 'd1', date: '', activities: [] }] }
+    const editor = renderToStaticMarkup(React.createElement(Favourite, { trip, editable: true, busy: false, save() {}, modal: { open() {} }, pollAction() {}, openActivityEditor() {} }))
     assert.match(editor, /Check-in/)
     assert.match(editor, /Ăn uống/)
     assert.match(editor, /Langbiang/)
     assert.match(editor, /50k/)
     assert.match(editor, /<span class="favourite-fee-plain"><svg class="app-icon/)
     assert.match(editor, /Thêm địa điểm/)
+    assert.match(editor, /Tạo bình chọn từ địa điểm/)
     assert.match(editor, /<article class="favourite-card"/)
     assert.match(editor, /aria-label="Sửa Langbiang"/)
     assert.match(editor, /aria-label="Xóa Langbiang"/)
     assert.doesNotMatch(editor, /<table/)
-    assert.match(editor, new RegExp(`href="${mapUrl('Langbiang').replace(/[?]/g, '\\?')}"`))
-    assert.match(editor, /aria-label="Bản đồ: Langbiang"/)
+    assert.match(editor, new RegExp(`href="${mapUrl('Đà Lạt').replace(/[?]/g, '\\?')}"`))
+    assert.match(editor, /aria-label="Bản đồ: Đà Lạt"/)
 
     const viewer = renderToStaticMarkup(React.createElement(Favourite, {
-      trip: { checkIns: [], foodPlaces: [food] }, initialList: 'food', editable: false, busy: false, save() {}, modal: { open() {} },
+      trip: { checkIns: [], foodPlaces: [food], days: [] }, initialList: 'food', editable: false, busy: false, save() {}, modal: { open() {} },
     }))
     assert.match(viewer, /Tư Béo/)
     assert.match(viewer, /150k/)
@@ -81,7 +110,7 @@ test('favourite columns, map links, price images, and viewer access', async () =
     assert.match(viewer, /\/a\.png/)
     assert.match(viewer, /\/b\.png/)
     assert.match(viewer, new RegExp(`href="${mapUrl(food.location).replace(/[?]/g, '\\?')}"`))
-    assert.doesNotMatch(viewer, /Thêm quán|Xóa ảnh|type="checkbox"|Sửa/)
+    assert.doesNotMatch(viewer, /Thêm quán|Xóa ảnh|type="checkbox"|Sửa|Tạo bình chọn/)
   } finally { await server.close() }
 })
 
@@ -95,6 +124,7 @@ test('favourite search filters the current list and keeps tab counts', async () 
         { id: 'c2', place: 'Hồ Xuân Hương', location: 'Đà Lạt', fee: '' },
       ],
       foodPlaces: [food],
+      days: [{ id: 'd1', date: '', activities: [] }],
     }
     const viewer = renderToStaticMarkup(React.createElement(Favourite, {
       trip, editable: false, busy: false, save() {}, modal: { open() {} }, initialSearch: 'lang',
@@ -113,7 +143,7 @@ test('favourite search filters the current list and keeps tab counts', async () 
     assert.match(viewer, /Ăn uống <span>1<\/span>/)
 
     const noMatch = renderToStaticMarkup(React.createElement(Favourite, {
-      trip, editable: true, busy: false, save() {}, modal: { open() {} }, initialSearch: 'không có địa điểm',
+      trip, editable: true, busy: false, save() {}, modal: { open() {} }, pollAction() {}, openActivityEditor() {}, initialSearch: 'không có địa điểm',
     }))
     assert.match(noMatch, /Không tìm thấy địa điểm check-in/)
     assert.doesNotMatch(noMatch, /Chưa có địa điểm check-in/)
@@ -132,7 +162,7 @@ test('favourite search filters the current list and keeps tab counts', async () 
     assert.match(foodMiss, /Không tìm thấy quán ăn uống/)
 
     const emptyList = renderToStaticMarkup(React.createElement(Favourite, {
-      trip: { checkIns: [], foodPlaces: [] }, editable: false, busy: false, save() {}, modal: { open() {} },
+      trip: { checkIns: [], foodPlaces: [], days: [] }, editable: false, busy: false, save() {}, modal: { open() {} },
     }))
     assert.match(emptyList, /Chưa có địa điểm check-in/)
     assert.doesNotMatch(emptyList, /Không tìm thấy địa điểm check-in/)
@@ -146,5 +176,20 @@ test('favourite search filters the current list and keeps tab counts', async () 
     assert.doesNotMatch(filledList, /<datalist/)
     assert.doesNotMatch(filledList, /role="listbox"/)
     assert.doesNotMatch(filledList, /list="/)
+  } finally { await server.close() }
+})
+
+test('open activity editor prefill uses exported itinerary helper', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { openActivityEditor } = await server.ssrLoadModule('/src/Itinerary.jsx')
+  let opened = null
+  const modal = { open(title, body) { opened = { title, body } }, close() {} }
+  const trip = { days: [{ id: 'd1', date: '2026-01-01', activities: [] }], columns: { itinerary: [] }, people: [], expenses: [], mode: 'daily' }
+  openActivityEditor({ trip, modal, save: async () => {}, activity: { location: 'Vườn Nhật, Kyoto' }, day: trip.days[0] })
+  assert.equal(opened.title, 'Thêm hoạt động')
+  const html = renderToStaticMarkup(opened.body)
+  assert.match(html, /name="location"[^>]*value="Vườn Nhật, Kyoto"/)
+  assert.match(html, /name="name"[^>]*value=""/)
   } finally { await server.close() }
 })

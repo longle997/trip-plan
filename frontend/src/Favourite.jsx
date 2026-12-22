@@ -5,6 +5,13 @@ import { EditorForm, Field, FilePicker, RowMoreMenu, useFlashRow } from './ui.js
 import { formatMoney, mapUrl, newId } from './model.js'
 import { favouriteSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
+import { PollForm } from './Vote.jsx'
+import {
+  favouriteActivityLocation,
+  favouriteCountedActionLayout,
+  placeSelectionKey,
+  rowMapQuery,
+} from './favouriteImport.js'
 
 const imageTypes = 'image/jpeg,image/png,image/webp,image/gif'
 
@@ -92,6 +99,44 @@ function MenuImages({ photos, onOpen, photoLabel = 'ảnh thực đơn' }) {
   </div>
 }
 
+export function FavouriteCountedActions({
+  name,
+  mapQuery,
+  mapLabel,
+  busy,
+  editable,
+  onAddPhotos,
+  onAddItinerary,
+}) {
+  const mapLink = mapQuery
+    ? <MapLink source={mapQuery} label={mapLabel} />
+    : null
+  const photoButton = editable
+    ? <button type="button" className="map-link favourite-action-chip" disabled={busy} onClick={onAddPhotos}><Icon name="add" />Thêm ảnh</button>
+    : null
+  const itineraryButton = editable
+    ? <button type="button" className="map-link favourite-action-chip" disabled={busy} onClick={onAddItinerary}><Icon name="itinerary" />Thêm vào lịch trình</button>
+    : null
+  const counted = [mapLink, photoButton, itineraryButton].filter(Boolean)
+  const layout = favouriteCountedActionLayout(counted.length)
+  if (layout === 'none') return null
+
+  return <div className={`favourite-counted-actions layout-${layout}`}>
+    {layout === 'single' && counted[0]}
+    {layout === 'pair' && <>{counted[0]}{counted[1]}</>}
+    {layout === 'overflow' && <>
+      {mapLink}
+      <details className="favourite-add-more">
+        <summary className="map-link favourite-action-chip" aria-label={`Thêm cho ${name}`}>Thêm…</summary>
+        <div className="section-more-menu" onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false }}>
+          {photoButton}
+          {itineraryButton}
+        </div>
+      </details>
+    </>}
+  </div>
+}
+
 function FavouriteActions({ name, busy, onEdit, onRemove }) {
   return <div className="favourite-actions">
     <div className="favourite-desktop-actions">
@@ -105,9 +150,21 @@ function FavouriteActions({ name, busy, onEdit, onRemove }) {
   </div>
 }
 
-export default function Favourite({ trip, editable, busy, save, modal, initialList = 'checkIn', initialSearch = '' }) {
+export default function Favourite({
+  trip,
+  editable,
+  busy,
+  save,
+  modal,
+  pollAction,
+  openActivityEditor,
+  initialList = 'checkIn',
+  initialSearch = '',
+}) {
   const [list, setList] = useState(initialList)
   const [query, setQuery] = useState(initialSearch)
+  const [votePickerOpen, setVotePickerOpen] = useState(false)
+  const [selectedPlaces, setSelectedPlaces] = useState(() => new Set())
   const [newRowId, markRow] = useFlashRow()
   const searchId = useId()
   const checkIns = trip.checkIns ?? []
@@ -212,6 +269,54 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
     return persist({ foodPlaces: foodPlaces.map(item => item.id === row.id ? { ...item, eaten: !item.eaten } : item) }, 'Đã cập nhật.')
   }
 
+  function togglePlaceSelection(kind, rowId) {
+    const key = placeSelectionKey(kind, rowId)
+    setSelectedPlaces(previous => {
+      const next = new Set(previous)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  function rowBySelectionKey(key) {
+    const [kind, id] = key.split(':')
+    const items = kind === 'checkIn' ? checkIns : foodPlaces
+    return items.find(item => item.id === id)
+  }
+
+  function openItineraryImport(row) {
+    if (!openActivityEditor) return
+    const location = favouriteActivityLocation(row, checkIn)
+    openActivityEditor({
+      activity: location ? { location } : undefined,
+      day: trip.days?.[0],
+    })
+  }
+
+  function continueVoteImport() {
+    if (!pollAction || selectedPlaces.size < 2) return
+    const options = [...selectedPlaces].map(key => {
+      const row = rowBySelectionKey(key)
+      const optionName = key.startsWith('checkIn:') ? row?.place : row?.name
+      return { id: newId(), name: String(optionName || '').trim() }
+    }).filter(option => option.name)
+    modal.open('Thêm bình chọn', <PollForm
+      close={modal.close}
+      prefill={{ category: 'activity', options }}
+      onSave={async draft => {
+        await pollAction('create', null, draft)
+        setVotePickerOpen(false)
+        setSelectedPlaces(new Set())
+      }}
+    />)
+  }
+
+  function cancelVotePicker() {
+    setVotePickerOpen(false)
+    setSelectedPlaces(new Set())
+  }
+
   const rows = checkIn ? checkIns : foodPlaces
   const visibleRows = filterByQuery(rows, query, row => favouriteSearchTexts(row, checkIn))
   const suggestions = suggestionValues(rows, row => favouriteSearchTexts(row, checkIn))
@@ -226,16 +331,31 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
       <button type="button" aria-pressed={!checkIn} onClick={() => selectList('food')}><Icon name="favourite" />Ăn uống <span>{foodPlaces.length}</span></button>
     </div>
     <div key={checkIn ? 'checkIn' : 'food'} className="section-swap">
+    {editable && rows.length > 0 && <div className="favourite-vote-import">
+      {!votePickerOpen
+        ? <button type="button" className="button button-small favourite-vote-import-trigger" disabled={busy} onClick={() => setVotePickerOpen(true)}><Icon name="vote" />Tạo bình chọn từ địa điểm</button>
+        : <div className="favourite-vote-picker-bar" role="status" aria-live="polite">
+          <span>Đã chọn {selectedPlaces.size} địa điểm</span>
+          <div className="favourite-vote-picker-actions">
+            <button type="button" className="button button-small" disabled={busy} onClick={cancelVotePicker}>Hủy</button>
+            <button type="button" className="button button-primary button-small" disabled={busy || selectedPlaces.size < 2} onClick={continueVoteImport}>Tiếp tục</button>
+          </div>
+        </div>}
+    </div>}
     <SectionSearch id={searchId} value={query} onChange={setQuery} suggestions={suggestions} placeholder={checkIn ? 'Tìm địa điểm' : 'Tìm quán ăn'} />
     {!rows.length ? <p className="empty-table-message">{checkIn ? 'Chưa có địa điểm check-in.' : 'Chưa có quán ăn uống.'}</p>
       : !visibleRows.length ? <p className="empty-table-message">{checkIn ? 'Không tìm thấy địa điểm check-in.' : 'Không tìm thấy quán ăn uống.'}</p>
       : <div className="favourite-grid">
       {visibleRows.map(row => {
         const name = checkIn ? row.place : row.name
-        return <article className={`favourite-card${checkIn ? '' : ' favourite-food-card'}${newRowId === row.id ? ' motion-new-row' : ''}`} key={row.id}>
+        const listKind = checkIn ? 'checkIn' : 'food'
+        const selectionKey = placeSelectionKey(listKind, row.id)
+        const mapQuery = rowMapQuery(row, checkIn, checkInMapQuery, foodMapQuery)
+        return <article className={`favourite-card${checkIn ? '' : ' favourite-food-card'}${newRowId === row.id ? ' motion-new-row' : ''}${votePickerOpen && selectedPlaces.has(selectionKey) ? ' favourite-card-selected' : ''}`} key={row.id}>
           <div className="favourite-card-top"><span className="favourite-card-icon"><Icon name={checkIn ? 'pin' : 'favourite'} /></span>
             <div className="favourite-card-controls">
-              {editable && <FavouriteActions name={name} busy={busy} onEdit={() => checkIn ? openCheckIn(row) : openFood(row)} onRemove={() => removeRow(row)} />}</div>
+              {votePickerOpen && editable && <label className="favourite-place-pick"><input type="checkbox" checked={selectedPlaces.has(selectionKey)} disabled={busy} aria-label={`Chọn ${name} cho bình chọn`} onChange={() => togglePlaceSelection(listKind, row.id)} /><span className="visually-hidden">Chọn</span></label>}
+              {editable && !votePickerOpen && <FavouriteActions name={name} busy={busy} onEdit={() => checkIn ? openCheckIn(row) : openFood(row)} onRemove={() => removeRow(row)} />}</div>
           </div>
           <div className="favourite-card-content"><div className="favourite-name-row"><h3>{name}</h3>
             {!checkIn && (editable ? <label className={`favourite-eaten${row.eaten ? ' is-eaten' : ''}`}><input type="checkbox" aria-label={`Đã ăn ${row.name}`} checked={Boolean(row.eaten)} disabled={busy} onChange={() => toggleEaten(row)} /><span>{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span></label> : <span className={`favourite-eaten${row.eaten ? ' is-eaten' : ''}`}>{row.eaten ? 'Đã ăn' : 'Chưa ăn'}</span>)}</div>
@@ -246,8 +366,15 @@ export default function Favourite({ trip, editable, busy, save, modal, initialLi
           <div className="favourite-card-footer">
             {checkIn && <span className={/^miễn phí$/iu.test(String(row.fee || '').trim()) ? 'favourite-fee' : 'favourite-fee-plain'}><Icon name="expenses" />{displayPrice(row.fee) || 'Chưa có giá vé'}</span>}
             <div className="favourite-card-links">
-              {editable && <button type="button" className="button button-small" disabled={busy} onClick={() => addPhotos(row)}><Icon name="add" />Thêm ảnh</button>}
-              <MapLink source={checkIn ? checkInMapQuery(row.location || row.place) : foodMapQuery(row)} label={checkIn ? row.location || row.place : row.location || row.name} />
+              <FavouriteCountedActions
+                name={name}
+                mapQuery={mapQuery}
+                mapLabel={checkIn ? row.location || row.place : row.location || row.name}
+                busy={busy}
+                editable={editable}
+                onAddPhotos={() => addPhotos(row)}
+                onAddItinerary={() => openItineraryImport(row)}
+              />
             </div>
           </div>
         </article>
