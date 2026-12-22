@@ -56,8 +56,7 @@ export function JourneyChip({ dayIndex, km, className }) {
       role="status"
       aria-label={`Tổng quãng đường ngày ${dayNumber}: ${label}`}
     >
-      <span>Tổng quãng đường · Ngày {dayNumber}</span>
-      <strong>{label}</strong>
+      Tổng {label}
     </p>
   )
 }
@@ -81,6 +80,16 @@ export function RouteChips({ chips, className }) {
   )
 }
 
+export function DayRouteTools({ chips, dayIndex, km, className }) {
+  if (!chips?.length && !formatKm(km)) return null
+  return (
+    <div className={['day-route-tools', chips?.length > 1 ? 'day-route-tools-split' : '', className].filter(Boolean).join(' ')}>
+      <RouteChips chips={chips} />
+      <JourneyChip dayIndex={dayIndex} km={km} />
+    </div>
+  )
+}
+
 export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChips, children }) {
   const showTools = allDays && (routeChips?.length || formatKm(journeyKm))
   return <tbody>
@@ -90,8 +99,7 @@ export function DayGroup({ day, index, allDays, columnCount, journeyKm, routeChi
     </th></tr>}
     {showTools && (
       <tr className="journey-day-row"><th scope="rowgroup" colSpan={columnCount}>
-        <RouteChips chips={routeChips} />
-        <JourneyChip dayIndex={index} km={journeyKm} />
+        <DayRouteTools chips={routeChips} dayIndex={index} km={journeyKm} />
       </th></tr>
     )}
     {children}
@@ -624,17 +632,12 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
       </div>
 
       {selectedDayModel && (
-        <>
-          <RouteChips
-            className="route-chips-selected"
-            chips={dayRouteChips(selectedPinState.pins, { hotelPinned: selectedPinState.hotelPinned, dayNumber: selectedDayIndex + 1 })}
-          />
-          <JourneyChip
-            className="journey-chip-selected"
-            dayIndex={selectedDayIndex}
-            km={journeyByDay[selectedDayModel.id]}
-          />
-        </>
+        <DayRouteTools
+          className="day-route-tools-selected"
+          chips={dayRouteChips(selectedPinState.pins, { hotelPinned: selectedPinState.hotelPinned, dayNumber: selectedDayIndex + 1 })}
+          dayIndex={selectedDayIndex}
+          km={journeyByDay[selectedDayModel.id]}
+        />
       )}
       <div className="table-tools itinerary-tools">
         <div className="table-tools-left">

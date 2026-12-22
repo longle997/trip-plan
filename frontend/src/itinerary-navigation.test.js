@@ -197,8 +197,8 @@ test('activity list hides detail, derives map from location, and hides empty mob
     }
     const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
     assert.doesNotMatch(html, /Không hiện chi tiết/)
-    assert.match(html, /q=HoiAn/)
-    assert.doesNotMatch(html, /href="https:\/\/maps\.google\.com\/\?q=%C4%90%C3%A0%20L%E1%BA%A1t"/)
+    assert.match(html, /maps\/search\/\?api=1&amp;query=%C4%90%C3%A0%20L%E1%BA%A1t/)
+    assert.doesNotMatch(html, /q=HoiAn/)
     assert.match(html, /class="notes-value">—/)
     assert.doesNotMatch(html, /class="itinerary-mobile-note"/)
     assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)

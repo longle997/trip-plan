@@ -27,15 +27,30 @@ test('links stay on the app origin and Maps links allow only supported HTTPS des
   assert.deepEqual(parseTripRoute('/#/trip/sample-trip?k=good', origin), { id: 'sample-trip', key: 'good' })
   assert.equal(parseTripRoute('https://other.example/#/trip/sample-trip?k=good', origin), null)
   assert.equal(parseTripRoute('#/trip/../../bad', origin), null)
-  assert.equal(mapUrl('Place', 'javascript:alert(1)'), '')
-  assert.match(mapUrl('Tokyo'), /^https:\/\/maps\.google\.com\//)
-  assert.match(mapUrl('Tokyo', 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4'), /maps\/dir/)
+  assert.equal(mapUrl('Place', 'javascript:alert(1)'), 'https://www.google.com/maps/search/?api=1&query=Place')
+  assert.equal(mapUrl('Tokyo'), 'https://www.google.com/maps/search/?api=1&query=Tokyo')
+  assert.equal(
+    mapUrl('Tokyo', 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4'),
+    'https://www.google.com/maps/search/?api=1&query=Tokyo',
+  )
+  assert.equal(
+    mapUrl('Shibuya', 'https://maps.google.com/?q=35.658,139.7016'),
+    'https://www.google.com/maps/search/?api=1&query=Shibuya',
+  )
+  assert.equal(mapUrl('', 'https://maps.google.com/?q=35.658,139.7016'), 'https://maps.google.com/?q=35.658,139.7016')
+  assert.equal(pinMapUrl(35.658, 139.7016), 'https://www.google.com/maps/search/?api=1&query=35.658,139.7016')
+  assert.equal(
+    pinMapUrl(35.658, 139.7016, 'Shibuya'),
+    'https://www.google.com/maps/search/?api=1&query=Shibuya',
+  )
 })
 
 test('confirmed pins come from coords or Maps URLs, never leftover labels', () => {
   assert.deepEqual(asPin(11.9416, 108.4383, 'Thé Villa'), {
-    lat: 11.9416, lng: 108.4383, name: 'Thé Villa', map: pinMapUrl(11.9416, 108.4383),
+    lat: 11.9416, lng: 108.4383, name: 'Thé Villa', map: pinMapUrl(11.9416, 108.4383, 'Thé Villa'),
   })
+  assert.match(asPin(11.9416, 108.4383, 'Thé Villa').map, /query=Th%C3%A9%20Villa/)
+  assert.doesNotMatch(asPin(11.9416, 108.4383, 'Thé Villa').map, /11\.9416/)
   assert.equal(confirmedPin({ location: 'Thé Villa' }), null)
   assert.equal(confirmedPin({ location: '', lat: 11.94, lng: 108.44 }), null)
   assert.equal(parseMapsPin('https://www.google.com/maps/@11.9416,108.4383,17z').lat, 11.9416)
@@ -55,7 +70,7 @@ test('day pin list L and dir chips follow n<2 / n<=9 / n>9 rules', () => {
   assert.equal(two.hotelPinned, true)
   const chips = dayRouteChips(two.pins, { hotelPinned: true, dayNumber: 3 })
   assert.equal(chips.length, 1)
-  assert.equal(chips[0].label, 'Xem lộ trình · Ngày 3')
+  assert.equal(chips[0].label, 'Xem lộ trình')
   assert.match(chips[0].href, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/)
   assert.match(chips[0].href, /travelmode=driving/)
   assert.doesNotMatch(chips[0].href, /9 điểm đầu/)
@@ -64,8 +79,8 @@ test('day pin list L and dir chips follow n<2 / n<=9 / n>9 rules', () => {
   assert.equal(many.pins.length, 12)
   const split = dayRouteChips(many.pins, { hotelPinned: true, dayNumber: 1 })
   assert.equal(split.length, 2)
-  assert.equal(split[0].label, 'Xem lộ trình đi')
-  assert.equal(split[1].label, 'Xem lộ trình về')
+  assert.equal(split[0].label, 'Lộ trình đi')
+  assert.equal(split[1].label, 'Lộ trình về')
   assert.match(split[0].href, /origin=11\.94,108\.44/)
   const noHotel = dayPinState({ activities: [activity(1), { location: 'text only' }] }, [])
   assert.equal(noHotel.pins.length, 1)

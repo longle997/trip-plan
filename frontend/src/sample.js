@@ -1,8 +1,8 @@
-import { mapUrl, newTrip } from './model.js'
+import { mapUrl, newTrip, pinMapUrl } from './model.js'
 
 function activity(id, part, name, detail, location, time, note, lat, lng) {
   const pin = lat != null && lng != null
-    ? { lat, lng, map: `https://maps.google.com/?q=${lat},${lng}` }
+    ? { lat, lng, map: pinMapUrl(lat, lng, location) }
     : { map: mapUrl(location) }
   return { id, part, name, detail, location, time, note, values: {}, ...pin }
 }
@@ -38,7 +38,7 @@ export function sampleTrip() {
       { id: 'e4', name: 'Đến nơi và nhận phòng', amount: 150000, payer: 'Lena', date: '2026-07-18', notes: '', values: {}, activityId: 'a1' },
     ],
     hotels: [
-      { id: 'h1', name: 'Riverside Stay', location: 'Asakusa, Tokyo', lat: 35.7148, lng: 139.7967, map: 'https://maps.google.com/?q=35.7148,139.7967', phone: '+1 202-555-0111', photos: [] },
+      { id: 'h1', name: 'Riverside Stay', location: 'Asakusa, Tokyo', lat: 35.7148, lng: 139.7967, map: pinMapUrl(35.7148, 139.7967, 'Asakusa, Tokyo'), phone: '+1 202-555-0111', photos: [] },
       { id: 'h2', name: 'Garden Courtyard Hotel', location: 'Ueno, Tokyo', phone: '+1 202-555-0112', photos: [] },
     ],
     transit: [

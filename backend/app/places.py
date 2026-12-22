@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from urllib.parse import quote
 
 import httpx
 
@@ -37,8 +38,11 @@ def _biased_query(query, city):
     return place
 
 
-def _pin_map(lat, lng):
-    return f'https://maps.google.com/?q={lat},{lng}'
+def _pin_map(lat, lng, name=''):
+    label = ' '.join(str(name or '').split())
+    if label:
+        return f'https://www.google.com/maps/search/?api=1&query={quote(label, safe="")}'
+    return f'https://www.google.com/maps/search/?api=1&query={lat},{lng}'
 
 
 async def _throttle():
@@ -94,7 +98,7 @@ async def search_places(query, city, client: httpx.AsyncClient):
         if stamp in seen:
             continue
         seen.add(stamp)
-        results.append({'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng)})
+        results.append({'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng, name)})
         if len(results) >= MAX_RESULTS:
             break
     _CACHE[key] = (now, results)

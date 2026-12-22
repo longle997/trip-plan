@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 import { pinMapUrl } from './model.js'
 
 function pin(name, lat, lng) {
-  return { location: name, lat, lng, map: pinMapUrl(lat, lng) }
+  return { location: name, lat, lng, map: pinMapUrl(lat, lng, name) }
 }
 
 test('activity form uses a Nominatim picker and keeps a stored Maps URL', async () => {
@@ -43,11 +43,14 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       }],
     }
     const view = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
-    assert.match(view, /Xem lộ trình · Ngày 1/)
+    assert.match(view, /Xem lộ trình/)
     assert.match(view, /maps\/dir\/\?api=1/)
+    assert.match(view, /origin=11\.94,108\.44/)
     assert.match(view, /Xem bản đồ/)
+    assert.match(view, /maps\/search\/\?api=1&amp;query=Th%C3%A9%20Villa/)
+    assert.doesNotMatch(view, /maps\/search\/\?api=1&amp;query=11\.9416/)
     assert.match(view, /Xem thêm|itinerary-more-disclosure|notes-value/)
-    assert.doesNotMatch(view, /Xem lộ trình đi/)
+    assert.doesNotMatch(view, /Lộ trình đi/)
     assert.doesNotMatch(view, /Ghi chú chip|class="map-link"[^>]*>[\s\S]*Ghi chú/)
     assert.doesNotMatch(view, /leaflet|mapbox|in-app map/i)
     const unpinned = renderToStaticMarkup(React.createElement(Itinerary, {
@@ -76,12 +79,13 @@ test('n>9 days show đi and về chips and viewers still get Maps links', async 
       days: [{ id: 'd', date: '2026-12-30', activities }],
     }
     const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
-    assert.match(html, /Xem lộ trình đi/)
-    assert.match(html, /Xem lộ trình về/)
+    assert.match(html, /Lộ trình đi/)
+    assert.match(html, /Lộ trình về/)
     assert.doesNotMatch(html, /9 điểm đầu/)
+    assert.match(html, /day-route-tools day-route-tools-split/)
     const pair = html.match(/class="route-chips route-chips-split[\s\S]*?<\/div>/)?.[0] || ''
-    assert.match(pair, /Xem lộ trình đi/)
-    assert.match(pair, /Xem lộ trình về/)
+    assert.match(pair, /Lộ trình đi/)
+    assert.match(pair, /Lộ trình về/)
     const chips = renderToStaticMarkup(React.createElement(RouteChips, { chips: [] }))
     assert.equal(chips, '')
   } finally { await server.close() }

@@ -3091,24 +3091,33 @@ td.day-cell {
   font-weight: 500;
 }
 
+.day-route-tools,
 .route-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   width: 100%;
   margin: 0 0 10px;
 }
 
+.day-route-tools-selected,
 .route-chips-selected {
   margin: 0 0 10px;
 }
 
+.day-route-tools .route-chips {
+  display: contents;
+}
+
+.day-route-tools .map-link,
 .route-chips .map-link {
+  flex: 0 0 auto;
   margin: 0;
 }
 
+.day-route-tools-split .map-link,
 .route-chips-split .map-link {
-  flex: 1 1 calc(50% - 4px);
   justify-content: center;
 }
 
@@ -3174,35 +3183,25 @@ td.day-cell {
 }
 
 .journey-chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 30px;
-  margin: 0 0 10px;
-  padding: 6px 12px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 5px 10px;
   border-radius: 8px;
   background: #e9f0e5;
-  color: #335945;
-  font-size: 12px;
-  font-weight: 500;
+  color: #124530;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0;
-  line-height: 1.2;
+  line-height: 16px;
   text-transform: none;
-  white-space: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .journey-chip-selected {
-  margin: 0 0 12px;
-}
-
-.journey-chip strong {
-  color: #124530;
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  margin: 0;
 }
 
 .work-area .itinerary-table .journey-day-row th {
@@ -5241,9 +5240,11 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
 }
 .itinerary-mobile-actions { display: none; }
 @media (min-width: 1025px) {
+  .work-area .day-route-tools-selected,
   .work-area .route-chips-selected { margin-bottom: 12px; }
   .work-area .map-link { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .work-area .route-chip.map-link { min-height: 32px; padding: 6px 12px; font-size: 13px; }
+  .work-area .journey-chip { min-height: 32px; padding: 7px 10px; }
   .itinerary-table .itinerary-note-disclosure > summary,
   .itinerary-table .itinerary-more-disclosure { min-height: 28px; padding: 3px 7px; font-size: 12px; }
   .itinerary-table .mobile-card-row > td { vertical-align: top; }

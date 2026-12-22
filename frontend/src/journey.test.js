@@ -72,17 +72,26 @@ test('loadDayJourney hides missing or unmeasurable totals', async () => {
 test('journey chip matches Figma copy and stays off empty days', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
-    const { JourneyChip, DayGroup } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { JourneyChip, DayGroup, DayRouteTools } = await server.ssrLoadModule('/src/Itinerary.jsx')
     const chip = renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: 18 }))
-    assert.match(chip, /Tổng quãng đường · Ngày 1/)
-    assert.match(chip, /18 km/)
+    assert.match(chip, /Tổng 18 km/)
+    assert.doesNotMatch(chip, /Tổng quãng đường · Ngày/)
     assert.match(chip, /class="journey-chip"/)
     assert.equal(renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: null })), '')
+    const row = renderToStaticMarkup(React.createElement(DayRouteTools, {
+      chips: [{ key: 'route', label: 'Xem lộ trình', href: 'https://www.google.com/maps/dir/?api=1' }],
+      dayIndex: 0,
+      km: 28.6,
+    }))
+    assert.match(row, /day-route-tools/)
+    assert.match(row, /Xem lộ trình/)
+    assert.match(row, /Tổng 28,6 km/)
     const group = renderToStaticMarkup(React.createElement('table', null,
       React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 0, allDays: true, columnCount: 5, journeyKm: 12.5 },
         React.createElement('tr', null, React.createElement('td', null, 'Activity')))))
     assert.match(group, /journey-day-row/)
-    assert.match(group, /12,5 km/)
+    assert.match(group, /day-route-tools/)
+    assert.match(group, /Tổng 12,5 km/)
     const empty = renderToStaticMarkup(React.createElement('table', null,
       React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 1, allDays: true, columnCount: 5 },
         React.createElement('tr', null, React.createElement('td', null, 'Empty')))))

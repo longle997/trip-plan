@@ -53,8 +53,15 @@ export function addDate(date, days) {
   return value.getUTCFullYear() >= 1 && value.getUTCFullYear() <= 9999 ? value.toISOString().slice(0, 10) : ''
 }
 
-export function mapUrl(location, storedUrl) {
-  if (!storedUrl) return location ? `https://maps.google.com/?q=${encodeURIComponent(location)}` : ''
+const COORD_PAIR = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+const PLUS_CODE = /\b([2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,3})\b/i
+
+function placeQueryLabel(name) {
+  const label = String(name || '').trim()
+  return label && !COORD_PAIR.test(label) ? label : ''
+}
+
+function allowedMapsUrl(storedUrl) {
   try {
     const url = new URL(storedUrl)
     const googleMaps = ['maps.google.com', 'maps.app.goo.gl'].includes(url.hostname)
@@ -66,11 +73,22 @@ export function mapUrl(location, storedUrl) {
   }
 }
 
-const COORD_PAIR = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
-const PLUS_CODE = /\b([2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,3})\b/i
+export function pinMapUrl(lat, lng, name = '') {
+  const label = placeQueryLabel(name)
+  if (label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`
+  const latitude = Number(lat)
+  const longitude = Number(lng)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return ''
+  return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
+}
 
-export function pinMapUrl(lat, lng) {
-  return `https://maps.google.com/?q=${lat},${lng}`
+export function mapUrl(location, storedUrl) {
+  const named = pinMapUrl(undefined, undefined, location)
+  if (named) return named
+  const stored = storedUrl ? allowedMapsUrl(storedUrl) : ''
+  if (stored) return stored
+  const pair = COORD_PAIR.exec(String(location || '').trim())
+  return pair ? pinMapUrl(pair[1], pair[2]) : ''
 }
 
 export function asPin(lat, lng, name = '') {
@@ -80,7 +98,7 @@ export function asPin(lat, lng, name = '') {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null
   const label = String(name || '').trim()
-  return { lat: latitude, lng: longitude, name: label, map: pinMapUrl(latitude, longitude) }
+  return { lat: latitude, lng: longitude, name: label, map: pinMapUrl(latitude, longitude, label) }
 }
 
 export function plusCodeIn(value) {
@@ -165,7 +183,7 @@ export function dayRouteChips(pins, { hotelPinned = false, dayNumber = 1 } = {})
   if (n <= 9) {
     return [{
       key: 'route',
-      label: `Xem lộ trình · Ngày ${dayNumber}`,
+      label: 'Xem lộ trình',
       href: directionsUrl(list[0], list[n - 1], list.slice(1, -1)),
     }]
   }
@@ -182,8 +200,8 @@ export function dayRouteChips(pins, { hotelPinned = false, dayNumber = 1 } = {})
   const backDest = hotelPinned ? list[n - 1] : (secondHalf.at(-1) || handoff)
   const backWaypoints = hotelPinned ? secondHalf : secondHalf.slice(0, -1)
   return [
-    { key: 'out', label: 'Xem lộ trình đi', href: directionsUrl(outOrigin, handoff, outWaypoints) },
-    { key: 'back', label: 'Xem lộ trình về', href: directionsUrl(handoff, backDest, backWaypoints) },
+    { key: 'out', label: 'Lộ trình đi', href: directionsUrl(outOrigin, handoff, outWaypoints) },
+    { key: 'back', label: 'Lộ trình về', href: directionsUrl(handoff, backDest, backWaypoints) },
   ]
 }
 
