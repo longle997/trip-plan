@@ -69,7 +69,9 @@ export async function loadDayJourney(getDayJourney, pins, profile) {
     })
     .catch(() => null)
   pending.set(key, request)
-  const result = await request
-  if (result == null) pending.delete(key)
-  return result
+  try {
+    return await request
+  } finally {
+    pending.delete(key)
+  }
 }

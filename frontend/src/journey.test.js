@@ -76,15 +76,29 @@ test('loadDayJourney hides missing or unmeasurable totals', async () => {
   assert.equal(await loadDayJourney(async () => { throw new Error('nope') }, [e, f]), null)
   assert.equal(await loadDayJourney(async () => ({ km: 18 }), [a]), null)
   const profiles = []
-  await loadDayJourney(async (_pins, profile) => {
+  const kmFor = async (_pins, profile) => {
     profiles.push(profile)
-    return { km: 1 }
-  }, [a, b], 'bike')
-  await loadDayJourney(async (_pins, profile) => {
-    profiles.push(profile)
-    return { km: 2 }
-  }, [a, b], 'foot')
-  assert.deepEqual(profiles, ['bike', 'foot'])
+    return { km: { driving: 28.6, bike: 28.8, foot: 26.8 }[profile] }
+  }
+  clearJourneyCache()
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving'), 28.6)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'bike'), 28.8)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'foot'), 26.8)
+  assert.equal(await loadDayJourney(kmFor, [a, b], 'driving'), 28.6)
+  assert.deepEqual(profiles, ['driving', 'bike', 'foot', 'driving'])
+  const inflight = []
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const slow = async (_pins, profile) => {
+    inflight.push(profile)
+    await gate
+    return { km: 9 }
+  }
+  const first = loadDayJourney(slow, [c, d], 'bike')
+  const second = loadDayJourney(slow, [c, d], 'bike')
+  release()
+  assert.deepEqual(await Promise.all([first, second]), [9, 9])
+  assert.deepEqual(inflight, ['bike'])
 })
 
 test('journey chip matches Figma copy and stays off empty days', async () => {

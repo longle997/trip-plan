@@ -5,6 +5,11 @@ import { searchPlaces as defaultSearchPlaces } from './service.js'
 
 const HINT = '5 gợi ý theo tên chuyến. Bỏ qua = lưu chữ, không ghim.'
 
+export function shouldSearchPlaces({ query, touched, locked }) {
+  if (locked || !touched) return false
+  return String(query || '').trim().length >= 2
+}
+
 function suggestionKey(item, index) {
   return `${item.lat},${item.lng},${index}`
 }
@@ -34,6 +39,12 @@ export default function PlacePicker({
   const [matches, setMatches] = useState([])
   const [open, setOpen] = useState(false)
   const [touched, setTouched] = useState(false)
+  const lockedPick = useRef(false)
+
+  function closeList() {
+    setMatches([])
+    setOpen(false)
+  }
 
   function applyPin(next, label) {
     const confirmed = next ? asPin(next.lat, next.lng, label || next.name || query) : null
@@ -41,19 +52,21 @@ export default function PlacePicker({
     if (confirmed?.name) setQuery(confirmed.name)
   }
 
+  function invalidateLookups() {
+    requestId.current += 1
+  }
+
   useEffect(() => {
-    if (!touched) return undefined
+    if (!shouldSearchPlaces({ query, touched, locked: lockedPick.current })) {
+      invalidateLookups()
+      if (lockedPick.current || query.trim().length < 2) closeList()
+      return undefined
+    }
     const text = query.trim()
     const parsed = parseMapsPin(text)
     if (parsed) {
-      applyPin(parsed, parsed.name || query.trim())
-      setMatches([])
-      setOpen(false)
-      return undefined
-    }
-    if (text.length < 2) {
-      setMatches([])
-      setOpen(false)
+      applyPin(parsed, parsed.name || text)
+      closeList()
       return undefined
     }
     const plus = plusCodeIn(text)
@@ -67,21 +80,21 @@ export default function PlacePicker({
         setOpen(next.length > 0)
       }).catch(() => {
         if (id !== requestId.current) return
-        setMatches([])
-        setOpen(false)
+        closeList()
       })
     }, 300)
     return () => window.clearTimeout(timer)
   }, [query, city, searchPlaces, touched])
 
   function choose(item) {
+    lockedPick.current = true
+    invalidateLookups()
     applyPin(item, item.name)
-    setMatches([])
-    setOpen(false)
-    inputRef.current?.focus()
+    closeList()
   }
 
   function onChange(value) {
+    lockedPick.current = false
     setTouched(true)
     setQuery(value)
     const parsed = parseMapsPin(value)
@@ -106,7 +119,7 @@ export default function PlacePicker({
         aria-expanded={open ? 'true' : 'false'}
         aria-controls={open ? listId : undefined}
         onChange={event => onChange(event.target.value)}
-        onFocus={() => { if (matches.length) setOpen(true) }}
+        onFocus={() => { if (!lockedPick.current && matches.length) setOpen(true) }}
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
       />
       <input type="hidden" name="lat" value={pin?.lat ?? ''} />

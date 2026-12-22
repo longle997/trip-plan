@@ -15,10 +15,16 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
 
         def handler(request):
             self.calls.append(str(request.url))
-            if request.url.host == 'router.project-osrm.org':
+            if request.url.host == 'routing.openstreetmap.de':
                 if self.status != 200:
                     return httpx.Response(self.status, json={'code': 'TooManyRequests'})
-                return httpx.Response(200, json={'code': 'Ok', 'routes': [{'distance': self.distance}]})
+                path = request.url.path
+                distance = self.distance
+                if '/routed-bike/' in path:
+                    distance = self.distance + 2000
+                elif '/routed-foot/' in path:
+                    distance = self.distance - 1600
+                return httpx.Response(200, json={'code': 'Ok', 'routes': [{'distance': distance}]})
             return httpx.Response(404)
 
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -42,24 +48,32 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
         ])
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json(), {'km': 18.4})
-        self.assertTrue(all('router.project-osrm.org' in url for url in self.calls))
+        self.assertTrue(all('routing.openstreetmap.de' in url for url in self.calls))
         self.assertFalse(any('nominatim' in url for url in self.calls))
-        self.assertIn('/route/v1/driving/', self.calls[0])
+        self.assertFalse(any('router.project-osrm.org' in url for url in self.calls))
+        self.assertIn('/routed-car/route/v1/driving/', self.calls[0])
         self.assertIn('108.44,11.94', self.calls[0])
         self.assertNotIn('nominatim', self.calls[0])
 
     async def test_osrm_profile_bike_and_foot_and_unknown_defaults_driving(self):
         pins = [('pin', '11.94,108.44'), ('pin', '11.95,108.45')]
+        driving = await self.client.get('/journey', params=[*pins, ('profile', 'driving')])
+        self.assertEqual(driving.json(), {'km': 18.4})
+        self.assertIn('/routed-car/', self.calls[-1])
         bike = await self.client.get('/journey', params=[*pins, ('profile', 'bike')])
-        self.assertEqual(bike.json(), {'km': 18.4})
-        self.assertIn('/route/v1/bike/', self.calls[-1])
+        self.assertEqual(bike.json(), {'km': 20.4})
+        self.assertIn('/routed-bike/', self.calls[-1])
         self.assertIn('108.44,11.94', self.calls[-1])
         foot = await self.client.get('/journey', params=[*pins, ('profile', 'foot')])
-        self.assertEqual(foot.json(), {'km': 18.4})
-        self.assertIn('/route/v1/foot/', self.calls[-1])
+        self.assertEqual(foot.json(), {'km': 16.8})
+        self.assertIn('/routed-foot/', self.calls[-1])
+        self.assertNotEqual(driving.json()['km'], bike.json()['km'])
+        self.assertNotEqual(bike.json()['km'], foot.json()['km'])
+        before_unknown = len(self.calls)
         unknown = await self.client.get('/journey', params=[*pins, ('profile', 'transit')])
         self.assertEqual(unknown.json(), {'km': 18.4})
-        self.assertIn('/route/v1/driving/', self.calls[-1])
+        self.assertEqual(len(self.calls), before_unknown)
+        self.assertTrue(any('/routed-car/' in url for url in self.calls))
 
     async def test_profile_cache_is_separate(self):
         pins = [('pin', '11.94,108.44'), ('pin', '11.95,108.45')]
@@ -69,7 +83,7 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.calls), first)
         await self.client.get('/journey', params=[*pins, ('profile', 'bike')])
         self.assertEqual(len(self.calls), first + 1)
-        self.assertIn('/route/v1/bike/', self.calls[-1])
+        self.assertIn('/routed-bike/', self.calls[-1])
 
     async def test_name_stops_never_geocode_and_hide_km(self):
         named = await self.client.get('/journey', params=[('stop', 'Thé Villa'), ('stop', 'Jamaica')])

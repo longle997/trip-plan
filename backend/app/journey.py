@@ -6,8 +6,14 @@ import time
 
 import httpx
 
-OSRM_HOST = 'router.project-osrm.org'
-OSRM_PROFILES = frozenset({'driving', 'bike', 'foot'})
+# project-osrm.org is driving-only (bike/foot return the same geometry). FOSSGIS hosts one graph per mode.
+OSRM_HOST = 'routing.openstreetmap.de'
+OSRM_ENDPOINTS = {
+    'driving': 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    'bike': 'https://routing.openstreetmap.de/routed-bike/route/v1/driving',
+    'foot': 'https://routing.openstreetmap.de/routed-foot/route/v1/driving',
+}
+OSRM_PROFILES = frozenset(OSRM_ENDPOINTS)
 DEFAULT_PROFILE = 'driving'
 USER_AGENT = 'TripPlan/1.0 (https://github.com/longle997/trip-plan)'
 CACHE_TTL_SECONDS = 24 * 60 * 60
@@ -32,6 +38,10 @@ def empty_journey():
 def journey_profile(value):
     text = str(value or '').strip().lower()
     return text if text in OSRM_PROFILES else DEFAULT_PROFILE
+
+
+def osrm_route_url(profile, path):
+    return f'{OSRM_ENDPOINTS[journey_profile(profile)]}/{path}'
 
 
 def _parse_pin(value):
@@ -85,7 +95,7 @@ async def day_journey(pins, client: httpx.AsyncClient, profile: str = DEFAULT_PR
     await _throttle()
     try:
         response = await client.get(
-            f'https://{OSRM_HOST}/route/v1/{mode}/{path}',
+            osrm_route_url(mode, path),
             params={'overview': 'false'},
             headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
             timeout=TIMEOUT,

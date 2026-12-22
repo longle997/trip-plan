@@ -416,7 +416,9 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   }, [weatherKey]);
   useEffect(() => {
     let cancelled = false;
-    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels), journeyProfile)]);
+    setJourneyByDay({});
+    const mode = journeyMode(journeyProfile);
+    const jobs = visibleDays.map(async day => [day.id, await loadDayJourney(getDayJourney, dayStops(day, hotels), mode)]);
     Promise.all(jobs).then(entries => {
       if (cancelled) return;
       setJourneyByDay(Object.fromEntries(entries.filter(([, km]) => km != null)));
