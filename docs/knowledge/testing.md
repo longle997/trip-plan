@@ -1,6 +1,6 @@
 # Testing
 
-Frontend `npm test` uses Node's test runner; `npm run build` checks the Vite production build. Existing tests cover model, auth return, import, settlement, navigation, photos, search, sharing, polls, weather, daily journey km and many UI interactions in `frontend/src/*.test.js`. Backend `python -m unittest discover -s backend/tests` covers service logic and API behavior, including `test_weather` and `test_journey`. Inspect individual test names and fixtures before assuming coverage.
+Frontend `npm test` uses Node's test runner; `npm run build` checks the Vite production build. Existing tests cover model, auth return, import, settlement, navigation, photos, search, sharing, polls, weather, confirmed pins, Maps `dir/` chips, OSRM daily journey km, Nominatim picker close-on-pick, vehicle-switch km, and many UI interactions in `frontend/src/*.test.js`. Backend `python -m unittest discover -s backend/tests` covers service logic and API behavior, including `test_weather`, `test_places` and `test_journey` (mocked FOSSGIS OSRM per profile, not Nominatim km). Inspect individual test names and fixtures before assuming coverage.
 
 Postgres integration tests require `TRIPPLAN_TEST_DATABASE_URL` pointing at an explicitly prepared **disposable** database with migrations and test fixtures; SQL integrity tests in `supabase/tests/` likewise must run only on disposable data. See [backend README](../../backend/README.md) and [Supabase README](../../supabase/README.md). Existing mocks do not prove real Supabase Auth/Storage or production behavior.
 

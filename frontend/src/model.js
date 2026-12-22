@@ -53,8 +53,15 @@ export function addDate(date, days) {
   return value.getUTCFullYear() >= 1 && value.getUTCFullYear() <= 9999 ? value.toISOString().slice(0, 10) : ''
 }
 
-export function mapUrl(location, storedUrl) {
-  if (!storedUrl) return location ? `https://maps.google.com/?q=${encodeURIComponent(location)}` : ''
+const COORD_PAIR = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+const PLUS_CODE = /\b([2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,3})\b/i
+
+function placeQueryLabel(name) {
+  const label = String(name || '').trim()
+  return label && !COORD_PAIR.test(label) ? label : ''
+}
+
+function allowedMapsUrl(storedUrl) {
   try {
     const url = new URL(storedUrl)
     const googleMaps = ['maps.google.com', 'maps.app.goo.gl'].includes(url.hostname)
@@ -64,6 +71,138 @@ export function mapUrl(location, storedUrl) {
   } catch {
     return ''
   }
+}
+
+export function pinMapUrl(lat, lng, name = '') {
+  const label = placeQueryLabel(name)
+  if (label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`
+  const latitude = Number(lat)
+  const longitude = Number(lng)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return ''
+  return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
+}
+
+export function mapUrl(location, storedUrl) {
+  const named = pinMapUrl(undefined, undefined, location)
+  if (named) return named
+  const stored = storedUrl ? allowedMapsUrl(storedUrl) : ''
+  if (stored) return stored
+  const pair = COORD_PAIR.exec(String(location || '').trim())
+  return pair ? pinMapUrl(pair[1], pair[2]) : ''
+}
+
+export function asPin(lat, lng, name = '') {
+  if (lat === '' || lng === '' || lat == null || lng == null) return null
+  const latitude = Number(lat)
+  const longitude = Number(lng)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null
+  const label = String(name || '').trim()
+  return { lat: latitude, lng: longitude, name: label, map: pinMapUrl(latitude, longitude, label) }
+}
+
+export function plusCodeIn(value) {
+  const match = PLUS_CODE.exec(String(value || ''))
+  return match ? match[1].toUpperCase() : ''
+}
+
+export function parseMapsPin(value) {
+  const text = String(value || '').trim()
+  if (!text) return null
+  const direct = COORD_PAIR.exec(text)
+  if (direct) return asPin(direct[1], direct[2], text)
+  try {
+    const url = new URL(text)
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    const at = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url.href)
+    if (at) return asPin(at[1], at[2])
+    for (const key of ['q', 'query', 'origin', 'destination']) {
+      const raw = url.searchParams.get(key)
+      if (!raw) continue
+      let decoded = raw
+      try { decoded = decodeURIComponent(raw.replace(/\+/g, ' ')) } catch { /* keep raw */ }
+      const pair = COORD_PAIR.exec(decoded.trim())
+      if (pair) return asPin(pair[1], pair[2])
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+export function confirmedPin(row) {
+  if (!row) return null
+  const name = String(row.location || '').trim()
+  if (!name) return null
+  const fromCoords = asPin(row.lat, row.lng, name)
+  if (fromCoords) {
+    const stored = row.map ? mapUrl(name, row.map) : ''
+    return { ...fromCoords, map: stored || fromCoords.map }
+  }
+  const parsed = parseMapsPin(row.map)
+  return parsed ? { ...parsed, name, map: mapUrl(name, row.map) || parsed.map } : null
+}
+
+export function readPlacePin(data, previous = {}) {
+  const location = String(data?.get?.('location') ?? '').trim()
+  const latRaw = data?.get?.('lat')
+  const lngRaw = data?.get?.('lng')
+  const mapRaw = data?.get?.('map')
+  if (latRaw == null && lngRaw == null && mapRaw == null) {
+    return confirmedPin({ ...previous, location }) || { lat: null, lng: null, map: '', name: location }
+  }
+  const fromForm = confirmedPin({ location, lat: latRaw, lng: lngRaw, map: mapRaw })
+  if (fromForm) return fromForm
+  const parsed = parseMapsPin(location) || parseMapsPin(mapRaw)
+  if (parsed) return { ...parsed, name: location || parsed.name }
+  return { lat: null, lng: null, map: '', name: location }
+}
+
+export function dayPinState(day, hotels) {
+  const hotel = confirmedPin(hotels?.[0])
+  const activities = (day?.activities || []).map(confirmedPin).filter(Boolean)
+  return {
+    pins: hotel ? [hotel, ...activities, hotel] : activities,
+    hotelPinned: Boolean(hotel),
+  }
+}
+
+export function directionsUrl(origin, destination, waypoints = []) {
+  if (!origin || !destination) return ''
+  const point = pin => `${pin.lat},${pin.lng}`
+  const parts = ['api=1', `origin=${point(origin)}`, `destination=${point(destination)}`, 'travelmode=driving']
+  const stops = (waypoints || []).filter(Boolean).slice(0, 9)
+  if (stops.length) parts.push(`waypoints=${stops.map(point).join('|')}`)
+  return `https://www.google.com/maps/dir/?${parts.join('&')}`
+}
+
+export function dayRouteChips(pins, { hotelPinned = false, dayNumber = 1 } = {}) {
+  const list = Array.isArray(pins) ? pins.filter(Boolean) : []
+  const n = list.length
+  if (n < 2) return []
+  if (n <= 9) {
+    return [{
+      key: 'route',
+      label: 'Xem lộ trình',
+      href: directionsUrl(list[0], list[n - 1], list.slice(1, -1)),
+    }]
+  }
+  const interior = hotelPinned ? list.slice(1, -1) : list
+  const maxFirst = hotelPinned ? 10 : 11
+  let mid = Math.ceil(interior.length / 2)
+  if (mid > maxFirst) mid = maxFirst
+  if (mid < 1) mid = 1
+  const firstHalf = interior.slice(0, mid)
+  const secondHalf = interior.slice(mid)
+  const handoff = firstHalf.at(-1)
+  const outOrigin = hotelPinned ? list[0] : firstHalf[0]
+  const outWaypoints = hotelPinned ? firstHalf.slice(0, -1) : firstHalf.slice(1, -1)
+  const backDest = hotelPinned ? list[n - 1] : (secondHalf.at(-1) || handoff)
+  const backWaypoints = hotelPinned ? secondHalf : secondHalf.slice(0, -1)
+  return [
+    { key: 'out', label: 'Lộ trình đi', href: directionsUrl(outOrigin, handoff, outWaypoints) },
+    { key: 'back', label: 'Lộ trình về', href: directionsUrl(handoff, backDest, backWaypoints) },
+  ]
 }
 
 export function newTrip({ title, mode, date = '', userId }) {

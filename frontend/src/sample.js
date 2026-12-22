@@ -1,7 +1,10 @@
-import { mapUrl, newTrip } from './model.js'
+import { mapUrl, newTrip, pinMapUrl } from './model.js'
 
-function activity(id, part, name, detail, location, time, note) {
-  return { id, part, name, detail, location, time, note, map: mapUrl(location), values: {} }
+function activity(id, part, name, detail, location, time, note, lat, lng) {
+  const pin = lat != null && lng != null
+    ? { lat, lng, map: pinMapUrl(lat, lng, location) }
+    : { map: mapUrl(location) }
+  return { id, part, name, detail, location, time, note, values: {}, ...pin }
 }
 
 export function sampleTrip() {
@@ -12,12 +15,12 @@ export function sampleTrip() {
     members: ['member@tripplan.example'],
     days: [
       { id: 'day-1', date: '2026-07-18', activities: [
-        activity('a1', 'Morning', 'Đến nơi và nhận phòng', 'Gửi hành lý và nghỉ ngơi', 'Shibuya', '10:30', 'Nhận phòng'),
-        activity('a2', 'Afternoon', 'Dạo quanh đền Meiji', 'Đi theo lối mòn trong rừng', 'Harajuku', '14:00', 'Đi thong thả'),
-        activity('a3', 'Night', 'Ăn tối ở Omoide', 'Thử các quán yakitori', 'Shinjuku', '19:00', 'Cùng chọn quán'),
+        activity('a1', 'Morning', 'Đến nơi và nhận phòng', 'Gửi hành lý và nghỉ ngơi', 'Shibuya', '10:30', 'Nhận phòng', 35.658, 139.7016),
+        activity('a2', 'Afternoon', 'Dạo quanh đền Meiji', 'Đi theo lối mòn trong rừng', 'Harajuku', '14:00', 'Đi thong thả', 35.6702, 139.7027),
+        activity('a3', 'Night', 'Ăn tối ở Omoide', 'Thử các quán yakitori', 'Shinjuku', '19:00', 'Cùng chọn quán', 35.6938, 139.7034),
       ] },
       { id: 'day-2', date: '2026-07-19', activities: [
-        activity('a4', 'Morning', 'Chợ ngoài Tsukiji', 'Ăn sáng khi dạo chợ', 'Chuo', '09:00', ''),
+        activity('a4', 'Morning', 'Chợ ngoài Tsukiji', 'Ăn sáng khi dạo chợ', 'Chuo', '09:00', '', 35.6654, 139.7707),
         activity('a5', 'Afternoon', 'Chọn một bảo tàng…', 'Bổ sung ý tưởng khi có', '', '', 'Kế hoạch linh hoạt'),
         activity('a6', 'Night', 'Buổi tối tự do', 'Dành thời gian cho khám phá', '', '', 'Không cần vội'),
       ] },
@@ -35,7 +38,7 @@ export function sampleTrip() {
       { id: 'e4', name: 'Đến nơi và nhận phòng', amount: 150000, payer: 'Lena', date: '2026-07-18', notes: '', values: {}, activityId: 'a1' },
     ],
     hotels: [
-      { id: 'h1', name: 'Riverside Stay', location: 'Asakusa, Tokyo', phone: '+1 202-555-0111', photos: [] },
+      { id: 'h1', name: 'Riverside Stay', location: 'Asakusa, Tokyo', lat: 35.7148, lng: 139.7967, map: pinMapUrl(35.7148, 139.7967, 'Asakusa, Tokyo'), phone: '+1 202-555-0111', photos: [] },
       { id: 'h2', name: 'Garden Courtyard Hotel', location: 'Ueno, Tokyo', phone: '+1 202-555-0112', photos: [] },
     ],
     transit: [

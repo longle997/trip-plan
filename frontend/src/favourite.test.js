@@ -95,7 +95,7 @@ test('favourite columns, map links, price images, and viewer access', async () =
     assert.match(editor, /aria-label="Sửa Langbiang"/)
     assert.match(editor, /aria-label="Xóa Langbiang"/)
     assert.doesNotMatch(editor, /<table/)
-    assert.match(editor, new RegExp(`href="${mapUrl('Đà Lạt').replace(/[?]/g, '\\?')}"`))
+    assert.match(editor, new RegExp(`href="${mapUrl('Đà Lạt').replace(/[?]/g, '\\?').replace(/&/g, '&amp;')}"`))
     assert.match(editor, /aria-label="Bản đồ: Đà Lạt"/)
 
     const viewer = renderToStaticMarkup(React.createElement(Favourite, {
@@ -109,7 +109,7 @@ test('favourite columns, map links, price images, and viewer access', async () =
     assert.doesNotMatch(viewer, /<table/)
     assert.match(viewer, /\/a\.png/)
     assert.match(viewer, /\/b\.png/)
-    assert.match(viewer, new RegExp(`href="${mapUrl(food.location).replace(/[?]/g, '\\?')}"`))
+    assert.match(viewer, new RegExp(`href="${mapUrl(food.location).replace(/[?]/g, '\\?').replace(/&/g, '&amp;')}"`))
     assert.doesNotMatch(viewer, /Thêm quán|Xóa ảnh|type="checkbox"|Sửa|Tạo bình chọn/)
   } finally { await server.close() }
 })

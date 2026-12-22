@@ -39,8 +39,10 @@ test('hourly weather matches Giờ bắt đầu and hides when untimed', () => {
   assert.equal(weatherSummary(null), '')
 })
 
-test('tripCity uses the trip title as the city fallback', () => {
+test('tripCity uses the first city, not a combined trip title', () => {
   assert.equal(tripCity({ title: '  Đà Lạt  ' }), 'Đà Lạt')
+  assert.equal(tripCity({ title: 'Tokyo & Kyoto' }), 'Tokyo')
+  assert.equal(tripCity({ city: 'Kyoto', title: 'Tokyo & Kyoto' }), 'Kyoto')
   assert.equal(tripCity({ title: '' }), '')
   assert.equal(tripCity({}), '')
 })

@@ -7,7 +7,9 @@ import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { Fragment, useId, useState } from 'react'
 import { ColumnControls, CustomCells, CustomFields, CustomHeaders, EditorForm, Field, FieldGroup, FilePicker, ImportTrigger, MobileCustomDetails, MoreMenu, RowMoreMenu, RemoveButton, readCustomValues, flashNewRow } from './ui.jsx'
 import Favourite from './Favourite.jsx'
-import { formatDate, formatMoney, mapUrl, newId } from './model.js'
+import { formatDate, formatMoney, mapUrl, newId, readPlacePin } from './model.js'
+import PlacePicker from './PlacePicker.jsx'
+import { tripCity } from './weather.js'
 import { activityOptions } from './activityExpense.js'
 import { expenseSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 
@@ -488,15 +490,25 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
     const editing = Boolean(hotel)
     modal.open(editing ? 'Sửa khách sạn' : 'Thêm khách sạn', <EditorForm close={modal.close} submitLabel={editing ? 'Lưu khách sạn' : 'Thêm khách sạn'} onSave={async data => {
       const { name, location, phone } = readFields(data, [nameField, { name: 'location', label: 'Địa điểm', required: true }, contactField])
+      const pin = readPlacePin(data, hotel)
       const photos = await Promise.all(selectedFiles(data, 'images').map(file => modal.upload(file)))
-      const candidate = { ...hotel, id: hotel?.id ?? newId(), name, location, phone, photos: [...(hotel?.photos ?? []), ...photos], values: readCustomValues(data, columns) }
+      const candidate = { ...hotel, id: hotel?.id ?? newId(), name, location: pin.name || location, map: pin.map || '', lat: pin.lat, lng: pin.lng, phone, photos: [...(hotel?.photos ?? []), ...photos], values: readCustomValues(data, columns) }
       const nextHotels = editing ? hotels.map(item => item.id === hotel.id ? candidate : item) : [...hotels, candidate]
       await save({ ...trip, hotels: nextHotels }, editing ? 'Đã lưu khách sạn.' : 'Đã thêm khách sạn.')
       if (!editing) flashNewRow(candidate.id)
     }}>
-      <FieldGroup title="Ở ĐÂU">
+      <FieldGroup>
         <Field label="Tên khách sạn" required><input name="name" defaultValue={hotel?.name || draftName || ''} required maxLength={120} /></Field>
-        <Field label="Địa điểm" required><input name="location" defaultValue={hotel?.location} required maxLength={160} /></Field>
+        <Field label="Địa điểm" required>
+          <PlacePicker
+            defaultValue={hotel?.location}
+            defaultMap={hotel?.map}
+            defaultLat={hotel?.lat}
+            defaultLng={hotel?.lng}
+            city={tripCity(trip)}
+            required
+          />
+        </Field>
       </FieldGroup>
       <FieldGroup title="LIÊN HỆ">
         <Field label="Số điện thoại" optional><input name="phone" type="tel" defaultValue={hotel?.phone} maxLength={40} /></Field>
@@ -548,12 +560,12 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
             <td className="row-number">{index + 1}</td>
             <td className="mobile-card-main"><div className="hotel-name-title">{hotel.photos?.length > 0 && <button type="button" className="hotel-name-preview" aria-label={`Xem ảnh của ${hotel.name}`} onClick={() => modal.open(`Ảnh khách sạn ${hotel.name}`, <HotelPhotoViewer photos={hotel.photos} initialIndex={0} hotelName={hotel.name} onDelete={editable ? selected => removePhoto(hotel, selected) : undefined} busy={busy} />)}><SecureImage src={hotel.photos[0].url} alt="" loading="lazy" /></button>}<strong className="activity-name">{hotel.name}</strong></div>
               <div className="mobile-card-details"><dl>
-                <div className="mobile-detail hotel-location-detail"><dt>Địa điểm</dt><dd><span>{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</dd></div>
+                <div className="mobile-detail hotel-location-detail"><dt>Địa điểm</dt><dd><span>{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location, hotel.map)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</dd></div>
                 <div className="mobile-detail hotel-phone-detail"><dt>Số điện thoại</dt><dd>{hotel.phone || '—'}</dd></div>
                 <MobileCustomDetails columns={columns} row={hotel} />
               </dl></div>
             </td>
-            <td><span className="table-location">{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</td>
+            <td><span className="table-location">{hotel.location || '—'}</span>{hotel.location && <a className="map-link" href={mapUrl(hotel.location, hotel.map)} target="_blank" rel="noopener noreferrer" aria-label={`Bản đồ: ${hotel.name}`}><Icon name="pin" /> Xem bản đồ</a>}</td>
             <td>{hotel.phone || '—'}</td>
             <td className="hotel-photo-cell">
               <span className="mobile-photo-label">Ảnh</span>

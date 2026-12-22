@@ -18,8 +18,17 @@ export function firstLocation(activities) {
   return ''
 }
 
+const CITY_SPLIT = /\s*(?:[&/|,+]| and | và )\s*/i
+
+export function firstCityName(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  const token = raw.split(CITY_SPLIT).map(part => part.trim()).find(part => part.length >= 2)
+  return token || raw
+}
+
 export function tripCity(trip) {
-  return String(trip?.title || '').trim()
+  return firstCityName(trip?.city) || firstCityName(trip?.title)
 }
 
 export function floorHour(time) {

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { newId, newTrip, roleFor } from './model.js'
+import { journeyMode } from './journey.js'
 import { sampleTrip } from './sample.js'
 import { clearAuthReturn, rememberAuthReturn, restoreAuthReturn } from './authReturn.js'
 import { createRecoveryWatcher } from './authRecovery.js'
@@ -15,6 +16,7 @@ const authCallbackMarker = typeof window === 'undefined' ? null : new URL(window
 const auth = !demo && authUrl && authKey ? createClient(authUrl, authKey) : null
 const recoveryWatcher = createRecoveryWatcher(auth)
 const sessionKey = 'tripplan:demo-user'
+const demoOwnerEmail = 'demo@tripplan.example'
 const unavailable = 'Không tìm thấy chuyến đi hoặc bạn chưa được cấp quyền truy cập.'
 const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
 const revisionConflict = () => Object.assign(new Error('Chuyến đi vừa được cập nhật.'), { code: 'revision_conflict' })
@@ -142,7 +144,9 @@ export async function signIn(email, password) {
   const address = email.trim().toLowerCase()
   if (demo) {
     sessionStorage.setItem(sessionKey, address)
-    return demoUser(address)
+    const user = demoUser(address)
+    await ensureDemoSample(user)
+    return user
   }
   if (!auth) throw new Error('Chưa cấu hình dịch vụ đăng nhập.')
   const { data, error } = await auth.auth.signInWithPassword({ email: address, password })
@@ -204,6 +208,11 @@ export async function openSample() {
   }))
 }
 
+function ensureDemoSample(user) {
+  if (!demo || user?.id !== demoOwnerEmail) return Promise.resolve()
+  return openSample()
+}
+
 export function getTrip(id, key, user) {
   if (!demo) return request(tripPath(id), { key })
   return transaction('readonly', ({ get }) => get(id, trip => response(trip, access(trip, user, key))))
@@ -228,12 +237,35 @@ export async function getDayWeather(date, location, city) {
   }
 }
 
-export async function getDayJourney(stops) {
-  const places = (stops || []).map(stop => String(stop || '').trim()).filter(Boolean)
-  if (places.length < 2) return null
+export async function searchPlaces(query, city) {
+  const q = String(query || '').trim()
+  if (q.length < 2) return []
   try {
     const base = (apiBase || '/api').replace(/\/$/, '')
-    const query = places.map(place => `stop=${encodeURIComponent(place)}`).join('&')
+    const fallback = String(city || '').trim()
+    const suffix = fallback ? `&city=${encodeURIComponent(fallback)}` : ''
+    const result = await fetch(`${base}/places?q=${encodeURIComponent(q)}${suffix}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+    if (!result.ok) return []
+    const body = await result.json()
+    return Array.isArray(body) ? body.slice(0, 5) : []
+  } catch {
+    return []
+  }
+}
+
+export async function getDayJourney(pins, profile) {
+  const points = (pins || []).filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
+  if (points.length < 2) return null
+  try {
+    const mode = journeyMode(profile)
+    const base = (apiBase || '/api').replace(/\/$/, '')
+    const query = [
+      ...points.map(pin => `pin=${encodeURIComponent(`${pin.lat},${pin.lng}`)}`),
+      `profile=${encodeURIComponent(mode)}`,
+    ].join('&')
     const result = await fetch(`${base}/journey?${query}`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -248,6 +280,7 @@ export async function getDayJourney(stops) {
 export async function listTrips(user) {
   if (!user) throw new Error('Vui lòng đăng nhập để xem chuyến đi.')
   if (!demo) return request('/trips')
+  await ensureDemoSample(user)
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
     const tx = db.transaction('trips', 'readonly')

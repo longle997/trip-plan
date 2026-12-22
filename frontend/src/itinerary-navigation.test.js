@@ -168,7 +168,7 @@ test('activity form drops Chi tiết and Maps URL; note has no maxLength', async
     assert.doesNotMatch(html, /Chi tiết/)
     assert.doesNotMatch(html, /Liên kết Google Maps/)
     assert.doesNotMatch(html, /name="detail"/)
-    assert.doesNotMatch(html, /name="map"/)
+    assert.match(html, /type="hidden" name="map"/)
     assert.match(html, /<textarea name="note"/)
     assert.doesNotMatch(html, /<textarea name="note"[^>]*maxLength/)
   } finally { await server.close() }
@@ -197,8 +197,8 @@ test('activity list hides detail, derives map from location, and hides empty mob
     }
     const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
     assert.doesNotMatch(html, /Không hiện chi tiết/)
+    assert.match(html, /maps\/search\/\?api=1&amp;query=%C4%90%C3%A0%20L%E1%BA%A1t/)
     assert.doesNotMatch(html, /q=HoiAn/)
-    assert.match(html, /href="https:\/\/maps\.google\.com\/\?q=%C4%90%C3%A0%20L%E1%BA%A1t"/)
     assert.match(html, /class="notes-value">—/)
     assert.doesNotMatch(html, /class="itinerary-mobile-note"/)
     assert.doesNotMatch(html, /class="itinerary-note-disclosure"/)

@@ -1,6 +1,6 @@
 # Data model
 
-PostgreSQL schema `trip_plan` is backend-facing. `trips` has UUID identity, owner reference and revision. Trip-owned rows include editors, viewer link, days/activities, sections/custom columns/rows, people, expenses, hotels/photos/votes, transit, vehicles, fund/additions, assets and cover. Later migrations add pending editors, global admins, settlement, polls, editor-person associations, favourites, check-in and expense details. See [base migration](../../supabase/migrations/20261205000000_tripplan_schema.sql) and [all migrations](../../supabase/migrations/).
+PostgreSQL schema `trip_plan` is backend-facing. `trips` has UUID identity, owner reference and revision. Trip-owned rows include editors, viewer link, days/activities, sections/custom columns/rows, people, expenses, hotels/photos/votes, transit, vehicles, fund/additions, assets and cover. Later migrations add pending editors, global admins, settlement, polls, editor-person associations, favourites, check-in and expense details, and itinerary/hotel pin coordinates (`lat`/`lng`, hotel `map_url`). See [base migration](../../supabase/migrations/20261205000000_tripplan_schema.sql) and [all migrations](../../supabase/migrations/).
 
 ```mermaid
 erDiagram
@@ -24,9 +24,9 @@ Apply migrations in order in a disposable environment first; never reset a datab
 | Group | Tables and responsibility | Key details |
 |---|---|---|
 | Identity/access | `trips`, `trip_editors`, `pending_editors`, `view_links`, `global_admins`, `editor_people` | Owner references `auth.users`; trip editors reference users; view link is one per trip and stores a token digest. Pending grants bind verified email. Editor/person mapping does not turn all roster people into editors. |
-| Itinerary/content | `days`, `activities`, `sections`, `custom_columns`, `custom_rows`, `people` | Trip ownership, UUIDs and ordered positions; activity belongs to a day within its trip, and custom rows/columns belong to a section. |
+| Itinerary/content | `days`, `activities`, `sections`, `custom_columns`, `custom_rows`, `people` | Trip ownership, UUIDs and ordered positions; activity belongs to a day within its trip, and custom rows/columns belong to a section. Activities may store optional `lat`/`lng` with `map_url` for a confirmed pin. |
 | Money | `expenses`, `funds`, `fund_additions`, `trip_settlement` | Expense amounts and ordered rows; fund and settlement data preserve contribution identity. `expenses.activity_id` is optional UUID; current store validates membership in the trip, not a database FK. |
-| Lodging/transport | `hotels`, `hotel_photos`, `transit`, `rental_vehicles` | Trip-owned records and asset references; old `hotel_votes` is legacy storage, not the active voting UI. |
+| Lodging/transport | `hotels`, `hotel_photos`, `transit`, `rental_vehicles` | Trip-owned records and asset references; hotels may store `map_url` plus optional `lat`/`lng` for a confirmed pin. Old `hotel_votes` is legacy storage, not the active voting UI. |
 | Polls | `polls`, `poll_options`, `poll_members`, `poll_ballots` | Each ballot has composite membership and option foreign keys and one row per poll/user; snapshots deliberately retain user identifiers without an auth-user cascade. |
 | Images/favourites | `assets`, `trip_covers`, `storage_cleanup_queue`, `check_ins`, `check_in_photos`, `food_places`, `food_place_photos` | Asset metadata and object references are trip scoped; queued keys allow deletion after the SQL transaction. |
 

@@ -1,7 +1,97 @@
+import { dayPinState } from './model.js'
+
+export const JOURNEY_MODES = [
+  { id: 'driving', label: 'ôtô', icon: 'car' },
+  { id: 'bike', label: 'xe máy', icon: 'bike' },
+  { id: 'foot', label: 'đi bộ', icon: 'walk' },
+]
+export const DEFAULT_JOURNEY_MODE = 'driving'
+export const JOURNEY_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const STORAGE_PREFIX = 'tripplan:journey:'
+
+const memory = new Map()
 const pending = new Map()
+
+export function journeyMode(value) {
+  const id = String(value || '').trim().toLowerCase()
+  return JOURNEY_MODES.some(mode => mode.id === id) ? id : DEFAULT_JOURNEY_MODE
+}
+
+export function pinCacheKey(pins) {
+  return (pins || [])
+    .map(pin => `${Number(pin.lat).toFixed(6)},${Number(pin.lng).toFixed(6)}`)
+    .join('|')
+}
+
+export function journeyCacheKey({ tripId, dayId, pins, profile } = {}) {
+  const trip = String(tripId || '').trim() || '_'
+  const day = String(dayId || '').trim() || '_'
+  return `${trip}|${day}|${pinCacheKey(pins)}|${journeyMode(profile)}`
+}
+
+function storage() {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return null
+  }
+}
+
+function readStored(key) {
+  const mem = memory.get(key)
+  if (mem && Number.isFinite(mem.km) && mem.km > 0 && Date.now() - mem.storedAt < JOURNEY_CACHE_TTL_MS) {
+    return mem.km
+  }
+  const store = storage()
+  if (!store) return null
+  try {
+    const raw = store.getItem(STORAGE_PREFIX + key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    const km = Number(parsed?.km)
+    const storedAt = Number(parsed?.storedAt)
+    if (!Number.isFinite(km) || km <= 0 || !Number.isFinite(storedAt) || Date.now() - storedAt >= JOURNEY_CACHE_TTL_MS) {
+      store.removeItem(STORAGE_PREFIX + key)
+      memory.delete(key)
+      return null
+    }
+    memory.set(key, { km, storedAt })
+    return km
+  } catch {
+    return null
+  }
+}
+
+function writeStored(key, km) {
+  const storedAt = Date.now()
+  memory.set(key, { km, storedAt })
+  const store = storage()
+  if (!store) return
+  try {
+    store.setItem(STORAGE_PREFIX + key, JSON.stringify({ km, storedAt }))
+  } catch {
+    /* quota / private mode */
+  }
+}
+
+export function peekJourneyKm(pins, profile, meta = {}) {
+  if (!Array.isArray(pins) || pins.length < 2) return null
+  const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
+  if (cleaned.length < 2) return null
+  return readStored(journeyCacheKey({ ...meta, pins: cleaned, profile }))
+}
 
 export function clearJourneyCache() {
   pending.clear()
+  memory.clear()
+  const store = storage()
+  if (!store) return
+  const keys = []
+  for (let i = 0; i < store.length; i += 1) {
+    const key = store.key(i)
+    if (key && key.startsWith(STORAGE_PREFIX)) keys.push(key)
+  }
+  keys.forEach(key => store.removeItem(key))
 }
 
 export function hotelLocation(hotels) {
@@ -22,10 +112,7 @@ export function activityPlaces(day) {
 }
 
 export function dayStops(day, hotels) {
-  const places = activityPlaces(day)
-  if (!places.length) return []
-  const hotel = hotelLocation(hotels)
-  return hotel ? [hotel, ...places, hotel] : places
+  return dayPinState(day, hotels).pins
 }
 
 export function formatKm(km) {
@@ -37,21 +124,28 @@ export function formatKm(km) {
   return `${number} km`
 }
 
-export async function loadDayJourney(getDayJourney, stops) {
-  if (!Array.isArray(stops) || stops.length < 2 || typeof getDayJourney !== 'function') return null
-  const cleaned = stops.map(stop => String(stop || '').trim()).filter(Boolean)
+export async function loadDayJourney(getDayJourney, pins, profile, meta = {}) {
+  if (!Array.isArray(pins) || pins.length < 2 || typeof getDayJourney !== 'function') return null
+  const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (cleaned.length < 2) return null
-  const key = cleaned.map(stop => stop.toLocaleLowerCase('vi-VN')).join('|')
+  const mode = journeyMode(profile)
+  const key = journeyCacheKey({ ...meta, pins: cleaned, profile: mode })
+  const cached = readStored(key)
+  if (cached != null) return cached
   if (pending.has(key)) return pending.get(key)
   const request = Promise.resolve()
-    .then(() => getDayJourney(cleaned))
+    .then(() => getDayJourney(cleaned, mode))
     .then(body => {
       const km = Number(body?.km)
-      return Number.isFinite(km) && km > 0 ? km : null
+      if (!Number.isFinite(km) || km <= 0) return null
+      writeStored(key, km)
+      return km
     })
     .catch(() => null)
   pending.set(key, request)
-  const result = await request
-  if (result == null) pending.delete(key)
-  return result
+  try {
+    return await request
+  } finally {
+    pending.delete(key)
+  }
 }
