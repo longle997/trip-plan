@@ -153,7 +153,8 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[0]['name'], 'Thé Villa, Đà Lạt, Lâm Đồng, Việt Nam')
         self.assertEqual(rows[0]['lat'], 11.9416)
         self.assertIn('maps/search/?api=1&query=', rows[0]['map'])
-        self.assertIn('11.9416,108.4383', rows[0]['map'])
+        self.assertIn('Th%C3%A9%20Villa', rows[0]['map'])
+        self.assertNotIn('11.9416,108.4383', rows[0]['map'])
         self.assertTrue(self._nominatim_hosts())
         self.assertFalse(self._vietmap_hosts())
         first = len(self.calls)
@@ -241,7 +242,8 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
             details = await self.client.get('/places/details', params={'refid': search.json()['suggestions'][0]['ref']})
         self.assertEqual(details.json()['lat'], 11.9416)
         self.assertEqual(details.json()['lng'], 108.4383)
-        self.assertIn('11.9416,108.4383', details.json()['map'])
+        self.assertIn('Th%C3%A9%20Villa', details.json()['map'])
+        self.assertNotIn('11.9416,108.4383', details.json()['map'])
         self.assertEqual(sum('/place/v4' in url for url in self.calls), 1)
 
     async def test_details_stay_off_when_vietmap_disabled(self):

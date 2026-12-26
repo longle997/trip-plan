@@ -13,6 +13,8 @@ import re
 import time
 import unicodedata
 
+from urllib.parse import quote
+
 import httpx
 
 NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
@@ -126,8 +128,13 @@ def query_variants(query, city):
     return [place, retry] if retry else [place]
 
 
+_COORD_PAIR = re.compile(r'^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$')
+
+
 def _pin_map(lat, lng, name=''):
-    del name
+    label = str(name or '').strip()
+    if label and not _COORD_PAIR.match(label):
+        return f'https://www.google.com/maps/search/?api=1&query={quote(label)}'
     return f'https://www.google.com/maps/search/?api=1&query={lat},{lng}'
 
 
@@ -237,7 +244,7 @@ class VietmapProvider:
             name = _clean(body.get('address') or body.get('display') or '', 160)
         if not name:
             return None
-        return {'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng), 'provider': 'vietmap'}
+        return {'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng, name), 'provider': 'vietmap'}
 
 
 class VietmapUnavailable(Exception):
@@ -270,7 +277,7 @@ def _rows_from_body(body):
             'address': name,
             'lat': lat,
             'lng': lng,
-            'map': _pin_map(lat, lng),
+            'map': _pin_map(lat, lng, name),
             'provider': 'nominatim',
         })
     return results

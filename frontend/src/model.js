@@ -74,21 +74,20 @@ function allowedMapsUrl(storedUrl) {
 }
 
 export function pinMapUrl(lat, lng, name = '') {
+  const label = placeQueryLabel(name)
+  if (label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`
   const latitude = Number(lat)
   const longitude = Number(lng)
   if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
     return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
   }
-  const label = placeQueryLabel(name)
-  if (label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`
   return ''
 }
 
 export function mapUrl(location, storedUrl) {
+  const named = placeQueryLabel(location)
+  if (named) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(named)}`
   const stored = storedUrl ? allowedMapsUrl(storedUrl) : ''
-  if (stored && /\/maps\/search\/\?api=1&query=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?/.test(stored)) return stored
-  const named = pinMapUrl(undefined, undefined, location)
-  if (named) return named
   if (stored) return stored
   const pair = COORD_PAIR.exec(String(location || '').trim())
   return pair ? pinMapUrl(pair[1], pair[2]) : ''
