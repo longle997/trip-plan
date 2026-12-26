@@ -24,7 +24,7 @@ function DirectionLink({ label, pins, part, summary }) {
   )
 }
 
-export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, triggerRef, overlayId }) {
+export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
   const dialogRef = useRef(null)
   const titleId = useId()
   const [selectedId, setSelectedId] = useState(dayRoute.journeys[0]?.id)
@@ -51,35 +51,16 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, triggerRef, ov
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return undefined
-    const place = () => {
-      const trigger = triggerRef?.current
-      if (!trigger || isMobile()) {
-        dialog.style.top = ''
-        dialog.style.left = ''
-        return
-      }
-      const rect = trigger.getBoundingClientRect()
-      const width = Math.min(360, window.innerWidth - 24)
-      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
-      const top = Math.min(rect.bottom + 8, window.innerHeight - 24)
-      dialog.style.top = `${top}px`
-      dialog.style.left = `${left}px`
-    }
     try {
       if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal()
     } catch {
       /* SSR / already open */
     }
-    place()
     dialog.querySelector('.icon-close')?.focus({ preventScroll: true })
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
     return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
       if (dialog.open) dialog.close()
     }
-  }, [triggerRef])
+  }, [])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -224,7 +205,6 @@ export function DayRouteTools({
           dayRoute={dayRoute}
           dayLabel={dayLabel}
           legs={legs}
-          triggerRef={triggerRef}
           onClose={() => {
             onOpenChange?.(false)
             triggerRef.current?.focus()

@@ -3142,10 +3142,10 @@ td.day-cell {
 }
 
 .route-overlay-dialog {
-  width: min(360px, calc(100% - 24px));
+  width: min(520px, calc(100% - 36px));
   max-width: none;
-  max-height: min(80dvh, calc(100dvh - 24px));
-  margin: 0;
+  max-height: min(80dvh, calc(100dvh - 36px));
+  margin: auto;
   padding: 0;
   border: 0;
   border-radius: 15px;
@@ -3162,9 +3162,9 @@ td.day-cell {
 .route-overlay {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: min(80dvh, calc(100dvh - 24px));
-  padding: 14px 14px 16px;
+  gap: 12px;
+  max-height: min(80dvh, calc(100dvh - 36px));
+  padding: 18px 20px 20px;
   overflow: auto;
   border: 1px solid var(--line-strong);
   border-radius: 15px;
@@ -3267,20 +3267,13 @@ td.day-cell {
   white-space: nowrap;
 }
 
-@media (min-width: 1025px) {
-  .route-overlay-dialog {
-    position: fixed;
-    top: 72px;
-    left: 24px;
-  }
-}
-
 @media (max-width: 1024px) {
   .route-overlay-dialog {
     width: 100%;
     max-width: none;
     max-height: min(88dvh, 100dvh);
     inset: auto 0 0;
+    margin: 0;
     border-radius: 16px 16px 0 0;
   }
   .route-overlay {

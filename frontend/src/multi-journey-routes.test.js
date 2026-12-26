@@ -69,6 +69,17 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     await trigger.click()
     const overlay = page.getByRole('dialog', { name: /Lộ trình trong ngày/ })
     await overlay.waitFor()
+    const desktopLayout = await overlay.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return {
+        width: box.width,
+        centerX: box.x + box.width / 2,
+        centerY: box.y + box.height / 2,
+      }
+    })
+    assert.ok(desktopLayout.width >= 480, `desktop overlay width ${desktopLayout.width}`)
+    assert.ok(Math.abs(desktopLayout.centerX - 640) < 24, `desktop overlay not centered x=${desktopLayout.centerX}`)
+    assert.ok(Math.abs(desktopLayout.centerY - 360) < 80, `desktop overlay not centered y=${desktopLayout.centerY}`)
     assert.equal(await overlay.getByRole('tab').count(), 0)
     const outbound = overlay.getByRole('link', { name: /Lộ trình đi/ })
     const inbound = overlay.getByRole('link', { name: /Lộ trình về/ })
@@ -117,6 +128,22 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     await phone.getByRole('button', { name: /Xem lộ trình/ }).click()
     const sheet = phone.getByRole('dialog', { name: /Lộ trình trong ngày/ })
     await sheet.waitFor()
+    const sheetLayout = await sheet.evaluate(el => {
+      const style = getComputedStyle(el)
+      const box = el.getBoundingClientRect()
+      return {
+        width: box.width,
+        x: box.x,
+        y: box.y,
+        bottom: style.bottom,
+        margin: style.margin,
+        radius: style.borderTopLeftRadius,
+      }
+    })
+    assert.ok(sheetLayout.width >= 380)
+    assert.equal(sheetLayout.bottom, '0px')
+    assert.equal(sheetLayout.margin, '0px')
+    assert.ok(sheetLayout.y > 400, `phone sheet should rise from the bottom y=${sheetLayout.y}`)
     assert.match(await sheet.getByRole('link', { name: /Lộ trình đi/ }).getAttribute('href'), /maps\/dir\/\?api=1/)
     await phone.getByRole('button', { name: 'Đóng' }).click()
     await sheet.waitFor({ state: 'hidden' })
