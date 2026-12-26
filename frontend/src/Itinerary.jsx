@@ -60,6 +60,7 @@ export function DayGroup({
   dayRoute,
   routeOpen,
   onRouteOpenChange,
+  tripTitle,
   children,
 }) {
   const showTools = allDays && dayRoute?.journeys?.length
@@ -75,6 +76,7 @@ export function DayGroup({
           dayIndex={index}
           km={journeyKm}
           legs={journeyLegs}
+          tripTitle={tripTitle}
           dayLabel={`Ngày ${index + 1}`}
           open={routeOpen}
           onOpenChange={onRouteOpenChange}
@@ -536,6 +538,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
         journeyKm={journeyByDay[day.id]?.km}
         journeyLegs={journeyByDay[day.id]?.legs}
         dayRoute={dayRoute}
+        tripTitle={trip.title}
         routeOpen={openRouteDayId === day.id}
         onRouteOpenChange={open => setOpenRouteDayId(open ? day.id : null)}
       >
@@ -664,6 +667,8 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
           dayIndex={selectedDayIndex}
           km={journeyByDay[selectedDayModel.id]?.km}
           legs={journeyByDay[selectedDayModel.id]?.legs}
+          tripTitle={trip.title}
+          dayLabel={`Ngày ${selectedDayIndex + 1}`}
           open={openRouteDayId === selectedDayModel.id}
           onOpenChange={open => setOpenRouteDayId(open ? selectedDayModel.id : null)}
         />

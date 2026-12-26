@@ -231,8 +231,11 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
       onOpenChange() {},
     }))
     assert.match(open, /Lộ trình trong ngày/)
+    assert.match(open, /Quãng đường chặng/)
+    assert.match(open, /28,6 km/)
     assert.match(open, /Lộ trình đi/)
     assert.match(open, /Lộ trình về/)
+    assert.match(open, /route-stop-dot/)
     assert.match(open, /origin=35\.71,139\.79/)
     assert.match(open, /travelmode=driving/)
     assert.doesNotMatch(open, /role="tablist"/)

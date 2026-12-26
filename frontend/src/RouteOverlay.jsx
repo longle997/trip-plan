@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icons.jsx'
 import { formatKm } from './journey.js'
-import { journeyDistanceKm, journeyLabel, routeSummary, routeUrlParts } from './dayRoute.js'
+import { journeyDistanceKm, journeyLabel, routeUrlParts } from './dayRoute.js'
 
 const MOBILE_QUERY = '(max-width: 1024px)'
 
@@ -9,22 +9,52 @@ function isMobile() {
   return typeof window !== 'undefined' && window.matchMedia?.(MOBILE_QUERY).matches
 }
 
-function DirectionLink({ label, pins, part, summary }) {
+function stopLabel(pin) {
+  return String(pin?.name || '').trim() || 'Điểm'
+}
+
+function RouteTrack({ pins }) {
+  const stops = Array.isArray(pins) ? pins.filter(Boolean) : []
+  if (stops.length < 2) return null
+  const last = stops.length - 1
+  return (
+    <div className="route-card-path">
+      <span className="route-track" style={{ '--stops': stops.length }} aria-hidden="true">
+        <span className="route-track-line" />
+        {stops.map((_, index) => (
+          <span
+            key={index}
+            className={`route-stop-dot ${index === 0 ? 'is-start' : index === last ? 'is-end' : 'is-mid'}`}
+          />
+        ))}
+      </span>
+      <span className="route-stop-names">
+        {stops.map((pin, index) => (
+          <span key={index} className={index === 0 || index === last ? 'is-end' : 'is-mid'}>
+            {stopLabel(pin)}
+          </span>
+        ))}
+      </span>
+    </div>
+  )
+}
+
+function JourneyRouteCard({ label, pins, part }) {
   const href = part?.href
   if (!href) return null
-  const text = summary || routeSummary(pins)
+  const stops = part?.stops || pins
   return (
-    <a className="map-link route-direction" href={href} target="_blank" rel="noreferrer">
-      <span className="route-direction-copy">
+    <a className="route-card" href={href} target="_blank" rel="noreferrer">
+      <span className="route-card-head">
         <strong>{label}</strong>
-        <span className="route-summary" title={text}>{text}</span>
+        <span className="route-card-go" aria-hidden="true"><Icon name="arrow" /></span>
       </span>
-      <Icon name="arrow" />
+      <RouteTrack pins={stops} />
     </a>
   )
 }
 
-export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
+export function RouteOverlay({ dayRoute, dayLabel, tripTitle, km, legs, onClose, overlayId }) {
   const dialogRef = useRef(null)
   const titleId = useId()
   const [selectedId, setSelectedId] = useState(dayRoute.journeys[0]?.id)
@@ -33,10 +63,11 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
   const outboundParts = selected ? routeUrlParts(selected.outbound) : []
   const returnParts = selected ? routeUrlParts(selected.returning) : []
   const activePart = outboundParts[Math.min(partIndex, Math.max(0, outboundParts.length - 1))] || outboundParts[0]
-  const journeyKm = journeyDistanceKm(selected, legs)
+  const journeyKm = journeyDistanceKm(selected, legs) ?? (dayRoute.journeys.length === 1 ? km : null)
   const journeyKmLabel = formatKm(journeyKm)
   const manyJourneys = dayRoute.journeys.length > 1
   const useSelect = dayRoute.journeys.length >= 4
+  const eyebrow = [tripTitle, dayLabel].filter(Boolean).join(' · ')
 
   useEffect(() => {
     if (!dayRoute.journeys.some(journey => journey.id === selectedId)) {
@@ -87,7 +118,6 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
     }
   }
 
-  const heading = dayLabel ? `Lộ trình trong ngày · ${dayLabel}` : 'Lộ trình trong ngày'
   return (
     <dialog
       ref={dialogRef}
@@ -106,9 +136,12 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
     >
       <div className="route-overlay">
-        <div className="modal-top">
-          <h2 id={titleId}>{heading}</h2>
-          <button type="button" className="icon-close" aria-label="Đóng" onClick={onClose}>×</button>
+        <div className="route-overlay-head">
+          <div className="route-overlay-titles">
+            {eyebrow && <p className="route-overlay-kicker">{eyebrow}</p>}
+            <h2 id={titleId}>Lộ trình trong ngày</h2>
+          </div>
+          <button type="button" className="icon-close" aria-label="Đóng" onClick={onClose}><Icon name="close" /></button>
         </div>
         {manyJourneys && (
           useSelect ? (
@@ -137,7 +170,13 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
             </div>
           )
         )}
-        {journeyKmLabel && <p className="route-journey-km" role="status">Quãng đường chặng: {journeyKmLabel}</p>}
+        {journeyKmLabel && (
+          <p className="route-distance" role="status">
+            <span className="route-distance-icon" aria-hidden="true"><Icon name="route" /></span>
+            <span className="route-distance-label">Quãng đường chặng</span>
+            <strong>{journeyKmLabel}</strong>
+          </p>
+        )}
         {dayRoute.skippedActivityCount > 0 && (
           <p className="route-pinned-note">Chỉ gồm địa điểm đã ghim</p>
         )}
@@ -157,12 +196,14 @@ export function RouteOverlay({ dayRoute, dayLabel, legs, onClose, overlayId }) {
             ))}
           </div>
         )}
-        <DirectionLink
-          label="Lộ trình đi"
-          pins={activePart?.stops || selected.outbound}
-          part={activePart}
-        />
-        <DirectionLink label="Lộ trình về" pins={selected.returning} part={returnParts[0]} />
+        <div className="route-cards">
+          <JourneyRouteCard
+            label="Lộ trình đi"
+            pins={activePart?.stops || selected.outbound}
+            part={activePart}
+          />
+          <JourneyRouteCard label="Lộ trình về" pins={selected.returning} part={returnParts[0]} />
+        </div>
       </div>
     </dialog>
   )
@@ -175,6 +216,7 @@ export function DayRouteTools({
   legs,
   className,
   dayLabel,
+  tripTitle,
   open,
   onOpenChange,
 }) {
@@ -204,6 +246,8 @@ export function DayRouteTools({
           overlayId={overlayId}
           dayRoute={dayRoute}
           dayLabel={dayLabel}
+          tripTitle={tripTitle}
+          km={km}
           legs={legs}
           onClose={() => {
             onOpenChange?.(false)
