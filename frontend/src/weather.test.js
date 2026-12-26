@@ -13,10 +13,10 @@ import {
 } from './weather.js'
 
 const hours = [
-  { hour: '09:00', icon: 'sun', summary: '24°C · Nắng' },
+  { hour: '09:00', icon: 'sun', summary: '24°C · Mưa 0%' },
   { hour: '10:00', icon: 'cloud', summary: '26°C · Mưa 20%' },
-  { hour: '14:00', icon: 'sun', summary: '29°C · Nắng' },
-  { hour: '19:00', icon: 'cloud', summary: '22°C · Mây' },
+  { hour: '14:00', icon: 'sun', summary: '29°C · Mưa 5%' },
+  { hour: '19:00', icon: 'cloud', summary: '22°C · Mưa 10%' },
 ]
 
 test('firstLocation uses the first non-empty địa điểm', () => {

@@ -105,10 +105,10 @@ def _temperature(value):
         return None
 
 
-def format_summary(temperature_c, label, precipitation_probability):
-    wet = precipitation_probability is not None and precipitation_probability >= 20
-    condition = f'Mưa {precipitation_probability}%' if wet else label
-    return f'{temperature_c}°C · {condition}'
+def format_summary(temperature_c, precipitation_probability):
+    if precipitation_probability is None:
+        return f'{temperature_c}°C'
+    return f'{temperature_c}°C · Mưa {precipitation_probability}%'
 
 
 def _serialize_hours(payload):
@@ -134,7 +134,7 @@ def _serialize_hours(payload):
             'label': label,
             'icon': icon,
             'precipitationProbability': chance,
-            'summary': format_summary(temperature, label, chance),
+            'summary': format_summary(temperature, chance),
         })
     return hours
 
