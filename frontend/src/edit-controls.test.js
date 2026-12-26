@@ -26,7 +26,7 @@ test('hotel location links to Google Maps in both editor and viewer modes', asyn
     const trip = { hotels: [{ id: 'h', name: 'Hotel', location: 'Kyoto Station', photos: [] }], votes: {} }
     for (const editable of [true, false]) {
       const html = renderToStaticMarkup(React.createElement(Sections, { trip, sectionId: 'hotel', editable, busy: false, user: null, modal: {}, save() {} }))
-      assert.match(html, /href="https:\/\/maps\.google\.com\/\?q=Kyoto%20Station"/)
+      assert.match(html, /href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=Kyoto%20Station"/)
     }
   } finally { await server.close() }
 })

@@ -24,7 +24,8 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       onSave() {},
       close() {},
     }))
-    assert.match(html, /5 gợi ý theo tên chuyến/)
+    assert.match(html, /Tìm địa điểm hoặc nhập địa chỉ/)
+    assert.match(html, /Lưu tên địa điểm không ghim vị trí/)
     assert.match(html, /name="location"/)
     assert.match(html, /type="hidden" name="lat"/)
     assert.match(html, /type="hidden" name="map"/)
@@ -57,8 +58,8 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
     assert.doesNotMatch(view, />đi bộ</)
     assert.doesNotMatch(view, /class="button[^"]*"[^>]*>ôtô/)
     assert.match(view, /Xem bản đồ/)
-    assert.match(view, /maps\/search\/\?api=1&amp;query=Th%C3%A9%20Villa/)
-    assert.doesNotMatch(view, /maps\/search\/\?api=1&amp;query=11\.9416/)
+    assert.match(view, /maps\/search\/\?api=1&amp;query=11\.9416,108\.4383/)
+    assert.doesNotMatch(view, /maps\/search\/\?api=1&amp;query=Th%C3%A9%20Villa/)
     assert.match(view, /Xem thêm|itinerary-more-disclosure|notes-value/)
     assert.doesNotMatch(view, /Lộ trình đi/)
     assert.doesNotMatch(view, /Ghi chú chip|class="map-link"[^>]*>[\s\S]*Ghi chú/)

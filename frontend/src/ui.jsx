@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import { createPortal } from 'react-dom'
 import { mapUrl, newId } from './model.js'
 import Icon from './Icons.jsx'
+import PlacePicker from './PlacePicker.jsx'
 import { dismissOnFocusExit, dismissOnOutsidePointer } from './more-menu.js'
 import { rowMenuPosition } from './row-menu-position.js'
 
@@ -326,14 +327,16 @@ export function MobileCustomDetails({ columns, row }) {
   })
 }
 
-export function CustomFields({ columns, values = {} }) {
+export function CustomFields({ columns, values = {}, city = '' }) {
   return columns.map(column => <Field label={column.name} key={column.id}>
     {column.type === 'selection'
       ? <select name={`column-${column.id}`} defaultValue={values[column.id] || ''}>
         <option value="">—</option>
         {column.choices?.map(choice => <option key={choice} value={choice}>{choice}</option>)}
       </select>
-      : <input name={`column-${column.id}`} type={column.type === 'time' ? 'time' : 'text'} maxLength="160" defaultValue={values[column.id] || ''} />}
+      : column.type === 'location'
+        ? <PlacePicker name={`column-${column.id}`} defaultValue={values[column.id] || ''} city={city} persistPin={false} />
+        : <input name={`column-${column.id}`} type={column.type === 'time' ? 'time' : 'text'} maxLength="160" defaultValue={values[column.id] || ''} />}
   </Field>)
 }
 

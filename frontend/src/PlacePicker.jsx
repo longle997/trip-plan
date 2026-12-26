@@ -1,45 +1,73 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Icon from './Icons.jsx'
 import { asPin, parseMapsPin, plusCodeIn, readPlacePin } from './model.js'
-import { searchPlaces as defaultSearchPlaces } from './service.js'
+import { resolvePlace as defaultResolvePlace, searchPlaces as defaultSearchPlaces } from './service.js'
 
-const HINT = '5 gợi ý theo tên chuyến. Bỏ qua = lưu chữ, không ghim.'
+export const SEARCH_MIN_LENGTH = 4
+export const SEARCH_DEBOUNCE_MS = 500
 
-export function shouldSearchPlaces({ query, touched, locked }) {
-  if (locked || !touched) return false
-  return String(query || '').trim().length >= 2
+export const PLACE_COPY = {
+  placeholder: 'Tìm địa điểm hoặc nhập địa chỉ',
+  empty: 'Không tìm thấy địa điểm phù hợp.',
+  fallback: 'Tìm bằng OpenStreetMap',
+  manual: 'Lưu tên địa điểm không ghim vị trí',
+  unavailable: 'Tìm kiếm địa điểm tạm thời không khả dụng.',
+  placeholderEn: 'Search for a place or type an address',
+  emptyEn: 'No matching place found.',
+  fallbackEn: 'Search with OpenStreetMap',
+  manualEn: 'Save the place name without pinning it',
+  unavailableEn: 'Place search is temporarily unavailable.',
+}
+
+export function shouldSearchPlaces({ query, touched, locked, composing }) {
+  if (locked || !touched || composing) return false
+  return String(query || '').trim().length >= SEARCH_MIN_LENGTH
 }
 
 function suggestionKey(item, index) {
-  return `${item.lat},${item.lng},${index}`
+  return `${item.ref || ''},${item.lat},${item.lng},${index}`
 }
 
-function suggestionParts(name) {
-  const parts = String(name || '').split(',').map(part => part.trim()).filter(Boolean)
-  return { title: parts[0] || name, detail: parts.slice(1).join(', ') }
+function suggestionParts(item) {
+  const title = item?.name || ''
+  const detail = item?.address && item.address !== title ? item.address : ''
+  if (title || detail) return { title: title || detail, detail: title ? detail : '' }
+  const parts = String(item || '').split(',').map(part => part.trim()).filter(Boolean)
+  return { title: parts[0] || '', detail: parts.slice(1).join(', ') }
 }
 
 export default function PlacePicker({
+  name = 'location',
   defaultValue = '',
   defaultMap = '',
   defaultLat = '',
   defaultLng = '',
   city = '',
   required = false,
+  persistPin = true,
   searchPlaces = defaultSearchPlaces,
+  resolvePlace = defaultResolvePlace,
 }) {
   const listId = useId()
   const inputRef = useRef(null)
   const requestId = useRef(0)
-  const initial = readPlacePin({
+  const abortRef = useRef(null)
+  const lockedPick = useRef(false)
+  const initial = persistPin ? readPlacePin({
     get: key => ({ location: defaultValue, map: defaultMap, lat: defaultLat, lng: defaultLng }[key]),
-  })
+  }) : { lat: null, lng: null, map: '', name: defaultValue }
+  const savedPin = persistPin && initial.lat != null
   const [query, setQuery] = useState(defaultValue || '')
-  const [pin, setPin] = useState(initial.lat != null ? initial : null)
+  const [pin, setPin] = useState(savedPin ? initial : null)
   const [matches, setMatches] = useState([])
   const [open, setOpen] = useState(false)
   const [touched, setTouched] = useState(false)
-  const lockedPick = useRef(false)
+  const [composing, setComposing] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  const [searched, setSearched] = useState(false)
+  const [provider, setProvider] = useState('')
+  const [forceProvider, setForceProvider] = useState('')
 
   function closeList() {
     setMatches([])
@@ -48,18 +76,23 @@ export default function PlacePicker({
 
   function applyPin(next, label) {
     const confirmed = next ? asPin(next.lat, next.lng, label || next.name || query) : null
-    setPin(confirmed)
-    if (confirmed?.name) setQuery(confirmed.name)
+    if (confirmed && next?.map) confirmed.map = next.map
+    setPin(persistPin ? confirmed : null)
+    const nextLabel = confirmed?.name || label || next?.name
+    if (nextLabel) setQuery(nextLabel)
   }
 
   function invalidateLookups() {
     requestId.current += 1
+    abortRef.current?.abort()
+    abortRef.current = null
   }
 
   useEffect(() => {
-    if (!shouldSearchPlaces({ query, touched, locked: lockedPick.current })) {
+    if (savedPin && !touched) return undefined
+    if (!shouldSearchPlaces({ query, touched, locked: lockedPick.current, composing })) {
       invalidateLookups()
-      if (lockedPick.current || query.trim().length < 2) closeList()
+      if (lockedPick.current || query.trim().length < SEARCH_MIN_LENGTH) closeList()
       return undefined
     }
     const text = query.trim()
@@ -73,30 +106,65 @@ export default function PlacePicker({
     const lookup = plus || text
     const id = ++requestId.current
     const timer = window.setTimeout(() => {
-      Promise.resolve(searchPlaces(lookup, city)).then(rows => {
+      abortRef.current?.abort()
+      const ac = new AbortController()
+      abortRef.current = ac
+      setLoading(true)
+      Promise.resolve(searchPlaces(lookup, city, { signal: ac.signal, provider: forceProvider })).then(body => {
         if (id !== requestId.current) return
-        const next = Array.isArray(rows) ? rows.slice(0, 5) : []
+        const payload = Array.isArray(body) ? { suggestions: body, unavailable: false, provider: '' } : (body || {})
+        const next = Array.isArray(payload.suggestions) ? payload.suggestions.slice(0, 5) : []
         setMatches(next)
-        setOpen(next.length > 0)
-      }).catch(() => {
-        if (id !== requestId.current) return
-        closeList()
+        setUnavailable(Boolean(payload.unavailable))
+        setProvider(payload.provider || forceProvider || '')
+        setSearched(true)
+        setOpen(true)
+        setLoading(false)
+      }).catch(error => {
+        if (error?.name === 'AbortError' || id !== requestId.current) return
+        setMatches([])
+        setUnavailable(true)
+        setSearched(true)
+        setOpen(true)
+        setLoading(false)
       })
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [query, city, searchPlaces, touched])
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      window.clearTimeout(timer)
+      if (id === requestId.current) abortRef.current?.abort()
+    }
+  }, [query, city, searchPlaces, touched, composing, forceProvider, savedPin])
 
-  function choose(item) {
+  async function choose(item) {
     lockedPick.current = true
     invalidateLookups()
-    applyPin(item, item.name)
+    if (item?.ref && (item.lat == null || item.lng == null)) {
+      setLoading(true)
+      try {
+        const details = await resolvePlace(item.ref)
+        if (details?.lat != null) applyPin(details, details.name || item.name)
+        else {
+          setPin(null)
+          setQuery(item.name || query)
+        }
+      } catch {
+        setPin(null)
+        setQuery(item.name || query)
+      } finally {
+        setLoading(false)
+      }
+    } else {
+      applyPin(item, item.name)
+    }
     closeList()
+    setSearched(false)
   }
 
   function onChange(value) {
     lockedPick.current = false
     setTouched(true)
     setQuery(value)
+    setSearched(false)
     const parsed = parseMapsPin(value)
     if (parsed) {
       setPin({ ...parsed, name: parsed.name || value.trim() })
@@ -105,30 +173,58 @@ export default function PlacePicker({
     if (pin && value.trim() !== pin.name) setPin(null)
   }
 
+  function useOpenStreetMap() {
+    lockedPick.current = false
+    setTouched(true)
+    setForceProvider('nominatim')
+    setSearched(false)
+  }
+
+  function saveLabelOnly() {
+    lockedPick.current = true
+    invalidateLookups()
+    setPin(null)
+    closeList()
+    setSearched(false)
+  }
+
+  const showStatus = open && !loading && searched && (unavailable || matches.length === 0)
+  const showFallback = showStatus && provider !== 'nominatim'
+
   return (
     <div className="place-picker">
       <input
         ref={inputRef}
-        name="location"
+        name={name}
         value={query}
         required={required}
         maxLength={160}
         autoComplete="off"
+        placeholder={PLACE_COPY.placeholder}
+        title={PLACE_COPY.placeholderEn}
         role="combobox"
         aria-autocomplete="list"
+        aria-busy={loading ? 'true' : 'false'}
         aria-expanded={open ? 'true' : 'false'}
         aria-controls={open ? listId : undefined}
         onChange={event => onChange(event.target.value)}
-        onFocus={() => { if (!lockedPick.current && matches.length) setOpen(true) }}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={event => {
+          setComposing(false)
+          onChange(event.target.value)
+        }}
+        onFocus={() => { if (!lockedPick.current && !savedPin && matches.length) setOpen(true) }}
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
       />
-      <input type="hidden" name="lat" value={pin?.lat ?? ''} />
-      <input type="hidden" name="lng" value={pin?.lng ?? ''} />
-      <input type="hidden" name="map" value={pin?.map ?? ''} />
+      {persistPin ? <>
+        <input type="hidden" name="lat" value={pin?.lat ?? ''} />
+        <input type="hidden" name="lng" value={pin?.lng ?? ''} />
+        <input type="hidden" name="map" value={pin?.map ?? ''} />
+      </> : null}
       {open && matches.length > 0 && (
         <ul id={listId} className="place-picker-suggestions" role="listbox">
           {matches.map((item, index) => {
-            const parts = suggestionParts(item.name)
+            const parts = suggestionParts(item)
             return (
             <li key={suggestionKey(item, index)} role="option">
               <button
@@ -147,7 +243,24 @@ export default function PlacePicker({
           })}
         </ul>
       )}
-      <p className="field-help">{HINT}</p>
+      {showStatus && (
+        <p className="place-picker-status" role="status">
+          {unavailable ? PLACE_COPY.unavailable : PLACE_COPY.empty}
+        </p>
+      )}
+      {showStatus && (
+        <div className="place-picker-actions">
+          {showFallback && (
+            <button type="button" className="button button-small" title={PLACE_COPY.fallbackEn} onMouseDown={event => event.preventDefault()} onClick={useOpenStreetMap}>
+              {PLACE_COPY.fallback}
+            </button>
+          )}
+          <button type="button" className="button button-small button-quiet" title={PLACE_COPY.manualEn} onMouseDown={event => event.preventDefault()} onClick={saveLabelOnly}>
+            {PLACE_COPY.manual}
+          </button>
+        </div>
+      )}
+      <p className="field-help">{PLACE_COPY.manual}</p>
     </div>
   )
 }

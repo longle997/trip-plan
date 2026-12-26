@@ -44,7 +44,7 @@ test('journey is requested from the backend journey route, not a map SDK', async
       calls.push({ url, options })
       return new Response(JSON.stringify({ km: 18.4 }), { status: 200 })
     }
-    const { getDayJourney, searchPlaces } = await server.ssrLoadModule('/src/service.js')
+    const { getDayJourney, searchPlaces, resolvePlace } = await server.ssrLoadModule('/src/service.js')
     const pins = [
       { lat: 35.7148, lng: 139.7967 },
       { lat: 35.6619, lng: 139.7041 },
@@ -59,8 +59,13 @@ test('journey is requested from the backend journey route, not a map SDK', async
     assert.equal(calls[1].url, '/api/journey?pin=35.7148%2C139.7967&pin=35.6619%2C139.7041&pin=35.6702%2C139.7027&pin=35.7148%2C139.7967&profile=bike')
     assert.doesNotMatch(calls[0].url, /google|mapbox|leaflet|openstreetmap|nominatim/i)
     assert.equal(await getDayJourney([pins[0]]), null)
+    await searchPlaces('abc', 'Đà Lạt')
+    assert.equal(calls.length, 2)
     await searchPlaces('Thé Villa', 'Đà Lạt')
     assert.equal(calls[2].url, '/api/places?q=Th%C3%A9%20Villa&city=%C4%90%C3%A0%20L%E1%BA%A1t')
+    await resolvePlace('auto:the-villa')
+    assert.equal(calls[3].url, '/api/places/details?refid=auto%3Athe-villa')
+    assert.doesNotMatch(JSON.stringify(calls), /GOOGLE_MAPS|maps\.googleapis|VITE_VIETMAP|VIETMAP_API_KEY/)
   } finally {
     globalThis.fetch = originalFetch
     await server.close()

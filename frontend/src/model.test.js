@@ -41,16 +41,17 @@ test('links stay on the app origin and Maps links allow only supported HTTPS des
   assert.equal(pinMapUrl(35.658, 139.7016), 'https://www.google.com/maps/search/?api=1&query=35.658,139.7016')
   assert.equal(
     pinMapUrl(35.658, 139.7016, 'Shibuya'),
-    'https://www.google.com/maps/search/?api=1&query=Shibuya',
+    'https://www.google.com/maps/search/?api=1&query=35.658,139.7016',
   )
+  assert.equal(pinMapUrl(undefined, undefined, 'Shibuya'), 'https://www.google.com/maps/search/?api=1&query=Shibuya')
 })
 
 test('confirmed pins come from coords or Maps URLs, never leftover labels', () => {
   assert.deepEqual(asPin(11.9416, 108.4383, 'Thé Villa'), {
     lat: 11.9416, lng: 108.4383, name: 'Thé Villa', map: pinMapUrl(11.9416, 108.4383, 'Thé Villa'),
   })
-  assert.match(asPin(11.9416, 108.4383, 'Thé Villa').map, /query=Th%C3%A9%20Villa/)
-  assert.doesNotMatch(asPin(11.9416, 108.4383, 'Thé Villa').map, /11\.9416/)
+  assert.match(asPin(11.9416, 108.4383, 'Thé Villa').map, /query=11\.9416,108\.4383/)
+  assert.doesNotMatch(asPin(11.9416, 108.4383, 'Thé Villa').map, /Th%C3%A9%20Villa/)
   assert.equal(confirmedPin({ location: 'Thé Villa' }), null)
   assert.equal(confirmedPin({ location: '', lat: 11.94, lng: 108.44 }), null)
   assert.equal(parseMapsPin('https://www.google.com/maps/@11.9416,108.4383,17z').lat, 11.9416)
