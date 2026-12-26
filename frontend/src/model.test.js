@@ -48,6 +48,21 @@ test('links stay on the app origin and Maps links allow only supported HTTPS des
     'https://www.google.com/maps/search/?api=1&query=Shibuya',
   )
   assert.equal(pinMapUrl(undefined, undefined, 'Shibuya'), 'https://www.google.com/maps/search/?api=1&query=Shibuya')
+  const cafe = pinMapUrl(
+    35.7099582,
+    139.5070495,
+    'Cafe, 武蔵野の道, Sakuracho 3, Sakuracho, Koganei, Tokyo, 184-0005, Nhật Bản',
+  )
+  assert.equal(
+    cafe,
+    'https://www.google.com/maps/search/?api=1&query=Sakuracho%203%2C%20Sakuracho%2C%20Koganei%2C%20Tokyo%2C%20184-0005%2C%20Japan',
+  )
+  assert.doesNotMatch(cafe, /query=Cafe/)
+  assert.doesNotMatch(cafe, /35\.7099582,139\.5070495/)
+  assert.equal(
+    pinMapUrl(11.9416, 108.4383, 'Thé Villa, Đà Lạt, Lâm Đồng, Việt Nam'),
+    'https://www.google.com/maps/search/?api=1&query=Th%C3%A9%20Villa%2C%20%C4%90%C3%A0%20L%E1%BA%A1t%2C%20L%C3%A2m%20%C4%90%E1%BB%93ng%2C%20Vietnam',
+  )
 })
 
 test('confirmed pins come from coords or Maps URLs, never leftover labels', () => {

@@ -129,12 +129,44 @@ def query_variants(query, city):
 
 
 _COORD_PAIR = re.compile(r'^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$')
+_CJK_ONLY = re.compile(r'^[\u3000-\u9FFF\u3040-\u30FF\uFF00-\uFFEF\uAC00-\uD7AF\s·・]+$')
+_GENERIC_AMENITY = {
+    'cafe', 'café', 'coffee', 'coffee shop', 'restaurant', 'hotel', 'hostel', 'motel',
+    'bar', 'pub', 'bakery', 'parking', 'park', 'shop', 'store', 'supermarket',
+    'convenience', 'convenience store', 'bank', 'atm', 'school', 'hospital', 'clinic',
+    'pharmacy', 'station', 'bus stop', 'toilet', 'restroom', 'bench', 'kiosk',
+    'museum', 'library', 'church', 'temple', 'shrine', 'garden', 'playground',
+    'gym', 'spa', 'market', 'mall', 'fast food', 'food court', 'guest house', 'guesthouse',
+}
+_COUNTRY_ALIASES = (
+    (re.compile(r'\bNhật Bản\b', re.IGNORECASE), 'Japan'),
+    (re.compile(r'\bViệt Nam\b', re.IGNORECASE), 'Vietnam'),
+    (re.compile(r'\bHàn Quốc\b', re.IGNORECASE), 'South Korea'),
+    (re.compile(r'\bTrung Quốc\b', re.IGNORECASE), 'China'),
+    (re.compile(r'\bThái Lan\b', re.IGNORECASE), 'Thailand'),
+    (re.compile(r'\bĐài Loan\b', re.IGNORECASE), 'Taiwan'),
+    (re.compile(r'\bHồng Kông\b', re.IGNORECASE), 'Hong Kong'),
+)
+
+
+def _maps_search_query(name):
+    """Consumer Maps query that uniquely identifies the pick, not an amenity list."""
+    label = str(name or '').strip()
+    if not label or _COORD_PAIR.match(label):
+        return ''
+    for pattern, english in _COUNTRY_ALIASES:
+        label = pattern.sub(english, label)
+    parts = [part.strip() for part in label.split(',') if part.strip()]
+    if len(parts) >= 2 and parts[0].casefold() in _GENERIC_AMENITY:
+        parts = parts[1:]
+    geocodable = [part for part in parts if not _CJK_ONLY.match(part)]
+    return ', '.join(geocodable or parts)
 
 
 def _pin_map(lat, lng, name=''):
-    label = str(name or '').strip()
-    if label and not _COORD_PAIR.match(label):
-        return f'https://www.google.com/maps/search/?api=1&query={quote(label)}'
+    query = _maps_search_query(name)
+    if query:
+        return f'https://www.google.com/maps/search/?api=1&query={quote(query)}'
     return f'https://www.google.com/maps/search/?api=1&query={lat},{lng}'
 
 

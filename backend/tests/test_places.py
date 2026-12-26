@@ -2,7 +2,7 @@ import os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import httpx
 
@@ -160,6 +160,24 @@ class PlaceSearchTests(unittest.IsolatedAsyncioTestCase):
         first = len(self.calls)
         await self.client.get('/places', params={'q': 'Thé Villa', 'city': 'Đà Lạt'})
         self.assertEqual(len(self.calls), first)
+
+    def test_maps_query_uniquely_identifies_pick_not_amenity_list(self):
+        cafe = places._pin_map(
+            35.7099582,
+            139.5070495,
+            'Cafe, 武蔵野の道, Sakuracho 3, Sakuracho, Koganei, Tokyo, 184-0005, Nhật Bản',
+        )
+        self.assertEqual(
+            cafe,
+            'https://www.google.com/maps/search/?api=1&query='
+            + quote('Sakuracho 3, Sakuracho, Koganei, Tokyo, 184-0005, Japan'),
+        )
+        self.assertNotIn('Cafe', cafe)
+        self.assertNotIn('35.7099582,139.5070495', cafe)
+        villa = places._pin_map(11.9416, 108.4383, 'Thé Villa, Đà Lạt, Lâm Đồng, Việt Nam')
+        self.assertIn('Th%C3%A9%20Villa', villa)
+        self.assertIn('Vietnam', villa)
+        self.assertNotIn('11.9416,108.4383', villa)
 
     async def test_compound_trip_title_does_not_empty_sakura_house(self):
         result = await self.client.get('/places', params={'q': 'sakura house', 'city': 'Tokyo & Kyoto'})

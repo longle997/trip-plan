@@ -55,10 +55,33 @@ export function addDate(date, days) {
 
 const COORD_PAIR = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
 const PLUS_CODE = /\b([2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,3})\b/i
+const CJK_ONLY = /^[\u3000-\u9FFF\u3040-\u30FF\uFF00-\uFFEF\uAC00-\uD7AF\s·・]+$/
+const GENERIC_AMENITY = new Set([
+  'cafe', 'café', 'coffee', 'coffee shop', 'restaurant', 'hotel', 'hostel', 'motel',
+  'bar', 'pub', 'bakery', 'parking', 'park', 'shop', 'store', 'supermarket',
+  'convenience', 'convenience store', 'bank', 'atm', 'school', 'hospital', 'clinic',
+  'pharmacy', 'station', 'bus stop', 'toilet', 'restroom', 'bench', 'kiosk',
+  'museum', 'library', 'church', 'temple', 'shrine', 'garden', 'playground',
+  'gym', 'spa', 'market', 'mall', 'fast food', 'food court', 'guest house', 'guesthouse',
+])
+const COUNTRY_ALIASES = [
+  [/\bNhật Bản\b/gi, 'Japan'],
+  [/\bViệt Nam\b/gi, 'Vietnam'],
+  [/\bHàn Quốc\b/gi, 'South Korea'],
+  [/\bTrung Quốc\b/gi, 'China'],
+  [/\bThái Lan\b/gi, 'Thailand'],
+  [/\bĐài Loan\b/gi, 'Taiwan'],
+  [/\bHồng Kông\b/gi, 'Hong Kong'],
+]
 
-function placeQueryLabel(name) {
-  const label = String(name || '').trim()
-  return label && !COORD_PAIR.test(label) ? label : ''
+function mapsSearchQuery(name) {
+  let label = String(name || '').trim()
+  if (!label || COORD_PAIR.test(label)) return ''
+  for (const [pattern, english] of COUNTRY_ALIASES) label = label.replace(pattern, english)
+  const parts = label.split(',').map(part => part.trim()).filter(Boolean)
+  if (parts.length >= 2 && GENERIC_AMENITY.has(parts[0].toLowerCase())) parts.shift()
+  const geocodable = parts.filter(part => !CJK_ONLY.test(part))
+  return (geocodable.length ? geocodable : parts).join(', ')
 }
 
 function allowedMapsUrl(storedUrl) {
@@ -74,8 +97,8 @@ function allowedMapsUrl(storedUrl) {
 }
 
 export function pinMapUrl(lat, lng, name = '') {
-  const label = placeQueryLabel(name)
-  if (label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`
+  const query = mapsSearchQuery(name)
+  if (query) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
   const latitude = Number(lat)
   const longitude = Number(lng)
   if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
@@ -85,7 +108,7 @@ export function pinMapUrl(lat, lng, name = '') {
 }
 
 export function mapUrl(location, storedUrl) {
-  const named = placeQueryLabel(location)
+  const named = mapsSearchQuery(location)
   if (named) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(named)}`
   const stored = storedUrl ? allowedMapsUrl(storedUrl) : ''
   if (stored) return stored
