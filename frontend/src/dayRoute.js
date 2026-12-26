@@ -158,8 +158,15 @@ export function journeyLabel(journey) {
   return journey.startTime ? `${base} · ${journey.startTime}` : base
 }
 
+export function placeShortName(pin) {
+  const raw = String(pin?.name ?? '').trim()
+  if (!raw) return 'Điểm'
+  const first = raw.split(',')[0].replace(/\s+/g, ' ').trim()
+  return first || 'Điểm'
+}
+
 export function routeSummary(pins) {
-  return (pins || []).map(pin => String(pin?.name || '').trim() || 'Điểm').join(' → ')
+  return (pins || []).map(pin => placeShortName(pin)).join(' → ')
 }
 
 export function journeyDistanceKm(journey, legs) {

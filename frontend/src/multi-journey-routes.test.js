@@ -6,6 +6,31 @@ import { createServer } from 'vite'
 
 const chrome = '/usr/bin/google-chrome'
 
+async function useNominatimDisplayName(page) {
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('tripplan-preview', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction('trips', 'readwrite')
+      const store = tx.objectStore('trips')
+      const get = store.get('sample-trip')
+      get.onsuccess = () => {
+        const trip = get.result
+        const activity = trip?.days?.[0]?.activities?.find(item => item.location === 'Shibuya' || item.location?.startsWith('Shibuya Crossing'))
+        if (!activity) {
+          reject(new Error('missing Shibuya activity'))
+          return
+        }
+        activity.location = 'Shibuya Crossing, 2-chōme Dogenzaka, Shibuya City, Tokyo 150-0043, Japan'
+        store.put(trip)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    }
+  }))
+}
+
 async function insertHotelBreak(page) {
   await page.evaluate(() => new Promise((resolve, reject) => {
     const request = indexedDB.open('tripplan-preview', 1)
@@ -61,6 +86,9 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Mở chuyến đi mẫu' }).click()
     await page.locator('.work-area').waitFor()
+    await useNominatimDisplayName(page)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.locator('.work-area').waitFor()
     const trigger = page.getByRole('button', { name: /Xem lộ trình/ })
     await trigger.waitFor()
     assert.equal(await page.getByRole('link', { name: /Lộ trình đi/ }).count(), 0)
@@ -84,8 +112,11 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     assert.match(await overlay.locator('h2').innerText(), /^Lộ trình trong ngày$/)
     assert.match(await overlay.locator('.route-overlay-kicker').innerText(), /Tokyo/)
     assert.match(await overlay.getByRole('status').filter({ hasText: 'Quãng đường chặng' }).innerText(), /18,4 km/)
-    assert.match(await overlay.locator('.route-stop-names').first().innerText(), /Asakusa/)
-    assert.match(await overlay.locator('.route-stop-names').first().innerText(), /Shibuya/)
+    const desktopStops = await overlay.locator('.route-stop-names').first().innerText()
+    assert.match(desktopStops, /Asakusa/)
+    assert.match(desktopStops, /Shibuya Crossing/)
+    assert.doesNotMatch(desktopStops, /Dogenzaka/)
+    assert.doesNotMatch(desktopStops, /150-0043/)
     const outbound = overlay.getByRole('link', { name: /Lộ trình đi/ })
     const inbound = overlay.getByRole('link', { name: /Lộ trình về/ })
     const going = await outbound.getAttribute('href')
@@ -130,6 +161,9 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     await phone.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: 'networkidle' })
     await phone.getByRole('button', { name: 'Mở chuyến đi mẫu' }).click()
     await phone.locator('.work-area').waitFor()
+    await useNominatimDisplayName(phone)
+    await phone.reload({ waitUntil: 'networkidle' })
+    await phone.locator('.work-area').waitFor()
     await phone.getByRole('button', { name: /Xem lộ trình/ }).click()
     const sheet = phone.getByRole('dialog', { name: /Lộ trình trong ngày/ })
     await sheet.waitFor()
@@ -151,7 +185,11 @@ test('itinerary route overlay opens one Maps URL and splits multi-journey days',
     assert.ok(sheetLayout.y > 400, `phone sheet should rise from the bottom y=${sheetLayout.y}`)
     assert.match(await sheet.locator('h2').innerText(), /^Lộ trình trong ngày$/)
     assert.match(await sheet.getByRole('status').filter({ hasText: 'Quãng đường chặng' }).innerText(), /12,5 km/)
-    assert.match(await sheet.locator('.route-stop-names').first().innerText(), /Asakusa/)
+    const phoneStops = await sheet.locator('.route-stop-names').first().innerText()
+    assert.match(phoneStops, /Asakusa/)
+    assert.match(phoneStops, /Shibuya Crossing/)
+    assert.doesNotMatch(phoneStops, /Dogenzaka/)
+    assert.doesNotMatch(phoneStops, /150-0043/)
     assert.match(await sheet.getByRole('link', { name: /Lộ trình đi/ }).getAttribute('href'), /maps\/dir\/\?api=1/)
     await phone.getByRole('button', { name: 'Đóng' }).click()
     await sheet.waitFor({ state: 'hidden' })

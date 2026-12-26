@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icons.jsx'
 import { formatKm } from './journey.js'
-import { journeyDistanceKm, journeyLabel, routeUrlParts } from './dayRoute.js'
+import { journeyDistanceKm, journeyLabel, placeShortName, routeUrlParts } from './dayRoute.js'
 
 const MOBILE_QUERY = '(max-width: 1024px)'
 
@@ -10,7 +10,7 @@ function isMobile() {
 }
 
 function stopLabel(pin) {
-  return String(pin?.name || '').trim() || 'Điểm'
+  return placeShortName(pin)
 }
 
 function RouteTrack({ pins }) {
