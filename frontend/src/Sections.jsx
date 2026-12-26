@@ -99,7 +99,7 @@ function TextField({ field, value }) {
   </Field>
 }
 
-function AddMemberForm({ role, people, columns, close, onGuest, onEditor }) {
+function AddMemberForm({ role, people, columns, city = '', close, onGuest, onEditor }) {
   const [kind, setKind] = useState('guest')
   return <EditorForm close={close} submitLabel={kind === 'editor' ? 'Thêm người chỉnh sửa' : 'Thêm thành viên'} onSave={async data => {
     if (kind === 'editor') return onEditor(String(data.get('email') || '').trim(), String(data.get('personId') || ''))
@@ -117,7 +117,7 @@ function AddMemberForm({ role, people, columns, close, onGuest, onEditor }) {
       </> : <>
         <TextField field={sectionFields.people.fields[0]} />
         <TextField field={contactField} />
-        <CustomFields columns={columns} values={{}} />
+        <CustomFields columns={columns} values={{}} city={city} />
       </>}
     </FieldGroup>
   </EditorForm>
@@ -308,7 +308,7 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
     const pad = number => String(number).padStart(2, '0')
     const expenseDefaults = expenses && !row ? { date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, time: `${pad(now.getHours())}:${pad(now.getMinutes())}` } : {}
     if (sectionId === 'people' && !row) {
-      modal.open(heading, <AddMemberForm role={role} people={rows} columns={columns} close={modal.close} onEditor={addEditor}
+      modal.open(heading, <AddMemberForm role={role} people={rows} columns={columns} city={tripCity(trip)} close={modal.close} onEditor={addEditor}
         onGuest={candidate => saveRow(null, candidate, 'Đã thêm thành viên.')} />)
       return
     }
@@ -361,11 +361,22 @@ export function TableSection({ trip, sectionId, editable, role, addEditor, busy,
           if (expenses && field.name === 'payer') return <Field key="payer" label="Người thanh toán" required><select name="payerId" required defaultValue={defaultPayer}>
             <option value="" disabled>Chọn thành viên</option>{selectablePeople.map(person => <option key={person.id} value={person.id}>{person.name}{currentIds.has(person.id) ? '' : ' (đã rời chuyến đi)'}</option>)}
           </select></Field>
+          if ((sectionId === 'transit' && field.name === 'pickup') || (sectionId === 'rentalVehicles' && field.name === 'location')) {
+            return <Field key={field.name} label={field.label} required={field.required} optional={field.optional}>
+              <PlacePicker
+                name={field.name}
+                defaultValue={row?.[field.name] ?? ''}
+                city={tripCity(trip)}
+                persistPin={false}
+                required={field.required}
+              />
+            </Field>
+          }
           return <TextField key={field.name} field={field} value={row?.[field.name] ?? expenseDefaults[field.name] ?? (field.name === 'name' ? draftName : '')} />
         })
         return group.title ? <FieldGroup title={group.title} key={group.title}>{items}</FieldGroup> : items
       })}
-      <CustomFields columns={columns} values={row?.values ?? {}} />
+      <CustomFields columns={columns} values={row?.values ?? {}} city={tripCity(trip)} />
       {expenses && <ActivityPicker days={trip.days} activityId={row?.activityId} />}
     </EditorForm>)
   }
@@ -516,7 +527,7 @@ function HotelSection({ trip, editable, busy, save, modal, importDraft }) {
       <FieldGroup title="ẢNH">
         <Field label="Ảnh khách sạn" optional><FilePicker name="images" accept={imageTypes} multiple /></Field>
       </FieldGroup>
-      <CustomFields columns={columns} values={hotel?.values ?? {}} />
+      <CustomFields columns={columns} values={hotel?.values ?? {}} city={tripCity(trip)} />
     </EditorForm>)
   }
 

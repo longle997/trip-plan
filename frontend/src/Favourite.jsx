@@ -3,6 +3,8 @@ import Icon from './Icons.jsx'
 import SecureImage from './SecureImage.jsx'
 import { EditorForm, Field, FilePicker, RowMoreMenu, useFlashRow } from './ui.jsx'
 import { formatMoney, mapUrl, newId } from './model.js'
+import PlacePicker from './PlacePicker.jsx'
+import { tripCity } from './weather.js'
 import { favouriteSearchTexts, filterByQuery, SectionSearch, suggestionValues } from './search.js'
 import NumberInput, { parseNumberInput } from './NumberInput.jsx'
 import { PollForm } from './Vote.jsx'
@@ -197,7 +199,9 @@ export default function Favourite({
       return persist({ checkIns: checkInsNext }, row ? 'Đã lưu địa điểm.' : 'Đã thêm địa điểm.', added.length ? { strictRevision: true } : undefined)
     }}>
       <Field label="Tên" required><input name="place" defaultValue={row?.place ?? ''} required maxLength={160} /></Field>
-      <Field label="Địa điểm" optional><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
+      <Field label="Địa điểm" optional>
+        <PlacePicker name="location" defaultValue={row?.location ?? ''} city={tripCity(trip)} persistPin={false} />
+      </Field>
       <Field label="Giá (VND)" optional><NumberInput name="fee" defaultValue={legacyFee ? '' : row?.fee ?? ''} /></Field>
       <Field label="Ảnh địa điểm" optional><FilePicker name="images" accept={imageTypes} multiple /></Field>
       {legacyFee && <p className="field-help">Giá trước đây: {legacyFee}. Để trống để giữ nguyên.</p>}
@@ -227,7 +231,9 @@ export default function Favourite({
       return persist({ foodPlaces: foodNext }, row ? 'Đã lưu quán.' : 'Đã thêm quán.')
     }}>
       <Field label="Tên" required><input name="name" defaultValue={row?.name ?? ''} required maxLength={120} /></Field>
-      <Field label="Địa điểm" optional><input name="location" defaultValue={row?.location ?? ''} maxLength={160} /></Field>
+      <Field label="Địa điểm" optional>
+        <PlacePicker name="location" defaultValue={row?.location ?? ''} city={tripCity(trip)} persistPin={false} />
+      </Field>
       <Field label="Giá (VND)" optional><NumberInput name="priceText" defaultValue={legacyPrice ? '' : row?.priceText ?? ''} /></Field>
       {legacyPrice && <p className="field-help">Giá trước đây: {legacyPrice}. Để trống để giữ nguyên.</p>}
       <Field label="Ảnh thực đơn" optional><FilePicker name="images" accept={imageTypes} multiple /></Field>

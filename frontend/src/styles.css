@@ -3198,6 +3198,19 @@ td.day-cell {
   background: var(--green-soft);
 }
 
+.place-picker-status {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.place-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .journey-chip {
   display: inline-flex;
   align-items: center;

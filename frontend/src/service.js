@@ -237,22 +237,58 @@ export async function getDayWeather(date, location, city) {
   }
 }
 
-export async function searchPlaces(query, city) {
+export const PLACE_SEARCH_MIN_LENGTH = 4
+
+function placeSearchResult(body, unavailable = false) {
+  if (Array.isArray(body)) return { suggestions: body.slice(0, 5), unavailable, provider: '' }
+  const suggestions = Array.isArray(body?.suggestions) ? body.suggestions.slice(0, 5) : []
+  return {
+    suggestions,
+    unavailable: unavailable || Boolean(body?.unavailable),
+    provider: String(body?.provider || ''),
+  }
+}
+
+export async function searchPlaces(query, city, options = {}) {
   const q = String(query || '').trim()
-  if (q.length < 2) return []
+  if (q.length < PLACE_SEARCH_MIN_LENGTH) return placeSearchResult([])
   try {
     const base = (apiBase || '/api').replace(/\/$/, '')
     const fallback = String(city || '').trim()
-    const suffix = fallback ? `&city=${encodeURIComponent(fallback)}` : ''
-    const result = await fetch(`${base}/places?q=${encodeURIComponent(q)}${suffix}`, {
+    const extra = [
+      fallback ? `city=${encodeURIComponent(fallback)}` : '',
+      options.provider ? `provider=${encodeURIComponent(options.provider)}` : '',
+    ].filter(Boolean)
+    const result = await fetch(`${base}/places?q=${encodeURIComponent(q)}${extra.length ? `&${extra.join('&')}` : ''}`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
+      signal: options.signal,
     })
-    if (!result.ok) return []
+    if (!result.ok) return placeSearchResult([], true)
+    return placeSearchResult(await result.json())
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    return placeSearchResult([], true)
+  }
+}
+
+export async function resolvePlace(ref, options = {}) {
+  const refid = String(ref || '').trim()
+  if (!refid) return null
+  try {
+    const base = (apiBase || '/api').replace(/\/$/, '')
+    const result = await fetch(`${base}/places/details?refid=${encodeURIComponent(refid)}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: options.signal,
+    })
+    if (!result.ok) return null
     const body = await result.json()
-    return Array.isArray(body) ? body.slice(0, 5) : []
-  } catch {
-    return []
+    if (body?.lat == null || body?.lng == null) return null
+    return body
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    return null
   }
 }
 

@@ -1,35 +1,96 @@
-"""Nominatim place suggestions for itinerary and hotel pickers. Never used for km."""
+"""Place suggestions for Địa điểm pickers. Never used for km.
+
+VIETMAP Autocomplete + Place Details when the trip city is Vietnam and the
+feature flag is on. Nominatim for international trips and as the VN fallback.
+The API key stays in process environment; it is never returned or logged.
+"""
 from __future__ import annotations
 
 import asyncio
+import math
+import os
 import re
 import time
+import unicodedata
+
 from urllib.parse import quote
 
 import httpx
 
 NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
+VIETMAP_AUTOCOMPLETE_URL = 'https://maps.vietmap.vn/api/autocomplete/v4'
+VIETMAP_PLACE_URL = 'https://maps.vietmap.vn/api/place/v4'
+GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 USER_AGENT = 'TripPlan/1.0 (https://github.com/longle997/trip-plan)'
 TIMEOUT = 5.0
-MAX_RESULTS = 5
 FETCH_LIMIT = 10
-MAX_LOOKUPS = 3
 MIN_INTERVAL_SECONDS = 1.0
-CACHE_TTL_SECONDS = 30 * 60
+CACHE_TTL_SECONDS = 5 * 60
+DESTINATION_TTL_SECONDS = 30 * 60
+LOCAL_KM = 80
 CITY_SPLIT = re.compile(r'\s*(?:[&/|,+]| and | và )\s*', re.IGNORECASE)
 
-_CACHE: dict[tuple[str, str], tuple[float, list]] = {}
+_CACHE: dict[tuple[str, str, str], tuple[float, dict]] = {}
+_DESTINATION_CACHE: dict[str, tuple[float, dict]] = {}
 _LOCK = asyncio.Lock()
 _LAST_CALL = 0.0
 
 
 def clear_cache():
     _CACHE.clear()
+    _DESTINATION_CACHE.clear()
 
 
-def _clean(value, maximum=160):
+def _flag(name, default='false'):
+    return os.getenv(name, default).strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+def _int_env(name, default):
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _float_env(name, default):
+    try:
+        return float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def min_query_length():
+    return max(1, _int_env('LOCATION_SEARCH_MIN_LENGTH', 4))
+
+
+def max_results():
+    return max(1, min(10, _int_env('LOCATION_SEARCH_MAX_RESULTS', 5)))
+
+
+def vietmap_timeout():
+    return max(1.0, _float_env('VIETMAP_TIMEOUT_SECONDS', 4))
+
+
+def vietmap_api_key():
+    return os.getenv('VIETMAP_API_KEY', '').strip()
+
+
+def vietmap_enabled():
+    return _flag('VIETMAP_ENABLED') and bool(vietmap_api_key())
+
+
+def _clean(value, maximum=160, minimum=1):
     text = ' '.join(str(value or '').split())
-    return text[:maximum] if len(text) >= 2 else ''
+    return text[:maximum] if len(text) >= minimum else ''
+
+
+def _fold(value):
+    text = str(value or '').replace('đ', 'd').replace('Đ', 'd')
+    stripped = ''.join(
+        char for char in unicodedata.normalize('NFD', text.casefold())
+        if unicodedata.category(char) != 'Mn'
+    )
+    return ' '.join(stripped.split())
 
 
 def city_tokens(city):
@@ -40,7 +101,7 @@ def city_tokens(city):
     tokens = []
     seen = set()
     for part in parts or [raw]:
-        key = part.casefold()
+        key = _fold(part)
         if key in seen:
             continue
         seen.add(key)
@@ -48,44 +109,178 @@ def city_tokens(city):
     return tokens
 
 
+def destination_retry_query(query, city):
+    place = _clean(query)
+    token = (city_tokens(city) or [''])[0]
+    if not place or not token:
+        return ''
+    if _fold(token) in _fold(place):
+        return ''
+    return f'{place}, {token}'
+
+
 def query_variants(query, city):
+    """First page is the typed query; one destination retry is appended when needed."""
     place = _clean(query)
     if not place:
         return []
-    folded = place.casefold()
-    variants = []
-    seen = set()
-
-    def add(value):
-        text = _clean(value)
-        key = text.casefold()
-        if not text or key in seen:
-            return
-        seen.add(key)
-        variants.append(text)
-
-    token = (city_tokens(city) or [''])[0]
-    if token and token.casefold() not in folded:
-        add(f'{place}, {token}')
-    add(place)
-    if token and token.casefold() not in folded:
-        add(f'{place} {token}')
-    return variants[:MAX_LOOKUPS]
+    retry = destination_retry_query(place, city)
+    return [place, retry] if retry else [place]
 
 
-def _score(name, cities):
-    folded = name.casefold()
-    for index, city in enumerate(cities):
-        if city.casefold() in folded:
-            return index
-    return 100
+_COORD_PAIR = re.compile(r'^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$')
+_CJK_ONLY = re.compile(r'^[\u3000-\u9FFF\u3040-\u30FF\uFF00-\uFFEF\uAC00-\uD7AF\s·・]+$')
+_GENERIC_AMENITY = {
+    'cafe', 'café', 'coffee', 'coffee shop', 'restaurant', 'hotel', 'hostel', 'motel',
+    'bar', 'pub', 'bakery', 'parking', 'park', 'shop', 'store', 'supermarket',
+    'convenience', 'convenience store', 'bank', 'atm', 'school', 'hospital', 'clinic',
+    'pharmacy', 'station', 'bus stop', 'toilet', 'restroom', 'bench', 'kiosk',
+    'museum', 'library', 'church', 'temple', 'shrine', 'garden', 'playground',
+    'gym', 'spa', 'market', 'mall', 'fast food', 'food court', 'guest house', 'guesthouse',
+}
+_COUNTRY_ALIASES = (
+    (re.compile(r'\bNhật Bản\b', re.IGNORECASE), 'Japan'),
+    (re.compile(r'\bViệt Nam\b', re.IGNORECASE), 'Vietnam'),
+    (re.compile(r'\bHàn Quốc\b', re.IGNORECASE), 'South Korea'),
+    (re.compile(r'\bTrung Quốc\b', re.IGNORECASE), 'China'),
+    (re.compile(r'\bThái Lan\b', re.IGNORECASE), 'Thailand'),
+    (re.compile(r'\bĐài Loan\b', re.IGNORECASE), 'Taiwan'),
+    (re.compile(r'\bHồng Kông\b', re.IGNORECASE), 'Hong Kong'),
+)
+
+
+def _maps_search_query(name):
+    """Consumer Maps query that uniquely identifies the pick, not an amenity list."""
+    label = str(name or '').strip()
+    if not label or _COORD_PAIR.match(label):
+        return ''
+    for pattern, english in _COUNTRY_ALIASES:
+        label = pattern.sub(english, label)
+    parts = [part.strip() for part in label.split(',') if part.strip()]
+    if len(parts) >= 2 and parts[0].casefold() in _GENERIC_AMENITY:
+        parts = parts[1:]
+    geocodable = [part for part in parts if not _CJK_ONLY.match(part)]
+    return ', '.join(geocodable or parts)
 
 
 def _pin_map(lat, lng, name=''):
-    label = ' '.join(str(name or '').split())
-    if label:
-        return f'https://www.google.com/maps/search/?api=1&query={quote(label, safe="")}'
+    query = _maps_search_query(name)
+    if query:
+        return f'https://www.google.com/maps/search/?api=1&query={quote(query)}'
     return f'https://www.google.com/maps/search/?api=1&query={lat},{lng}'
+
+
+def _haversine_km(lat1, lng1, lat2, lng2):
+    radius = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - lng1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlng / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(min(1.0, a)))
+
+
+def _empty_payload(provider='', unavailable=False):
+    return {'suggestions': [], 'provider': provider, 'unavailable': bool(unavailable)}
+
+
+def _display_of(item):
+    return ' '.join(filter(None, [
+        str(item.get('name') or '').strip(),
+        str(item.get('address') or '').strip(),
+        str(item.get('display') or '').strip(),
+    ]))
+
+
+def _is_local(item, destination):
+    city = destination.get('name') or ''
+    if city and _fold(city) in _fold(_display_of(item)):
+        return True
+    focus = destination.get('lat'), destination.get('lng')
+    lat, lng = item.get('lat'), item.get('lng')
+    if None not in focus and isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+        return _haversine_km(focus[0], focus[1], lat, lng) <= LOCAL_KM
+    distance = item.get('distance')
+    if isinstance(distance, (int, float)) and distance <= LOCAL_KM:
+        return True
+    return False
+
+
+class NominatimProvider:
+    async def autocomplete(self, client, query, destination):
+        del destination
+        return (await _nominatim(client, query))[:max_results()]
+
+
+class VietmapProvider:
+    async def autocomplete(self, client, query, destination):
+        key = vietmap_api_key()
+        if not key:
+            raise VietmapUnavailable('missing-key')
+        params = {
+            'apikey': key,
+            'text': query,
+            'display_type': '5',
+        }
+        lat, lng = destination.get('lat'), destination.get('lng')
+        if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+            params['focus'] = f'{lat},{lng}'
+        try:
+            response = await client.get(
+                VIETMAP_AUTOCOMPLETE_URL,
+                params=params,
+                timeout=vietmap_timeout(),
+                follow_redirects=False,
+            )
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            raise VietmapUnavailable('network') from error
+        if response.status_code in {401, 423, 429} or response.status_code >= 500:
+            raise VietmapUnavailable(f'http-{response.status_code}')
+        if response.status_code != 200:
+            raise VietmapUnavailable(f'http-{response.status_code}')
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise VietmapUnavailable('invalid-json') from error
+        return _rows_from_vietmap(body)[:max_results()]
+
+    async def details(self, client, refid):
+        key = vietmap_api_key()
+        ref = _clean(refid, 500)
+        if not key or not ref:
+            return None
+        try:
+            response = await client.get(
+                VIETMAP_PLACE_URL,
+                params={'apikey': key, 'refid': ref},
+                timeout=vietmap_timeout(),
+                follow_redirects=False,
+            )
+        except (httpx.HTTPError, httpx.InvalidURL):
+            return None
+        if response.status_code != 200:
+            return None
+        try:
+            body = response.json()
+        except ValueError:
+            return None
+        if not isinstance(body, dict):
+            return None
+        try:
+            lat = float(body['lat'])
+            lng = float(body['lng'])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+            return None
+        name = _clean(body.get('name') or body.get('display') or body.get('address') or '', 160)
+        if not name:
+            name = _clean(body.get('address') or body.get('display') or '', 160)
+        if not name:
+            return None
+        return {'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng, name), 'provider': 'vietmap'}
+
+
+class VietmapUnavailable(Exception):
+    """VIETMAP could not be used; callers may fall back to Nominatim."""
 
 
 def _rows_from_body(body):
@@ -109,7 +304,40 @@ def _rows_from_body(body):
         if stamp in seen:
             continue
         seen.add(stamp)
-        results.append({'name': name, 'lat': lat, 'lng': lng, 'map': _pin_map(lat, lng, name)})
+        results.append({
+            'name': name,
+            'address': name,
+            'lat': lat,
+            'lng': lng,
+            'map': _pin_map(lat, lng, name),
+            'provider': 'nominatim',
+        })
+    return results
+
+
+def _rows_from_vietmap(body):
+    rows = body if isinstance(body, list) else []
+    results = []
+    seen = set()
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        ref = str(item.get('ref_id') or '').strip()
+        name = _clean(item.get('name') or item.get('display') or item.get('address') or '', 160)
+        address = _clean(item.get('address') or item.get('display') or '', 160)
+        if not name or not ref or ref in seen:
+            continue
+        seen.add(ref)
+        row = {
+            'name': name,
+            'address': address,
+            'ref': ref,
+            'provider': 'vietmap',
+        }
+        distance = item.get('distance')
+        if isinstance(distance, (int, float)):
+            row['distance'] = distance
+        results.append(row)
     return results
 
 
@@ -142,32 +370,106 @@ async def _nominatim(client, q):
     return _rows_from_body(response.json())
 
 
-async def search_places(query, city, client: httpx.AsyncClient):
-    variants = query_variants(query, city)
-    if not variants:
-        return []
-    key = (_clean(query).casefold(), _clean(city, 80).casefold())
+async def resolve_destination(client, city):
+    token = (city_tokens(city) or [''])[0]
+    empty = {'name': token, 'country': '', 'lat': None, 'lng': None, 'vietnam': False}
+    if not token:
+        return empty
+    key = _fold(token)
+    cached = _DESTINATION_CACHE.get(key)
+    now = time.monotonic()
+    if cached and now - cached[0] < DESTINATION_TTL_SECONDS:
+        return cached[1]
+    try:
+        response = await client.get(
+            GEOCODE_URL,
+            params={'name': token, 'count': 1, 'language': 'vi', 'format': 'json'},
+            timeout=TIMEOUT,
+            follow_redirects=False,
+        )
+        if response.status_code != 200:
+            _DESTINATION_CACHE[key] = (now, empty)
+            return empty
+        body = response.json()
+        results = body.get('results') if isinstance(body, dict) else None
+        if not results:
+            _DESTINATION_CACHE[key] = (now, empty)
+            return empty
+        first = results[0]
+        country = str(first.get('country_code') or '').upper()
+        resolved = {
+            'name': token,
+            'country': country,
+            'lat': float(first['latitude']),
+            'lng': float(first['longitude']),
+            'vietnam': country == 'VN',
+        }
+    except (httpx.HTTPError, httpx.InvalidURL, TypeError, ValueError, KeyError):
+        resolved = empty
+    _DESTINATION_CACHE[key] = (now, resolved)
+    return resolved
+
+
+async def _search_provider(provider, client, query, destination):
+    rows = await provider.autocomplete(client, query, destination)
+    retry = destination_retry_query(query, destination.get('name') or '')
+    if retry and not any(_is_local(item, destination) for item in rows):
+        extra = await provider.autocomplete(client, retry, destination)
+        seen = {_fold(item.get('ref') or item.get('name') or '') for item in rows}
+        for item in extra:
+            stamp = _fold(item.get('ref') or item.get('name') or '')
+            if stamp in seen:
+                continue
+            seen.add(stamp)
+            rows.append(item)
+    local = [item for item in rows if _is_local(item, destination)]
+    other = [item for item in rows if item not in local]
+    ranked = (local + other)[:max_results()]
+    return ranked
+
+
+def _cache_key(query, city, provider):
+    return (_clean(query).casefold(), _clean(city, 80).casefold(), provider)
+
+
+async def search_places(query, city, client: httpx.AsyncClient, provider: str = ''):
+    place = _clean(query)
+    if len(place) < min_query_length():
+        return _empty_payload()
+    requested = (provider or '').strip().lower()
+    if requested not in {'', 'nominatim', 'vietmap'}:
+        requested = ''
+    destination = await resolve_destination(client, city)
+    use_vietmap = requested != 'nominatim' and destination.get('vietnam') and vietmap_enabled()
+    if requested == 'vietmap' and not use_vietmap:
+        use_vietmap = False
+    cache_provider = 'vietmap' if use_vietmap else 'nominatim'
+    key = _cache_key(place, city, cache_provider if requested != 'nominatim' else 'nominatim-forced')
     cached = _CACHE.get(key)
     now = time.monotonic()
     if cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
-    cities = city_tokens(city)[:1]
-    merged = []
-    seen = set()
+    nominatim = NominatimProvider()
+    payload = _empty_payload('nominatim')
     try:
-        for q in variants:
-            for item in await _nominatim(client, q):
-                stamp = (round(item['lat'], 6), round(item['lng'], 6))
-                if stamp in seen:
-                    continue
-                seen.add(stamp)
-                merged.append(item)
-            if len(merged) >= MAX_RESULTS:
-                break
+        if use_vietmap:
+            try:
+                rows = await _search_provider(VietmapProvider(), client, place, destination)
+                payload = {'suggestions': rows, 'provider': 'vietmap', 'unavailable': False}
+            except VietmapUnavailable:
+                rows = await _search_provider(nominatim, client, place, destination)
+                payload = {'suggestions': rows, 'provider': 'nominatim', 'unavailable': False}
+        else:
+            rows = await _search_provider(nominatim, client, place, destination)
+            payload = {'suggestions': rows, 'provider': 'nominatim', 'unavailable': False}
     except (httpx.HTTPError, httpx.InvalidURL, TypeError, ValueError, KeyError):
-        if not merged:
-            return []
-    merged.sort(key=lambda item: _score(item['name'], cities))
-    results = merged[:MAX_RESULTS]
-    _CACHE[key] = (now, results)
-    return results
+        payload = _empty_payload(payload.get('provider') or 'nominatim', unavailable=True)
+    if not payload.get('unavailable'):
+        _CACHE[key] = (now, payload)
+    return payload
+
+
+async def place_details(refid, client: httpx.AsyncClient):
+    if not vietmap_enabled():
+        return None
+    return await VietmapProvider().details(client, refid)

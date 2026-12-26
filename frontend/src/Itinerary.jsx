@@ -204,7 +204,7 @@ export function ActivityForm({ days, dayId, activity, draftName, columns, hourly
         </Field>
         <ParticipantPicker people={people} choice={participantChoice} currentIds={memberIds} />
       </FieldGroup>
-      <CustomFields columns={columns} values={activity?.values || {}} />
+      <CustomFields columns={columns} values={activity?.values || {}} city={city} />
     </EditorForm>
   );
 }

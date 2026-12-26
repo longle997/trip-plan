@@ -38,10 +38,30 @@ test('links stay on the app origin and Maps links allow only supported HTTPS des
     'https://www.google.com/maps/search/?api=1&query=Shibuya',
   )
   assert.equal(mapUrl('', 'https://maps.google.com/?q=35.658,139.7016'), 'https://maps.google.com/?q=35.658,139.7016')
+  assert.equal(
+    mapUrl('Shibuya', 'https://www.google.com/maps/search/?api=1&query=35.658,139.7016'),
+    'https://www.google.com/maps/search/?api=1&query=Shibuya',
+  )
   assert.equal(pinMapUrl(35.658, 139.7016), 'https://www.google.com/maps/search/?api=1&query=35.658,139.7016')
   assert.equal(
     pinMapUrl(35.658, 139.7016, 'Shibuya'),
     'https://www.google.com/maps/search/?api=1&query=Shibuya',
+  )
+  assert.equal(pinMapUrl(undefined, undefined, 'Shibuya'), 'https://www.google.com/maps/search/?api=1&query=Shibuya')
+  const cafe = pinMapUrl(
+    35.7099582,
+    139.5070495,
+    'Cafe, 武蔵野の道, Sakuracho 3, Sakuracho, Koganei, Tokyo, 184-0005, Nhật Bản',
+  )
+  assert.equal(
+    cafe,
+    'https://www.google.com/maps/search/?api=1&query=Sakuracho%203%2C%20Sakuracho%2C%20Koganei%2C%20Tokyo%2C%20184-0005%2C%20Japan',
+  )
+  assert.doesNotMatch(cafe, /query=Cafe/)
+  assert.doesNotMatch(cafe, /35\.7099582,139\.5070495/)
+  assert.equal(
+    pinMapUrl(11.9416, 108.4383, 'Thé Villa, Đà Lạt, Lâm Đồng, Việt Nam'),
+    'https://www.google.com/maps/search/?api=1&query=Th%C3%A9%20Villa%2C%20%C4%90%C3%A0%20L%E1%BA%A1t%2C%20L%C3%A2m%20%C4%90%E1%BB%93ng%2C%20Vietnam',
   )
 })
 
@@ -50,7 +70,7 @@ test('confirmed pins come from coords or Maps URLs, never leftover labels', () =
     lat: 11.9416, lng: 108.4383, name: 'Thé Villa', map: pinMapUrl(11.9416, 108.4383, 'Thé Villa'),
   })
   assert.match(asPin(11.9416, 108.4383, 'Thé Villa').map, /query=Th%C3%A9%20Villa/)
-  assert.doesNotMatch(asPin(11.9416, 108.4383, 'Thé Villa').map, /11\.9416/)
+  assert.doesNotMatch(asPin(11.9416, 108.4383, 'Thé Villa').map, /query=11\.9416,108\.4383/)
   assert.equal(confirmedPin({ location: 'Thé Villa' }), null)
   assert.equal(confirmedPin({ location: '', lat: 11.94, lng: 108.44 }), null)
   assert.equal(parseMapsPin('https://www.google.com/maps/@11.9416,108.4383,17z').lat, 11.9416)
