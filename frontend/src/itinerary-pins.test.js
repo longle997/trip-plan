@@ -45,23 +45,20 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       }],
     }
     const view = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
-    assert.match(view, /Xem lộ trình/)
+    assert.match(view, /Lộ trình đi/)
+    assert.match(view, /Lộ trình về/)
+    assert.doesNotMatch(view, /Xem lộ trình/)
     assert.match(view, /maps\/dir\/\?api=1/)
     assert.match(view, /origin=11\.94,108\.44/)
     assert.match(view, /travelmode=driving/)
-    assert.match(view, /journey-mode/)
-    assert.match(view, /aria-label="ôtô"/)
-    assert.match(view, /aria-label="xe máy"/)
-    assert.match(view, /aria-label="đi bộ"/)
-    assert.doesNotMatch(view, />ôtô</)
-    assert.doesNotMatch(view, />xe máy</)
-    assert.doesNotMatch(view, />đi bộ</)
-    assert.doesNotMatch(view, /class="button[^"]*"[^>]*>ôtô/)
+    assert.doesNotMatch(view, /journey-mode/)
+    assert.doesNotMatch(view, /aria-label="ôtô"/)
+    assert.doesNotMatch(view, /aria-label="xe máy"/)
+    assert.doesNotMatch(view, /aria-label="đi bộ"/)
     assert.match(view, /Xem bản đồ/)
     assert.match(view, /maps\/search\/\?api=1&amp;query=Th%C3%A9%20Villa/)
     assert.doesNotMatch(view, /maps\/search\/\?api=1&amp;query=11\.9416,108\.4383/)
     assert.match(view, /Xem thêm|itinerary-more-disclosure|notes-value/)
-    assert.doesNotMatch(view, /Lộ trình đi/)
     assert.doesNotMatch(view, /Ghi chú chip|class="map-link"[^>]*>[\s\S]*Ghi chú/)
     assert.doesNotMatch(view, /leaflet|mapbox|in-app map/i)
     assert.match(view, /title="Sacred Heart School, Kitazato Street, Shirokane, Minato, Tokyo, 108-0072, Nhật Bản"/)
@@ -80,11 +77,18 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       trip: { ...trip, hotels: [{ location: 'Đà Lạt' }], days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Text', location: 'Thé Villa', note: '', time: '10:00' }] }] },
       editable: false, busy: false, modal: {},
     }))
-    assert.doesNotMatch(unpinned, /Xem lộ trình/)
+    assert.doesNotMatch(unpinned, /Lộ trình đi/)
+    assert.doesNotMatch(unpinned, /Lộ trình về/)
+    const hotelOnly = renderToStaticMarkup(React.createElement(Itinerary, {
+      trip: { ...trip, days: [{ id: 'd', date: '2026-12-30', activities: [] }] },
+      editable: false, busy: false, modal: {},
+    }))
+    assert.doesNotMatch(hotelOnly, /Lộ trình đi/)
+    assert.doesNotMatch(hotelOnly, /journey-chip/)
   } finally { await server.close() }
 })
 
-test('n>9 days show đi and về chips and viewers still get Maps links', async () => {
+test('days with enough activity pins show đi and về chips and viewers still get Maps links', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
     const { default: Itinerary, RouteChips } = await server.ssrLoadModule('/src/Itinerary.jsx')

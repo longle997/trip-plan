@@ -178,30 +178,35 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.match(chip, /class="journey-chip"/)
     assert.equal(renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: null })), '')
     const row = renderToStaticMarkup(React.createElement(DayRouteTools, {
-      chips: [{ key: 'route', label: 'Xem lộ trình', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' }],
+      chips: [
+        { key: 'out', label: 'Lộ trình đi', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' },
+        { key: 'back', label: 'Lộ trình về', href: 'https://www.google.com/maps/dir/?api=1&origin=35.66,139.70&destination=35.71,139.79&travelmode=driving' },
+      ],
       dayIndex: 0,
       km: 28.6,
-      mode: 'driving',
       onModeChange() {},
     }))
     assert.match(row, /day-route-tools/)
-    assert.match(row, /Xem lộ trình/)
+    assert.match(row, /Lộ trình đi/)
+    assert.match(row, /Lộ trình về/)
     assert.match(row, /Tổng 28,6 km/)
-    assert.match(row, /journey-mode/)
+    assert.doesNotMatch(row, /journey-mode/)
+    assert.doesNotMatch(row, /aria-label="ôtô"/)
     assert.match(row, /day-route-meter/)
-    assert.match(row, /aria-label="ôtô"/)
-    assert.match(row, /aria-label="xe máy"/)
-    assert.match(row, /aria-label="đi bộ"/)
-    assert.match(row, /aria-pressed="true"[^>]*aria-label="ôtô"|aria-label="ôtô"[^>]*aria-pressed="true"/)
-    assert.match(row, /class="app-icon/)
-    assert.doesNotMatch(row, />ôtô</)
-    assert.doesNotMatch(row, />xe máy</)
-    assert.doesNotMatch(row, />đi bộ</)
     assert.match(row, /origin=35\.71,139\.79/)
     assert.match(row, /travelmode=driving/)
-    assert.doesNotMatch(row, /class="button[^"]*"[^>]*>ôtô/)
     const group = renderToStaticMarkup(React.createElement('table', null,
-      React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 0, allDays: true, columnCount: 5, journeyKm: 12.5 },
+      React.createElement(DayGroup, {
+        day: { date: '2026-07-18' },
+        index: 0,
+        allDays: true,
+        columnCount: 5,
+        journeyKm: 12.5,
+        routeChips: [
+          { key: 'out', label: 'Lộ trình đi', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' },
+          { key: 'back', label: 'Lộ trình về', href: 'https://www.google.com/maps/dir/?api=1&origin=35.66,139.70&destination=35.71,139.79&travelmode=driving' },
+        ],
+      },
         React.createElement('tr', null, React.createElement('td', null, 'Activity')))))
     assert.match(group, /journey-day-row/)
     assert.match(group, /day-route-tools/)
@@ -210,6 +215,6 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
       React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 1, allDays: true, columnCount: 5 },
         React.createElement('tr', null, React.createElement('td', null, 'Empty')))))
     assert.doesNotMatch(empty, /journey-chip/)
-    assert.doesNotMatch(empty, /Xem lộ trình/)
+    assert.doesNotMatch(empty, /Lộ trình đi/)
   } finally { await server.close() }
 })

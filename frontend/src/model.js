@@ -212,33 +212,24 @@ export function directionsUrl(origin, destination, waypoints = []) {
   return `https://www.google.com/maps/dir/?${parts.join('&')}`
 }
 
-export function dayRouteChips(pins, { hotelPinned = false, dayNumber = 1 } = {}) {
+function routeChip(key, label, stops) {
+  if (!stops || stops.length < 2) return null
+  return { key, label, href: directionsUrl(stops[0], stops.at(-1), stops.slice(1, -1)) }
+}
+
+export function dayRouteChips(pins, { hotelPinned = false } = {}) {
   const list = Array.isArray(pins) ? pins.filter(Boolean) : []
-  const n = list.length
-  if (n < 2) return []
-  if (n <= 9) {
-    return [{
-      key: 'route',
-      label: 'Xem lộ trình',
-      href: directionsUrl(list[0], list[n - 1], list.slice(1, -1)),
-    }]
-  }
-  const interior = hotelPinned ? list.slice(1, -1) : list
-  const maxFirst = hotelPinned ? 10 : 11
-  let mid = Math.ceil(interior.length / 2)
-  if (mid > maxFirst) mid = maxFirst
-  if (mid < 1) mid = 1
-  const firstHalf = interior.slice(0, mid)
-  const secondHalf = interior.slice(mid)
-  const handoff = firstHalf.at(-1)
-  const outOrigin = hotelPinned ? list[0] : firstHalf[0]
-  const outWaypoints = hotelPinned ? firstHalf.slice(0, -1) : firstHalf.slice(1, -1)
-  const backDest = hotelPinned ? list[n - 1] : (secondHalf.at(-1) || handoff)
-  const backWaypoints = hotelPinned ? secondHalf : secondHalf.slice(0, -1)
+  const activities = hotelPinned ? list.slice(1, -1) : list
+  if (activities.length < (hotelPinned ? 1 : 2)) return []
+  const hotel = hotelPinned ? list[0] : null
+  const last = activities.at(-1)
+  const first = activities[0]
+  const going = hotel ? [hotel, ...activities] : activities
+  const returning = hotel ? [last, hotel] : [last, first]
   return [
-    { key: 'out', label: 'Lộ trình đi', href: directionsUrl(outOrigin, handoff, outWaypoints) },
-    { key: 'back', label: 'Lộ trình về', href: directionsUrl(handoff, backDest, backWaypoints) },
-  ]
+    routeChip('out', 'Lộ trình đi', going),
+    routeChip('back', 'Lộ trình về', returning),
+  ].filter(Boolean)
 }
 
 export function newTrip({ title, mode, date = '', userId }) {
