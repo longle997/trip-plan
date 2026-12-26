@@ -18,7 +18,7 @@ test('mobile search keeps suggestions clear and resets queries across subtabs', 
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`, { waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).first().click()
     await page.getByRole('button', { name: 'Đăng nhập bản thử' }).click()
-    await page.getByText('Mở chuyến đi mẫu').click()
+    await page.getByRole('button', { name: 'Mở chuyến đi mẫu' }).click()
     await page.locator('.work-area').waitFor()
     await page.locator('.section-nav[data-section=expenses]:visible').first().click()
     const input = page.getByRole('combobox')

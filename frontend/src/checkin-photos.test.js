@@ -18,7 +18,7 @@ test('mobile check-in photos persist and favourite card actions are aligned', { 
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`, { waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).first().click()
     await page.getByRole('button', { name: 'Đăng nhập bản thử' }).click()
-    await page.getByText('Mở chuyến đi mẫu').click()
+    await page.getByRole('button', { name: 'Mở chuyến đi mẫu' }).click()
     await page.locator('.section-nav[data-section=favourite]:visible').first().click()
     await page.getByRole('button', { name: 'Thêm địa điểm', exact: true }).click()
     const dialog = page.locator('dialog')

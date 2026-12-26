@@ -1,4 +1,5 @@
-import { asPin, dayPinState, hotelPin } from './model.js'
+import { asPin, hotelPin } from './model.js'
+import { ROUTE_MODEL_VERSION, deriveDayRoute } from './dayRoute.js'
 
 export const JOURNEY_MODES = [
   { id: 'driving', label: 'ôtô', icon: 'car' },
@@ -26,10 +27,26 @@ export function pinCacheKey(pins) {
     .join('|')
 }
 
+export const OSRM_MAX_PINS = 40
+
 export function journeyCacheKey({ tripId, dayId, pins, profile } = {}) {
   const trip = String(tripId || '').trim() || '_'
   const day = String(dayId || '').trim() || '_'
-  return `${trip}|${day}|${pinCacheKey(pins)}|${journeyMode(profile)}`
+  return `${trip}|${day}|${pinCacheKey(pins)}|${journeyMode(profile)}|${ROUTE_MODEL_VERSION}`
+}
+
+export function partitionRoutePins(pins, max = OSRM_MAX_PINS) {
+  const list = (pins || []).filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
+  if (list.length <= max) return list.length ? [list] : []
+  const chunks = []
+  let start = 0
+  while (start < list.length - 1) {
+    const end = Math.min(start + max - 1, list.length - 1)
+    chunks.push(list.slice(start, end + 1))
+    if (end >= list.length - 1) break
+    start = end
+  }
+  return chunks
 }
 
 function storage() {
@@ -43,7 +60,7 @@ function storage() {
 function readStored(key) {
   const mem = memory.get(key)
   if (mem && Number.isFinite(mem.km) && mem.km > 0 && Date.now() - mem.storedAt < JOURNEY_CACHE_TTL_MS) {
-    return mem.km
+    return mem
   }
   const store = storage()
   if (!store) return null
@@ -58,30 +75,43 @@ function readStored(key) {
       memory.delete(key)
       return null
     }
-    memory.set(key, { km, storedAt })
-    return km
+    const record = {
+      km,
+      storedAt,
+      metres: Number.isFinite(Number(parsed?.metres)) ? Number(parsed.metres) : null,
+      legs: Array.isArray(parsed?.legs) ? parsed.legs.map(Number) : null,
+    }
+    memory.set(key, record)
+    return record
   } catch {
     return null
   }
 }
 
-function writeStored(key, km) {
+function writeStored(key, record) {
   const storedAt = Date.now()
-  memory.set(key, { km, storedAt })
+  const value = { ...record, storedAt }
+  memory.set(key, value)
   const store = storage()
   if (!store) return
   try {
-    store.setItem(STORAGE_PREFIX + key, JSON.stringify({ km, storedAt }))
+    store.setItem(STORAGE_PREFIX + key, JSON.stringify(value))
   } catch {
     /* quota / private mode */
   }
 }
 
 export function peekJourneyKm(pins, profile, meta = {}) {
+  return peekJourneyRecord(pins, profile, meta)?.km ?? null
+}
+
+export function peekJourneyRecord(pins, profile, meta = {}) {
   if (!Array.isArray(pins) || pins.length < 2) return null
   const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (cleaned.length < 2) return null
-  return readStored(journeyCacheKey({ ...meta, pins: cleaned, profile }))
+  const record = readStored(journeyCacheKey({ ...meta, pins: cleaned, profile }))
+  if (!record || !Number.isFinite(record.km) || record.km <= 0) return null
+  return record
 }
 
 export function clearJourneyCache() {
@@ -199,7 +229,7 @@ export function activityPlaces(day) {
 }
 
 export function dayStops(day, hotels, resolvedHotel) {
-  return dayPinState(day, hotels, resolvedHotel).pins
+  return deriveDayRoute(day, hotels, resolvedHotel).canonicalPins
 }
 
 export function formatKm(km) {
@@ -211,22 +241,54 @@ export function formatKm(km) {
   return `${number} km`
 }
 
-export async function loadDayJourney(getDayJourney, pins, profile, meta = {}) {
+function recordFromBodies(chunks, bodies) {
+  if (chunks.length !== bodies.length) return null
+  const legs = []
+  let metres = 0
+  let hasMetres = true
+  let hasLegs = true
+  let fallbackKm = 0
+  for (let index = 0; index < chunks.length; index += 1) {
+    const body = bodies[index]
+    const km = Number(body?.km)
+    if (!Number.isFinite(km) || km <= 0) return null
+    fallbackKm += km
+    const chunkMetres = Number(body?.metres)
+    if (Number.isFinite(chunkMetres) && chunkMetres > 0) metres += chunkMetres
+    else hasMetres = false
+    const chunkLegs = Array.isArray(body?.legs) ? body.legs.map(Number) : null
+    if (chunkLegs && chunkLegs.length === chunks[index].length - 1 && chunkLegs.every(value => Number.isFinite(value) && value >= 0)) {
+      legs.push(...chunkLegs)
+    } else {
+      hasLegs = false
+    }
+  }
+  if (chunks.length > 1 && !hasMetres) return null
+  const km = hasMetres ? metres / 1000 : fallbackKm
+  if (!Number.isFinite(km) || km <= 0) return null
+  return { km, metres: hasMetres ? metres : null, legs: hasLegs ? legs : null }
+}
+
+export async function loadDayJourneyRecord(getDayJourney, pins, profile, meta = {}) {
   if (!Array.isArray(pins) || pins.length < 2 || typeof getDayJourney !== 'function') return null
   const cleaned = pins.filter(pin => Number.isFinite(Number(pin?.lat)) && Number.isFinite(Number(pin?.lng)))
   if (cleaned.length < 2) return null
   const mode = journeyMode(profile)
   const key = journeyCacheKey({ ...meta, pins: cleaned, profile: mode })
   const cached = readStored(key)
-  if (cached != null) return cached
+  if (cached && Number.isFinite(cached.km) && cached.km > 0) return cached
   if (pending.has(key)) return pending.get(key)
   const request = Promise.resolve()
-    .then(() => getDayJourney(cleaned, mode))
-    .then(body => {
-      const km = Number(body?.km)
-      if (!Number.isFinite(km) || km <= 0) return null
-      writeStored(key, km)
-      return km
+    .then(async () => {
+      const chunks = partitionRoutePins(cleaned)
+      const bodies = []
+      for (const chunk of chunks) {
+        bodies.push(await getDayJourney(chunk, mode))
+      }
+      const record = recordFromBodies(chunks, bodies)
+      if (!record) return null
+      writeStored(key, record)
+      return record
     })
     .catch(() => null)
   pending.set(key, request)
@@ -235,4 +297,9 @@ export async function loadDayJourney(getDayJourney, pins, profile, meta = {}) {
   } finally {
     pending.delete(key)
   }
+}
+
+export async function loadDayJourney(getDayJourney, pins, profile, meta = {}) {
+  const record = await loadDayJourneyRecord(getDayJourney, pins, profile, meta)
+  return record?.km ?? null
 }

@@ -207,29 +207,9 @@ export function directionsUrl(origin, destination, waypoints = []) {
   if (!origin || !destination) return ''
   const point = pin => `${pin.lat},${pin.lng}`
   const parts = ['api=1', `origin=${point(origin)}`, `destination=${point(destination)}`, 'travelmode=driving']
-  const stops = (waypoints || []).filter(Boolean).slice(0, 9)
+  const stops = (waypoints || []).filter(Boolean)
   if (stops.length) parts.push(`waypoints=${stops.map(point).join('|')}`)
   return `https://www.google.com/maps/dir/?${parts.join('&')}`
-}
-
-function routeChip(key, label, stops) {
-  if (!stops || stops.length < 2) return null
-  return { key, label, href: directionsUrl(stops[0], stops.at(-1), stops.slice(1, -1)) }
-}
-
-export function dayRouteChips(pins, { hotelPinned = false } = {}) {
-  const list = Array.isArray(pins) ? pins.filter(Boolean) : []
-  const activities = hotelPinned ? list.slice(1, -1) : list
-  if (activities.length < (hotelPinned ? 1 : 2)) return []
-  const hotel = hotelPinned ? list[0] : null
-  const last = activities.at(-1)
-  const first = activities[0]
-  const going = hotel ? [hotel, ...activities] : activities
-  const returning = hotel ? [last, hotel] : [last, first]
-  return [
-    routeChip('out', 'Lộ trình đi', going),
-    routeChip('back', 'Lộ trình về', returning),
-  ].filter(Boolean)
 }
 
 export function newTrip({ title, mode, date = '', userId }) {

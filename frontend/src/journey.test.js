@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { JOURNEY_CACHE_TTL_MS, activityPlaces, clearHotelPinCache, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyCacheKey, journeyMode, loadDayJourney, peekJourneyKm, resolveHotelPin } from './journey.js'
+import { JOURNEY_CACHE_TTL_MS, OSRM_MAX_PINS, activityPlaces, clearHotelPinCache, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyCacheKey, journeyMode, loadDayJourney, loadDayJourneyRecord, partitionRoutePins, peekJourneyKm, resolveHotelPin } from './journey.js'
+import { deriveDayRoute } from './dayRoute.js'
 import { asPin } from './model.js'
 
 if (!globalThis.localStorage) {
@@ -31,7 +32,7 @@ test('hotel and activity places skip empty locations', () => {
   }), ['Shibuya', 'Harajuku'])
 })
 
-test('day stops use confirmed pins only and wrap a pinned hotel', () => {
+test('day stops use confirmed pins only and canonical hotel journeys', () => {
   const hotel = { location: 'Asakusa, Tokyo', lat: 35.7148, lng: 139.7967 }
   const shibuya = asPin(35.6619, 139.7041, 'Shibuya')
   const harajuku = asPin(35.6702, 139.7027, 'Harajuku')
@@ -52,10 +53,14 @@ test('day stops use confirmed pins only and wrap a pinned hotel', () => {
   assert.equal(pins[3].name, shinjuku.name)
   assert.equal(pins[4].name, 'Asakusa, Tokyo')
   const hotelOnly = dayStops({ activities: [{ location: 'Shibuya' }] }, [hotel])
-  assert.equal(hotelOnly.length, 2)
-  assert.equal(hotelOnly[0].name, 'Asakusa, Tokyo')
-  assert.equal(hotelOnly[1].name, 'Asakusa, Tokyo')
-  assert.equal(dayStops({ activities: [{ location: 'Shibuya', lat: 35.66, lng: 139.70 }] }, []).length, 1)
+  assert.equal(hotelOnly.length, 0)
+  assert.equal(dayStops({ activities: [{ location: 'Shibuya', lat: 35.66, lng: 139.70 }] }, []).length, 0)
+  assert.equal(dayStops({
+    activities: [
+      { location: 'Shibuya', lat: 35.66, lng: 139.70 },
+      { location: 'Harajuku', lat: 35.67, lng: 139.70 },
+    ],
+  }, []).length, 3)
 })
 
 test('resolveHotelPin prefers stored lat/lng and geocodes a label-only hotel once', async () => {
@@ -168,6 +173,30 @@ test('journey km cache lasts 24h per trip day pin hash and mode', async () => {
   assert.equal(calls, 3)
 })
 
+test('OSRM pin partitions share boundaries and hide totals if any chunk fails', async () => {
+  const pins = Array.from({ length: 41 }, (_, i) => asPin(35 + i * 0.01, 139.7, `P${i}`))
+  const chunks = partitionRoutePins(pins)
+  assert.equal(OSRM_MAX_PINS, 40)
+  assert.equal(chunks.length, 2)
+  assert.equal(chunks[0].length, 40)
+  assert.equal(chunks[1].length, 2)
+  assert.equal(chunks[0].at(-1).lat, chunks[1][0].lat)
+  assert.equal(chunks[0].at(-1).lng, chunks[1][0].lng)
+  clearJourneyCache()
+  const calls = []
+  const get = async (chunk) => {
+    calls.push(chunk.length)
+    return { km: 10, metres: 10000, legs: Array.from({ length: chunk.length - 1 }, () => 10000 / (chunk.length - 1)) }
+  }
+  const record = await loadDayJourneyRecord(get, pins, 'driving', { tripId: 't', dayId: 'd' })
+  assert.deepEqual(calls, [40, 2])
+  assert.equal(record.km, 20)
+  assert.equal(record.legs.length, 40)
+  clearJourneyCache()
+  const mixed = async (chunk) => chunk.length === 2 ? { km: null } : { km: 10, metres: 10000, legs: Array(39).fill(10000 / 39) }
+  assert.equal(await loadDayJourney(mixed, pins, 'driving', { tripId: 't', dayId: 'fail' }), null)
+})
+
 test('journey chip matches Figma copy and stays off empty days', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
@@ -177,24 +206,52 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.doesNotMatch(chip, /Tổng quãng đường · Ngày/)
     assert.match(chip, /class="journey-chip"/)
     assert.equal(renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: null })), '')
+    const hotel = asPin(35.71, 139.79, 'Hotel')
+    const stop = asPin(35.66, 139.70, 'Shibuya')
+    const dayRoute = deriveDayRoute({
+      activities: [{ location: 'Shibuya', lat: stop.lat, lng: stop.lng }],
+    }, [{ location: hotel.name, lat: hotel.lat, lng: hotel.lng }])
     const row = renderToStaticMarkup(React.createElement(DayRouteTools, {
-      chips: [
-        { key: 'out', label: 'Lộ trình đi', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' },
-        { key: 'back', label: 'Lộ trình về', href: 'https://www.google.com/maps/dir/?api=1&origin=35.66,139.70&destination=35.71,139.79&travelmode=driving' },
-      ],
+      dayRoute,
       dayIndex: 0,
       km: 28.6,
-      onModeChange() {},
     }))
     assert.match(row, /day-route-tools/)
-    assert.match(row, /Lộ trình đi/)
-    assert.match(row, /Lộ trình về/)
+    assert.match(row, /Xem lộ trình/)
+    assert.doesNotMatch(row, /Lộ trình đi/)
     assert.match(row, /Tổng 28,6 km/)
     assert.doesNotMatch(row, /journey-mode/)
     assert.doesNotMatch(row, /aria-label="ôtô"/)
     assert.match(row, /day-route-meter/)
-    assert.match(row, /origin=35\.71,139\.79/)
-    assert.match(row, /travelmode=driving/)
+    const open = renderToStaticMarkup(React.createElement(DayRouteTools, {
+      dayRoute,
+      dayIndex: 0,
+      km: 28.6,
+      open: true,
+      onOpenChange() {},
+    }))
+    assert.match(open, /Lộ trình trong ngày/)
+    assert.match(open, /Lộ trình đi/)
+    assert.match(open, /Lộ trình về/)
+    assert.match(open, /origin=35\.71,139\.79/)
+    assert.match(open, /travelmode=driving/)
+    assert.doesNotMatch(open, /role="tablist"/)
+    const two = deriveDayRoute({
+      activities: [
+        { location: 'Shibuya', lat: 35.66, lng: 139.70, time: '09:00' },
+        { location: 'Hotel', lat: 35.71, lng: 139.79 },
+        { location: 'Harajuku', lat: 35.67, lng: 139.70, time: '15:00' },
+      ],
+    }, [{ location: hotel.name, lat: hotel.lat, lng: hotel.lng }])
+    const multi = renderToStaticMarkup(React.createElement(DayRouteTools, {
+      dayRoute: two,
+      dayIndex: 0,
+      open: true,
+      onOpenChange() {},
+    }))
+    assert.match(multi, /Chặng 1/)
+    assert.match(multi, /Chặng 2/)
+    assert.match(multi, /tablist/)
     const group = renderToStaticMarkup(React.createElement('table', null,
       React.createElement(DayGroup, {
         day: { date: '2026-07-18' },
@@ -202,10 +259,7 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
         allDays: true,
         columnCount: 5,
         journeyKm: 12.5,
-        routeChips: [
-          { key: 'out', label: 'Lộ trình đi', href: 'https://www.google.com/maps/dir/?api=1&origin=35.71,139.79&destination=35.66,139.70&travelmode=driving' },
-          { key: 'back', label: 'Lộ trình về', href: 'https://www.google.com/maps/dir/?api=1&origin=35.66,139.70&destination=35.71,139.79&travelmode=driving' },
-        ],
+        dayRoute,
       },
         React.createElement('tr', null, React.createElement('td', null, 'Activity')))))
     assert.match(group, /journey-day-row/)
@@ -215,6 +269,6 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
       React.createElement(DayGroup, { day: { date: '2026-07-18' }, index: 1, allDays: true, columnCount: 5 },
         React.createElement('tr', null, React.createElement('td', null, 'Empty')))))
     assert.doesNotMatch(empty, /journey-chip/)
-    assert.doesNotMatch(empty, /Lộ trình đi/)
+    assert.doesNotMatch(empty, /Xem lộ trình/)
   } finally { await server.close() }
 })
