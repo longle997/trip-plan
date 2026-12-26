@@ -8,6 +8,7 @@ import {
   journeyDistanceKm,
   journeyLabel,
   metersBetween,
+  placeShortName,
   routeSummary,
   routeUrlParts,
   sameLocation,
@@ -147,6 +148,21 @@ test('AC-09 no-hotel fallback follows section 4.2 and does not split on F', () =
   assert.deepEqual(coords(skipped.canonicalPins), coords([A, B, A]))
   assert.equal(journeyLabel(ab.journeys[0]), 'Chặng 1')
   assert.doesNotMatch(routeSummary(ab.journeys[0].outbound), /Khách sạn/)
+})
+
+test('overlay place labels keep the Nominatim name and drop the street', () => {
+  assert.equal(placeShortName({ name: 'Shibuya Crossing, 2-chōme Dogenzaka, Shibuya City, Tokyo 150-0043, Japan' }), 'Shibuya Crossing')
+  assert.equal(placeShortName({ name: 'Asakusa, Tokyo' }), 'Asakusa')
+  assert.equal(placeShortName({ name: '  Harajuku  ' }), 'Harajuku')
+  assert.equal(placeShortName({ name: '' }), 'Điểm')
+  assert.equal(placeShortName(null), 'Điểm')
+  assert.equal(
+    routeSummary([
+      asPin(35.71, 139.79, 'Sensō-ji, 2-chōme-3-1 Asakusa, Taito City, Tokyo 111-0032, Japan'),
+      asPin(35.66, 139.70, 'Shibuya Crossing, 2-chōme Dogenzaka, Shibuya City, Tokyo 150-0043, Japan'),
+    ]),
+    'Sensō-ji → Shibuya Crossing',
+  )
 })
 
 test('AC-10 stored hotel wins over a temporary pin argument', () => {

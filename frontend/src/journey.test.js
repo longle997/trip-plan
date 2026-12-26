@@ -207,9 +207,9 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.match(chip, /class="journey-chip"/)
     assert.equal(renderToStaticMarkup(React.createElement(JourneyChip, { dayIndex: 0, km: null })), '')
     const hotel = asPin(35.71, 139.79, 'Hotel')
-    const stop = asPin(35.66, 139.70, 'Shibuya')
+    const stop = asPin(35.66, 139.70, 'Shibuya Crossing, 2-chōme Dogenzaka, Shibuya City, Tokyo 150-0043, Japan')
     const dayRoute = deriveDayRoute({
-      activities: [{ location: 'Shibuya', lat: stop.lat, lng: stop.lng }],
+      activities: [{ location: stop.name, lat: stop.lat, lng: stop.lng }],
     }, [{ location: hotel.name, lat: hotel.lat, lng: hotel.lng }])
     const row = renderToStaticMarkup(React.createElement(DayRouteTools, {
       dayRoute,
@@ -236,6 +236,9 @@ test('journey chip matches Figma copy and stays off empty days', async () => {
     assert.match(open, /Lộ trình đi/)
     assert.match(open, /Lộ trình về/)
     assert.match(open, /route-stop-dot/)
+    assert.match(open, /Shibuya Crossing/)
+    assert.doesNotMatch(open, /Dogenzaka/)
+    assert.doesNotMatch(open, /150-0043/)
     assert.match(open, /origin=35\.71,139\.79/)
     assert.match(open, /travelmode=driving/)
     assert.doesNotMatch(open, /role="tablist"/)
