@@ -57,7 +57,10 @@ class WeatherClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body['hours'][0]['icon'], 'cloud')
         self.assertEqual(body['hours'][0]['summary'], '26°C · Mưa 20%')
         self.assertEqual(body['hours'][1]['icon'], 'sun')
-        self.assertEqual(body['hours'][1]['summary'], '29°C · Nắng')
+        self.assertEqual(body['hours'][1]['summary'], '29°C · Mưa 5%')
+        self.assertEqual(body['hours'][2]['summary'], '22°C · Mưa 10%')
+        self.assertNotIn('Nắng', body['hours'][1]['summary'])
+        self.assertNotIn('Mây', body['hours'][2]['summary'])
         self.assertTrue(all('open-meteo.com' in url for url in self.calls))
         self.assertFalse(any('accuweather' in url.lower() for url in self.calls))
 
