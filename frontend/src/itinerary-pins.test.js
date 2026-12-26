@@ -45,12 +45,10 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       }],
     }
     const view = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
-    assert.match(view, /Lộ trình đi/)
-    assert.match(view, /Lộ trình về/)
-    assert.doesNotMatch(view, /Xem lộ trình/)
-    assert.match(view, /maps\/dir\/\?api=1/)
-    assert.match(view, /origin=11\.94,108\.44/)
-    assert.match(view, /travelmode=driving/)
+    assert.match(view, /Xem lộ trình/)
+    assert.doesNotMatch(view, /Lộ trình đi/)
+    assert.doesNotMatch(view, /Lộ trình về/)
+    assert.doesNotMatch(view, /maps\/dir\/\?api=1/)
     assert.doesNotMatch(view, /journey-mode/)
     assert.doesNotMatch(view, /aria-label="ôtô"/)
     assert.doesNotMatch(view, /aria-label="xe máy"/)
@@ -71,27 +69,30 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
       trip: { ...trip, hotels: [{ location: '43/12 Vạn Hạnh, Đà Lạt' }, pin('Khách sạn Đà Lạt', 11.94, 108.44)] },
       editable: false, busy: false, modal: {},
     }))
-    assert.match(skippedFirst, /origin=11\.94,108\.44/)
-    assert.doesNotMatch(skippedFirst, /origin=11\.9416,108\.4383/)
+    assert.match(skippedFirst, /Xem lộ trình/)
+    assert.doesNotMatch(skippedFirst, /Lộ trình đi/)
     const unpinned = renderToStaticMarkup(React.createElement(Itinerary, {
       trip: { ...trip, hotels: [{ location: 'Đà Lạt' }], days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Text', location: 'Thé Villa', note: '', time: '10:00' }] }] },
       editable: false, busy: false, modal: {},
     }))
+    assert.doesNotMatch(unpinned, /Xem lộ trình/)
     assert.doesNotMatch(unpinned, /Lộ trình đi/)
     assert.doesNotMatch(unpinned, /Lộ trình về/)
     const hotelOnly = renderToStaticMarkup(React.createElement(Itinerary, {
       trip: { ...trip, days: [{ id: 'd', date: '2026-12-30', activities: [] }] },
       editable: false, busy: false, modal: {},
     }))
+    assert.doesNotMatch(hotelOnly, /Xem lộ trình/)
     assert.doesNotMatch(hotelOnly, /Lộ trình đi/)
     assert.doesNotMatch(hotelOnly, /journey-chip/)
   } finally { await server.close() }
 })
 
-test('days with enough activity pins show đi and về chips and viewers still get Maps links', async () => {
+test('days with enough activity pins show one route button and keep Maps links in the overlay', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
   try {
-    const { default: Itinerary, RouteChips } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { default: Itinerary, DayRouteTools } = await server.ssrLoadModule('/src/Itinerary.jsx')
+    const { deriveDayRoute } = await server.ssrLoadModule('/src/dayRoute.js')
     const activities = Array.from({ length: 10 }, (_, i) => ({
       id: `a${i}`,
       name: `Stop ${i + 1}`,
@@ -106,14 +107,22 @@ test('days with enough activity pins show đi and về chips and viewers still g
       days: [{ id: 'd', date: '2026-12-30', activities }],
     }
     const html = renderToStaticMarkup(React.createElement(Itinerary, { trip, editable: false, busy: false, modal: {} }))
-    assert.match(html, /Lộ trình đi/)
-    assert.match(html, /Lộ trình về/)
+    assert.match(html, /Xem lộ trình/)
+    assert.doesNotMatch(html, /Lộ trình đi/)
     assert.doesNotMatch(html, /9 điểm đầu/)
-    assert.match(html, /day-route-tools day-route-tools-split/)
-    const pair = html.match(/class="route-chips route-chips-split[\s\S]*?<\/div>/)?.[0] || ''
-    assert.match(pair, /Lộ trình đi/)
-    assert.match(pair, /Lộ trình về/)
-    const chips = renderToStaticMarkup(React.createElement(RouteChips, { chips: [] }))
-    assert.equal(chips, '')
+    assert.doesNotMatch(html, /day-route-tools-split/)
+    const dayRoute = deriveDayRoute(trip.days[0], trip.hotels)
+    const overlay = renderToStaticMarkup(React.createElement(DayRouteTools, {
+      dayRoute,
+      dayIndex: 0,
+      open: true,
+      onOpenChange() {},
+    }))
+    assert.match(overlay, /Lộ trình đi/)
+    assert.match(overlay, /Lộ trình về/)
+    assert.match(overlay, /maps\/dir\/\?api=1/)
+    assert.match(overlay, /Phần 1\//)
+    const empty = renderToStaticMarkup(React.createElement(DayRouteTools, { dayRoute: { journeys: [] } }))
+    assert.equal(empty, '')
   } finally { await server.close() }
 })

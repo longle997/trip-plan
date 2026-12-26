@@ -61,11 +61,29 @@ def _parse_pin(value):
 
 def _clean_pins(pins):
     cleaned = []
-    for value in (pins or [])[:MAX_PINS]:
+    for value in pins or []:
         point = _parse_pin(value)
         if point:
             cleaned.append(point)
     return cleaned
+
+
+def _leg_metres(route, expected_legs):
+    payload = route.get('legs') if isinstance(route, dict) else None
+    if not isinstance(payload, list) or len(payload) != expected_legs:
+        return None
+    metres = []
+    for leg in payload:
+        if not isinstance(leg, dict) or leg.get('distance') is None:
+            return None
+        try:
+            distance = float(leg['distance'])
+        except (TypeError, ValueError):
+            return None
+        if distance < 0:
+            return None
+        metres.append(distance)
+    return metres
 
 
 async def _throttle():
@@ -80,7 +98,7 @@ async def _throttle():
 
 async def day_journey(pins, client: httpx.AsyncClient, profile: str = DEFAULT_PROFILE):
     cleaned = _clean_pins(pins)
-    if len(cleaned) < 2:
+    if len(cleaned) < 2 or len(cleaned) > MAX_PINS:
         return empty_journey()
     mode = journey_profile(profile)
     key = (mode, *tuple(f'{lng:.6f},{lat:.6f}' for lng, lat in cleaned))
@@ -107,9 +125,17 @@ async def day_journey(pins, client: httpx.AsyncClient, profile: str = DEFAULT_PR
             return result
         payload = response.json()
         routes = payload.get('routes') if isinstance(payload, dict) else None
-        distance = routes[0].get('distance') if isinstance(routes, list) and routes and isinstance(routes[0], dict) else None
-        km = round(float(distance) / 1000, 1) if distance is not None else 0
-        result = empty_journey() if km <= 0 else {'km': km}
+        route = routes[0] if isinstance(routes, list) and routes and isinstance(routes[0], dict) else None
+        distance = route.get('distance') if route else None
+        try:
+            total = float(distance) if distance is not None else 0
+        except (TypeError, ValueError):
+            total = 0
+        km = round(total / 1000, 1) if total else 0
+        result = empty_journey() if km <= 0 else {'km': km, 'metres': total}
+        legs = _leg_metres(route, len(cleaned) - 1) if result.get('km') else None
+        if legs:
+            result['legs'] = legs
         _CACHE[key] = (time.monotonic(), result, True)
         return result
     except (httpx.HTTPError, httpx.InvalidURL, TypeError, ValueError, KeyError, IndexError):

@@ -3102,7 +3102,7 @@ td.day-cell {
 .day-route-tools,
 .route-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -3135,6 +3135,327 @@ td.day-cell {
   gap: 6px;
   flex: 0 0 auto;
   min-width: 0;
+}
+
+.work-area .route-chip.route-open {
+  flex: 0 0 auto;
+}
+
+.route-overlay-dialog {
+  width: min(608px, calc(100% - 36px));
+  max-width: none;
+  max-height: min(80dvh, calc(100dvh - 36px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  color: var(--ink);
+  background: transparent;
+  overflow: visible;
+}
+
+.route-overlay-dialog::backdrop {
+  background: #091a148f;
+  backdrop-filter: blur(3px);
+}
+
+.route-overlay {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: min(80dvh, calc(100dvh - 36px));
+  padding: 26px;
+  overflow: auto;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 22px 60px #06130c4d;
+}
+
+.route-overlay-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.route-overlay-titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-overlay-kicker {
+  margin: 0;
+  color: #53665d;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.route-overlay-head h2 {
+  margin: 0;
+  color: var(--green-deep);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.65px;
+  line-height: 34px;
+}
+
+.route-overlay .icon-close {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #dbe5dd;
+  border-radius: 20px;
+  color: var(--green-deep);
+  background: #f5f8f5;
+}
+
+.route-overlay .icon-close .app-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.route-distance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #e8f0ea;
+}
+
+.route-distance-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 19px;
+  color: var(--green);
+  background: var(--panel);
+}
+
+.route-distance-icon .app-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.route-distance-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.route-distance strong {
+  color: var(--green-deep);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.route-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #dbe5dd;
+  border-radius: 14px;
+  color: inherit;
+  background: var(--panel);
+  text-decoration: none;
+}
+
+.route-card:hover,
+.route-card:focus-visible {
+  border-color: #9bc4a4;
+}
+
+.route-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.route-card-head strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--green-deep);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.route-card-go {
+  display: grid;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 17px;
+  color: var(--green-deep);
+  background: #e8f0ea;
+}
+
+.route-card-go .app-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.route-card-path {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.route-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 12px;
+}
+
+.route-track-line {
+  position: absolute;
+  top: 50%;
+  right: calc(50% / var(--stops, 2));
+  left: calc(50% / var(--stops, 2));
+  height: 2px;
+  background: #a2baaa;
+  transform: translateY(-50%);
+}
+
+.route-stop-dot {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 12px;
+}
+
+.route-stop-dot::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 2px solid #194d3a;
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.route-stop-dot.is-end::after {
+  border-color: var(--green-deep);
+  background: var(--green-deep);
+}
+
+.route-stop-names {
+  display: flex;
+  width: 100%;
+  color: #53665d;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.route-stop-names span {
+  flex: 1 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-stop-names .is-end {
+  color: var(--green-deep);
+  font-weight: 600;
+}
+
+.route-journey-tabs,
+.route-part-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.route-journey-tabs button,
+.route-part-tabs button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: #175b30;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.route-journey-tabs button.active,
+.route-part-tabs button.active {
+  background: var(--green-soft);
+  border-color: #9bc4a4;
+}
+
+.route-journey-select select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  font: inherit;
+}
+
+.route-pinned-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 1024px) {
+  .route-overlay-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: min(88dvh, 100dvh);
+    inset: auto 0 0;
+    margin: 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .route-overlay {
+    max-height: min(88dvh, 100dvh);
+    padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+  }
+  .route-overlay-head h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .route-journey-tabs button,
+  .route-part-tabs button {
+    min-height: 44px;
+  }
 }
 
 .place-picker {
@@ -5441,11 +5762,17 @@ summary.button.more-button::after { content:""; position:absolute; inset:-4px; }
   .app-dialog[open] {
     animation: dialog-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .route-overlay-dialog[open] {
+    animation: dialog-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
   .app-dialog[open] .modal {
     animation: none;
   }
   @media (max-width: 1024px) {
     .app-dialog[open] {
+      animation: sheet-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .route-overlay-dialog[open] {
       animation: sheet-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
   }

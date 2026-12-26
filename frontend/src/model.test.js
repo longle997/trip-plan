@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDate, asPin, confirmedPin, dayPinState, dayRouteChips, directionsUrl, formatDate, formatMoney, hotelPin, hotelTally, mapUrl, mergePolledTrip, newTrip, parseMapsPin, parseTripRoute, pinMapUrl, plusCodeIn, readPlacePin, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
+import { addDate, asPin, confirmedPin, dayPinState, directionsUrl, formatDate, formatMoney, hotelPin, hotelTally, mapUrl, mergePolledTrip, newTrip, parseMapsPin, parseTripRoute, pinMapUrl, plusCodeIn, readPlacePin, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
+import { deriveDayRoute, routeUrlParts } from './dayRoute.js'
 
 test('view links are separate from owner and editor permissions', () => {
   const trip = newTrip({ title: 'Kyoto', userId: 'owner', mode: 'hourly', date: '2026-12-04' })
@@ -82,45 +83,34 @@ test('confirmed pins come from coords or Maps URLs, never leftover labels', () =
   assert.equal(readPlacePin(labelOnly).lat, null)
 })
 
-test('day route chips are going hotel→activities and return last activity→hotel', () => {
+test('day routes derive hotel round trips instead of always wrapping one going chip', () => {
   const hotel = { location: 'Hotel', lat: 11.94, lng: 108.44 }
   const activity = (n) => ({ location: `Stop ${n}`, lat: 11.94 + n * 0.01, lng: 108.44 })
-  const two = dayPinState({ activities: [{ location: 'Stop 1', lat: 11.95, lng: 108.44 }, { location: 'Stop 2', lat: 11.96, lng: 108.44 }] }, [hotel])
-  assert.equal(two.pins.length, 4)
-  assert.equal(two.hotelPinned, true)
-  const chips = dayRouteChips(two.pins, { hotelPinned: true, dayNumber: 3 })
-  assert.equal(chips.length, 2)
-  assert.equal(chips[0].label, 'Lộ trình đi')
-  assert.equal(chips[1].label, 'Lộ trình về')
-  assert.match(chips[0].href, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/)
-  assert.match(chips[0].href, /origin=11\.94,108\.44/)
-  assert.match(chips[0].href, /destination=11\.96,108\.44/)
-  assert.match(chips[0].href, /waypoints=11\.95,108\.44/)
-  assert.match(chips[1].href, /origin=11\.96,108\.44/)
-  assert.match(chips[1].href, /destination=11\.94,108\.44/)
-  assert.doesNotMatch(chips[1].href, /waypoints=/)
-  assert.deepEqual(dayRouteChips(two.pins.slice(0, 1), { hotelPinned: true, dayNumber: 1 }), [])
-  const hotelOnly = dayPinState({ activities: [{ location: 'text only' }] }, [hotel])
-  assert.equal(hotelOnly.pins.length, 2)
-  assert.deepEqual(dayRouteChips(hotelOnly.pins, { hotelPinned: true }), [])
-  const many = dayPinState({ activities: Array.from({ length: 10 }, (_, i) => activity(i + 1)) }, [hotel])
-  assert.equal(many.pins.length, 12)
-  const split = dayRouteChips(many.pins, { hotelPinned: true, dayNumber: 1 })
-  assert.equal(split.length, 2)
-  assert.equal(split[0].label, 'Lộ trình đi')
-  assert.equal(split[1].label, 'Lộ trình về')
-  assert.match(split[0].href, /origin=11\.94,108\.44/)
-  assert.match(split[1].href, /destination=11\.94,108\.44/)
-  const noHotel = dayPinState({ activities: [activity(1), { location: 'text only' }] }, [])
-  assert.equal(noHotel.pins.length, 1)
-  assert.deepEqual(dayRouteChips(noHotel.pins, { hotelPinned: false }), [])
-  const pair = dayPinState({ activities: [{ location: 'Stop 1', lat: 11.95, lng: 108.44 }, { location: 'Stop 2', lat: 11.96, lng: 108.44 }] }, [])
-  const noHotelChips = dayRouteChips(pair.pins, { hotelPinned: false })
-  assert.equal(noHotelChips.length, 2)
-  assert.match(noHotelChips[0].href, /origin=11\.95,108\.44/)
-  assert.match(noHotelChips[0].href, /destination=11\.96,108\.44/)
-  assert.match(noHotelChips[1].href, /origin=11\.96,108\.44/)
-  assert.match(noHotelChips[1].href, /destination=11\.95,108\.44/)
+  const two = deriveDayRoute({ activities: [{ location: 'Stop 1', lat: 11.95, lng: 108.44 }, { location: 'Stop 2', lat: 11.96, lng: 108.44 }] }, [hotel])
+  assert.equal(two.canonicalPins.length, 4)
+  assert.equal(two.journeys.length, 1)
+  const going = routeUrlParts(two.journeys[0].outbound)
+  const back = routeUrlParts(two.journeys[0].returning)
+  assert.match(going[0].href, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/)
+  assert.match(going[0].href, /origin=11\.94,108\.44/)
+  assert.match(going[0].href, /destination=11\.96,108\.44/)
+  assert.match(going[0].href, /waypoints=11\.95,108\.44/)
+  assert.match(back[0].href, /origin=11\.96,108\.44/)
+  assert.match(back[0].href, /destination=11\.94,108\.44/)
+  assert.doesNotMatch(back[0].href, /waypoints=/)
+  const hotelOnly = deriveDayRoute({ activities: [{ location: 'text only' }] }, [hotel])
+  assert.equal(hotelOnly.journeys.length, 0)
+  assert.equal(dayPinState({ activities: [{ location: 'text only' }] }, [hotel]).pins.length, 2)
+  const many = deriveDayRoute({ activities: Array.from({ length: 10 }, (_, i) => activity(i + 1)) }, [hotel])
+  assert.equal(many.journeys.length, 1)
+  assert.match(routeUrlParts(many.journeys[0].outbound)[0].href, /origin=11\.94,108\.44/)
+  assert.match(routeUrlParts(many.journeys[0].returning)[0].href, /destination=11\.94,108\.44/)
+  const noHotel = deriveDayRoute({ activities: [activity(1), { location: 'text only' }] }, [])
+  assert.equal(noHotel.journeys.length, 0)
+  const pair = deriveDayRoute({ activities: [{ location: 'Stop 1', lat: 11.95, lng: 108.44 }, { location: 'Stop 2', lat: 11.96, lng: 108.44 }] }, [])
+  assert.equal(pair.journeys.length, 1)
+  assert.match(routeUrlParts(pair.journeys[0].outbound)[0].href, /origin=11\.95,108\.44/)
+  assert.match(routeUrlParts(pair.journeys[0].returning)[0].href, /destination=11\.95,108\.44/)
   assert.equal(directionsUrl(asPin(1, 2, 'A'), asPin(3, 4, 'B'), [asPin(5, 6, 'C')]), 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4&travelmode=driving&waypoints=5,6')
 })
 
@@ -147,12 +137,16 @@ test('hotel pin prefers lat/lng and skips an unpinned first hotel', () => {
   )
   assert.equal(geocoded.pins[0], resolved)
   assert.equal(geocoded.pins.at(-1), resolved)
-  const chips = dayRouteChips(geocoded.pins, { hotelPinned: true })
-  assert.equal(chips.length, 2)
-  assert.match(chips[0].href, /origin=11\.943,108\.441/)
-  assert.match(chips[0].href, /destination=11\.9,108\.45/)
-  assert.match(chips[1].href, /origin=11\.9,108\.45/)
-  assert.match(chips[1].href, /destination=11\.943,108\.441/)
+  const chips = deriveDayRoute(
+    { activities: [{ location: 'Thác Datanla', lat: 11.90, lng: 108.45 }] },
+    [{ location: '43/12 Vạn Hạnh, Đà Lạt' }],
+    resolved,
+  )
+  assert.equal(chips.journeys.length, 1)
+  assert.match(routeUrlParts(chips.journeys[0].outbound)[0].href, /origin=11\.943,108\.441/)
+  assert.match(routeUrlParts(chips.journeys[0].outbound)[0].href, /destination=11\.9,108\.45/)
+  assert.match(routeUrlParts(chips.journeys[0].returning)[0].href, /origin=11\.9,108\.45/)
+  assert.match(routeUrlParts(chips.journeys[0].returning)[0].href, /destination=11\.943,108\.441/)
 })
 
 test('Vietnamese amounts use whole VND and trip days handle month boundaries', () => {

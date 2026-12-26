@@ -12,6 +12,7 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
         self.calls = []
         self.distance = 18400
         self.status = 200
+        self.legs = None
 
         def handler(request):
             self.calls.append(str(request.url))
@@ -24,7 +25,10 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
                     distance = self.distance + 2000
                 elif '/routed-foot/' in path:
                     distance = self.distance - 1600
-                return httpx.Response(200, json={'code': 'Ok', 'routes': [{'distance': distance}]})
+                route = {'distance': distance}
+                if self.legs is not None:
+                    route['legs'] = [{'distance': value} for value in self.legs]
+                return httpx.Response(200, json={'code': 'Ok', 'routes': [route]})
             return httpx.Response(404)
 
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -47,7 +51,8 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
             ('pin', '11.94,108.44'),
         ])
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(result.json(), {'km': 18.4})
+        self.assertEqual(result.json()['km'], 18.4)
+        self.assertEqual(result.json()['metres'], 18400)
         self.assertTrue(all('routing.openstreetmap.de' in url for url in self.calls))
         self.assertFalse(any('nominatim' in url for url in self.calls))
         self.assertFalse(any('router.project-osrm.org' in url for url in self.calls))
@@ -58,20 +63,20 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_osrm_profile_bike_and_foot_and_unknown_defaults_driving(self):
         pins = [('pin', '11.94,108.44'), ('pin', '11.95,108.45')]
         driving = await self.client.get('/journey', params=[*pins, ('profile', 'driving')])
-        self.assertEqual(driving.json(), {'km': 18.4})
+        self.assertEqual(driving.json()['km'], 18.4)
         self.assertIn('/routed-car/', self.calls[-1])
         bike = await self.client.get('/journey', params=[*pins, ('profile', 'bike')])
-        self.assertEqual(bike.json(), {'km': 20.4})
+        self.assertEqual(bike.json()['km'], 20.4)
         self.assertIn('/routed-bike/', self.calls[-1])
         self.assertIn('108.44,11.94', self.calls[-1])
         foot = await self.client.get('/journey', params=[*pins, ('profile', 'foot')])
-        self.assertEqual(foot.json(), {'km': 16.8})
+        self.assertEqual(foot.json()['km'], 16.8)
         self.assertIn('/routed-foot/', self.calls[-1])
         self.assertNotEqual(driving.json()['km'], bike.json()['km'])
         self.assertNotEqual(bike.json()['km'], foot.json()['km'])
         before_unknown = len(self.calls)
         unknown = await self.client.get('/journey', params=[*pins, ('profile', 'transit')])
-        self.assertEqual(unknown.json(), {'km': 18.4})
+        self.assertEqual(unknown.json()['km'], 18.4)
         self.assertEqual(len(self.calls), before_unknown)
         self.assertTrue(any('/routed-car/' in url for url in self.calls))
 
@@ -108,6 +113,24 @@ class JourneyClientTests(unittest.IsolatedAsyncioTestCase):
         first = len(self.calls)
         await self.client.get('/journey', params=[('pin', '11.94,108.44'), ('pin', '11.95,108.45')])
         self.assertEqual(len(self.calls), first)
+
+    async def test_osrm_rejects_unpartitioned_lists_over_max_pins(self):
+        pins = [('pin', f'11.{i},108.44') for i in range(41)]
+        oversized = await self.client.get('/journey', params=pins)
+        self.assertEqual(oversized.json(), {'km': None})
+        self.assertEqual(self.calls, [])
+
+    async def test_osrm_legs_are_optional_and_km_stays_compatible(self):
+        self.distance = 3000
+        self.legs = [1000, 2000]
+        result = await self.client.get('/journey', params=[
+            ('pin', '11.94,108.44'),
+            ('pin', '11.95,108.45'),
+            ('pin', '11.96,108.46'),
+        ])
+        self.assertEqual(result.json()['km'], 3.0)
+        self.assertEqual(result.json()['metres'], 3000)
+        self.assertEqual(result.json()['legs'], [1000.0, 2000.0])
 
 
 if __name__ == '__main__':
