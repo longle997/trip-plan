@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDate, asPin, confirmedPin, dayPinState, dayRouteChips, directionsUrl, formatDate, formatMoney, hotelTally, mapUrl, mergePolledTrip, newTrip, parseMapsPin, parseTripRoute, pinMapUrl, plusCodeIn, readPlacePin, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
+import { addDate, asPin, confirmedPin, dayPinState, dayRouteChips, directionsUrl, formatDate, formatMoney, hotelPin, hotelTally, mapUrl, mergePolledTrip, newTrip, parseMapsPin, parseTripRoute, pinMapUrl, plusCodeIn, readPlacePin, rebaseTrip, removeSection, restoreSection, roleFor } from './model.js'
 
 test('view links are separate from owner and editor permissions', () => {
   const trip = newTrip({ title: 'Kyoto', userId: 'owner', mode: 'hourly', date: '2026-12-04' })
@@ -105,6 +105,34 @@ test('day pin list L and dir chips follow n<2 / n<=9 / n>9 rules', () => {
   const noHotel = dayPinState({ activities: [activity(1), { location: 'text only' }] }, [])
   assert.equal(noHotel.pins.length, 1)
   assert.equal(directionsUrl(asPin(1, 2, 'A'), asPin(3, 4, 'B'), [asPin(5, 6, 'C')]), 'https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4&travelmode=driving&waypoints=5,6')
+})
+
+test('hotel pin prefers lat/lng and skips an unpinned first hotel', () => {
+  assert.equal(hotelPin([{ location: '43/12 Vạn Hạnh, Đà Lạt' }]), null)
+  assert.deepEqual(
+    hotelPin([{ location: '', lat: 11.94, lng: 108.44, name: "Kem's House" }]),
+    asPin(11.94, 108.44, "Kem's House"),
+  )
+  const skipped = dayPinState(
+    { activities: [{ location: 'Thác Datanla', lat: 11.90, lng: 108.45 }] },
+    [{ location: '43/12 Vạn Hạnh, Đà Lạt' }, { location: 'Hotel', lat: 11.94, lng: 108.44 }],
+  )
+  assert.equal(skipped.hotelPinned, true)
+  assert.equal(skipped.pins.length, 3)
+  assert.equal(skipped.pins[0].lat, 11.94)
+  assert.equal(skipped.pins[1].lat, 11.90)
+  assert.equal(skipped.pins[2].lat, 11.94)
+  const resolved = asPin(11.943, 108.441, "Kem's House")
+  const geocoded = dayPinState(
+    { activities: [{ location: 'Thác Datanla', lat: 11.90, lng: 108.45 }] },
+    [{ location: '43/12 Vạn Hạnh, Đà Lạt' }],
+    resolved,
+  )
+  assert.equal(geocoded.pins[0], resolved)
+  assert.equal(geocoded.pins.at(-1), resolved)
+  const chips = dayRouteChips(geocoded.pins, { hotelPinned: true })
+  assert.match(chips[0].href, /origin=11\.943,108\.441/)
+  assert.match(chips[0].href, /destination=11\.943,108\.441/)
 })
 
 test('Vietnamese amounts use whole VND and trip days handle month boundaries', () => {
