@@ -183,8 +183,19 @@ export function readPlacePin(data, previous = {}) {
   return { lat: null, lng: null, map: '', name: location }
 }
 
-export function dayPinState(day, hotels) {
-  const hotel = confirmedPin(hotels?.[0])
+export function hotelPin(hotels) {
+  for (const hotel of hotels || []) {
+    const name = String(hotel?.location || hotel?.name || '').trim()
+    const fromCoords = asPin(hotel?.lat, hotel?.lng, name)
+    if (fromCoords) return fromCoords
+    const parsed = parseMapsPin(hotel?.map)
+    if (parsed) return { ...parsed, name: name || parsed.name, map: mapUrl(name, hotel.map) || parsed.map }
+  }
+  return null
+}
+
+export function dayPinState(day, hotels, resolvedHotel) {
+  const hotel = resolvedHotel !== undefined ? resolvedHotel : hotelPin(hotels)
   const activities = (day?.activities || []).map(confirmedPin).filter(Boolean)
   return {
     pins: hotel ? [hotel, ...activities, hotel] : activities,

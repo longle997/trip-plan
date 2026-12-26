@@ -1,6 +1,6 @@
 import Icon, { ColumnLabel } from './Icons.jsx'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { addDate, dayPinState, dayRouteChips, formatDate, formatMoney, mapUrl, newId, readPlacePin } from './model.js';
+import { addDate, dayPinState, dayRouteChips, formatDate, formatMoney, hotelPin, mapUrl, newId, readPlacePin } from './model.js';
 import PlacePicker from './PlacePicker.jsx';
 import NumberInput from './NumberInput.jsx';
 import { activitySpendTotal, expensesForActivity, syncActivityExpense, unlinkActivityExpenses } from './activityExpense.js';
@@ -12,8 +12,8 @@ import {
   msUntilNextMidnightInTimeZone,
   rememberSelectedDay,
 } from './itineraryDay.js';
-import { getDayJourney, getDayWeather } from './service.js';
-import { DEFAULT_JOURNEY_MODE, JOURNEY_MODES, dayStops, formatKm, journeyMode, loadDayJourney, peekJourneyKm, pinCacheKey } from './journey.js';
+import { getDayJourney, getDayWeather, searchPlaces } from './service.js';
+import { DEFAULT_JOURNEY_MODE, JOURNEY_MODES, dayStops, formatKm, hotelSearchQuery, journeyMode, loadDayJourney, peekJourneyKm, pinCacheKey, resolveHotelPin } from './journey.js';
 import { firstLocation, loadDayWeather, tripCity, weatherForActivity, weatherForPeriod, weatherSummary } from './weather.js';
 import {
   ColumnControls,
@@ -356,6 +356,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const [weatherByDay, setWeatherByDay] = useState({});
   const [journeyByDay, setJourneyByDay] = useState({});
   const [journeyProfile, setJourneyProfile] = useState(DEFAULT_JOURNEY_MODE);
+  const [resolvedHotel, setResolvedHotel] = useState(() => hotelPin(trip.hotels));
   const [, setTripDayTick] = useState(0);
   const tableRef = useRef(null);
   const dayStripRef = useRef(null);
@@ -402,8 +403,22 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const visibleDays = effectiveIndex < 0 ? days : days.slice(effectiveIndex, effectiveIndex + 1);
   const city = tripCity(trip);
   const hotels = trip.hotels;
+  const storedHotel = hotelPin(hotels);
+  const hotelQuery = hotelSearchQuery(hotels);
+  const hotelOrigin = storedHotel || resolvedHotel;
   const weatherKey = visibleDays.map(day => `${day.id}:${day.date}:${firstLocation(day.activities)}:${city}`).join('|');
-  const journeyKey = `${trip.id}||${journeyMode(journeyProfile)}||${visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels))}`).join('||')}`;
+  const journeyKey = `${trip.id}||${journeyMode(journeyProfile)}||${pinCacheKey(hotelOrigin ? [hotelOrigin] : [])}||${visibleDays.map(day => `${day.id}:${pinCacheKey(dayStops(day, hotels, hotelOrigin))}`).join('||')}`;
+  useEffect(() => {
+    let cancelled = false;
+    if (storedHotel) {
+      setResolvedHotel(storedHotel);
+      return undefined;
+    }
+    resolveHotelPin(hotels, city, searchPlaces).then(pin => {
+      if (!cancelled) setResolvedHotel(pin);
+    });
+    return () => { cancelled = true; };
+  }, [city, hotelQuery, pinCacheKey(storedHotel ? [storedHotel] : [])]);
   useEffect(() => {
     let cancelled = false;
     const jobs = visibleDays
@@ -422,7 +437,7 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
     const mode = journeyMode(journeyProfile);
     const cached = {};
     const jobs = visibleDays.map(day => {
-      const pins = dayStops(day, hotels);
+      const pins = dayStops(day, hotels, hotelOrigin);
       const meta = { tripId: trip.id, dayId: day.id };
       const hit = peekJourneyKm(pins, mode, meta);
       if (hit != null) cached[day.id] = hit;
@@ -534,10 +549,10 @@ export default function Itinerary({ trip, editable, busy, save, modal, importDra
   const visibleColumnCount = 5 + columns.length + Number(editable);
   const selectedDayModel = !allDays && visibleDays[0] ? visibleDays[0] : null
   const selectedDayIndex = selectedDayModel ? days.indexOf(selectedDayModel) : -1
-  const selectedPinState = selectedDayModel ? dayPinState(selectedDayModel, hotels) : { pins: [], hotelPinned: false }
+  const selectedPinState = selectedDayModel ? dayPinState(selectedDayModel, hotels, hotelOrigin) : { pins: [], hotelPinned: false }
 
   function renderDay(day, dayIndex) {
-    const pinState = dayPinState(day, hotels)
+    const pinState = dayPinState(day, hotels, hotelOrigin)
     const routeChips = dayRouteChips(pinState.pins, { hotelPinned: pinState.hotelPinned, dayNumber: dayIndex + 1 })
     const displayedActivities = hourly ? day.activities : [...day.activities].sort((a, b) => {
       const rank = activity => {

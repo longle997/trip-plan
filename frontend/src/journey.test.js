@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { JOURNEY_CACHE_TTL_MS, activityPlaces, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyCacheKey, journeyMode, loadDayJourney, peekJourneyKm } from './journey.js'
+import { JOURNEY_CACHE_TTL_MS, activityPlaces, clearHotelPinCache, clearJourneyCache, dayStops, formatKm, hotelLocation, journeyCacheKey, journeyMode, loadDayJourney, peekJourneyKm, resolveHotelPin } from './journey.js'
 import { asPin } from './model.js'
 
 if (!globalThis.localStorage) {
@@ -56,6 +56,34 @@ test('day stops use confirmed pins only and wrap a pinned hotel', () => {
   assert.equal(hotelOnly[0].name, 'Asakusa, Tokyo')
   assert.equal(hotelOnly[1].name, 'Asakusa, Tokyo')
   assert.equal(dayStops({ activities: [{ location: 'Shibuya', lat: 35.66, lng: 139.70 }] }, []).length, 1)
+})
+
+test('resolveHotelPin prefers stored lat/lng and geocodes a label-only hotel once', async () => {
+  clearHotelPinCache()
+  let calls = 0
+  const search = async (query, city, options) => {
+    calls += 1
+    assert.equal(options.provider, 'nominatim')
+    assert.match(query, /Vạn Hạnh/)
+    assert.equal(city, 'Đà Lạt')
+    return { suggestions: [{ lat: 11.943, lng: 108.441, name: "Kem's House" }] }
+  }
+  const pinned = await resolveHotelPin([{ location: "Kem's House", lat: 11.941, lng: 108.438 }], 'Đà Lạt', search)
+  assert.equal(pinned.lat, 11.941)
+  assert.equal(pinned.lng, 108.438)
+  assert.equal(calls, 0)
+  const labelOnly = [{ name: "Kem's House", location: '43/12 Vạn Hạnh, Lâm Viên - Đà Lạt, Lâm Đồng 670000' }]
+  const geocoded = await resolveHotelPin(labelOnly, 'Đà Lạt', search)
+  assert.equal(geocoded.lat, 11.943)
+  assert.equal(geocoded.lng, 108.441)
+  assert.equal(geocoded.name, "Kem's House")
+  assert.equal(calls, 1)
+  assert.equal((await resolveHotelPin(labelOnly, 'Đà Lạt', search)).lat, 11.943)
+  assert.equal(calls, 1)
+  const pins = dayStops({ activities: [{ location: 'Thác Datanla', lat: 11.90, lng: 108.45 }] }, labelOnly, geocoded)
+  assert.equal(pins[0].lat, 11.943)
+  assert.equal(pins[1].lat, 11.90)
+  assert.equal(pins[2].lat, 11.943)
 })
 
 test('Vietnamese km labels hide empty and use a comma decimal', () => {

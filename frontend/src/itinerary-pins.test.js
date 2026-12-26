@@ -70,6 +70,12 @@ test('activity form uses a Nominatim picker and keeps a stored Maps URL', async 
     assert.match(css, /\.itinerary-location-line > span:not\(\.activity-weather\) \{[\s\S]*?text-overflow:\s*ellipsis/)
     assert.match(css, /\.day-route-tools \{\s*flex-wrap:\s*nowrap/)
     assert.match(css, /\.day-route-meter \{[\s\S]*?flex-direction:\s*row/)
+    const skippedFirst = renderToStaticMarkup(React.createElement(Itinerary, {
+      trip: { ...trip, hotels: [{ location: '43/12 Vạn Hạnh, Đà Lạt' }, pin('Khách sạn Đà Lạt', 11.94, 108.44)] },
+      editable: false, busy: false, modal: {},
+    }))
+    assert.match(skippedFirst, /origin=11\.94,108\.44/)
+    assert.doesNotMatch(skippedFirst, /origin=11\.9416,108\.4383/)
     const unpinned = renderToStaticMarkup(React.createElement(Itinerary, {
       trip: { ...trip, hotels: [{ location: 'Đà Lạt' }], days: [{ id: 'd', date: '2026-12-30', activities: [{ id: 'a', name: 'Text', location: 'Thé Villa', note: '', time: '10:00' }] }] },
       editable: false, busy: false, modal: {},
